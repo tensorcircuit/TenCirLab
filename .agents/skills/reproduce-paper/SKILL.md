@@ -22,7 +22,7 @@ Read `AGENTS.md`, `docs/architecture.md`, and `docs/autonomy.md` once if you hav
 | Runs at other scales | the directory given by `--out` | Not tracked |
 | Change record | `docs/records/changes/<YYYY>/<NNNN>-<title>.md`, `<NNNN>` the pull request number | Tracked |
 | Decision record | `docs/records/decisions/<NNNN>-<title>.md`, next free number | Tracked |
-| Independent review | a pull request comment starting with `## Review by` | Permanent, on GitHub |
+| Independent review | report file given to the reviewer, then posted verbatim as a pull request comment starting with `## Review by` | Permanent, on GitHub |
 | Lessons | `.agents/memory/<topic>.md`, listed in `.agents/memory/index.md` | Tracked |
 
 ## 1. Claim the Paper
@@ -142,12 +142,14 @@ python scripts/check_meta.py
 python scripts/run_reproductions.py --base origin/main
 ```
 
-## 8. Pull Request, Review, Merge
+## 8. Review, Pull Request, Merge
 
-1. Push the branch and open the pull request with the template filled in: the inventory table, the figure next to the paper's, runtimes, simplifications. Link the issue.
-2. Add the change record `docs/records/changes/<YYYY>/<NNNN>-<title>.md`, numbered by the pull request, with Plan and Decisions filled in.
-3. Get the independent review: one review by a different model than yours, following the `review-pr` skill and posted on the pull request as a comment starting with `## Review by`. Do not review your own pull request.
-4. Respond to every finding as `docs/autonomy.md` describes, fix what deserves fixing, and fill in the Review and Outcome sections of the change record: one table row per numbered finding, with a link to the review comment. Reply on the pull request with a short summary of the dispositions.
+The review happens on your committed branch before the pull request is opened; the pull request is the record of the reviewed change and the gate for merging.
+
+1. Commit the work on your branch. Add the change record `docs/records/changes/<YYYY>/<NNNN>-<title>.md` with Plan and Decisions filled in; use the number of the pull request you are about to open (the next free issue or pull request number) and correct it when you open the pull request if it differs.
+2. Get the independent review: one review by a different model than yours, in a separate session that does not share your context, following the `review-pr` skill on your branch against `origin/main`. Give it only the branch, the base, and the report path. Do not review your own work.
+3. Respond to every numbered finding as `docs/autonomy.md` describes, fix what deserves fixing, rerun the checks of step 7, and fill in the Review and Outcome sections of the change record: one row per finding.
+4. Push the branch and open the pull request with the template filled in: the inventory table, the figure next to the paper's, runtimes, simplifications. Link the issue. Post the review report verbatim as a comment, unedited, then a short comment with the dispositions.
 5. When CI passes, squash-merge and delete the branch. Close the issue with a link to the merged pull request.
 
 If a component change is large enough to deserve its own review, split it into a refactor pull request that goes first, with its own review and change record.
