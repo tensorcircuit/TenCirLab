@@ -1,0 +1,31 @@
+title: "Real-Time Dynamics in Two Dimensions with Tensor Network States via Time-Dependent Variational Monte Carlo Method"
+arxiv_id: "2512.06768"
+url: "https://arxiv.org/abs/2512.06768"
+year: 2026
+authors: ["Yantao Wu", "Jannes Nys"]
+tags: [topological-phase, many-body-physics, tensor-network]
+features: [fermionic-gaussian-state]
+components: [tencirlab.fermion, tencirlab.peps, tencirlab.vmc]
+status: partial
+scales:
+  test: {device: cpu, runtime: "8 s"}
+  default: {device: gpu}
+card_title: "Figure 2(a,b) · 6×6 PEPS versus exact densities"
+summary: "The exact and variational densities after a corner quench on a six-by-six Hofstadter lattice."
+setup: >-
+  At two-thirds filling and flux 2π/3, a PEPS prepared by imaginary-time VMC
+  evolves with centered SR and RK4 after the corner potential is removed.
+  Independent Gaussian Born proposals are reweighted by PEPS amplitudes to estimate densities.
+description: >-
+  The benchmark uses 6×6 open sites, 24 fermions, D=4, exact single-layer contractions
+  and snapshots at t=0, 2, 4, and 8. The paper uses a 12×12 lattice, approximate
+  boundary-MPS contractions, and evolves to t=12. The 6×6 lattice spans two magnetic
+  unit cells and tests density agreement after a corner quench. The paper's edge
+  propagation, four-site time series and entanglement panels remain outside this benchmark.
+outputs:
+  - target: "Figure 2(a,b) protocol at 6×6"
+    path: outputs/result.png
+  - target: "Density, infidelity, jackknife errors, and effective sample sizes"
+    path: outputs/summary.npz
+migrated_from: "tensorcircuit/tensorcircuit-ng#134 (77f02116fc8d96c8eb433b26c6505a3edcc7a69d)"
+contributors: ["QingyunQian"]
