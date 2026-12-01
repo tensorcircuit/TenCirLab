@@ -40,7 +40,7 @@ Adding a reproduction is a complete workflow, not just a script. Follow `.agents
 4. Write a thin `main.py` with its scales and `meta.yaml`, following [reproductions/README.md](reproductions/README.md).
 5. Run at the default scale and record runtime per scale.
 6. Add `verify.py` if there is an independent check worth keeping.
-7. Get one independent review, respond to each finding (fix, decline, or defer), write the change record, and merge when the gate in `docs/autonomy.md` passes.
+7. Rebase on the current `origin/main`, get one independent review, respond to each finding (fix, decline, or defer), write the change record, rebase again before merging, and merge when the gate in `docs/autonomy.md` passes.
 
 Stop at the budget in `docs/autonomy.md`. An honestly labelled partial result is acceptable.
 

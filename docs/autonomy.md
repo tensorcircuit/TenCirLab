@@ -35,17 +35,19 @@ Ask only for a hard limit above or for something that cannot be undone; decide e
 
 A pull request is merged when:
 
-1. CI passes;
+1. it is based on the current `origin/main`: rebase (`git fetch origin && git rebase origin/main`), resolve conflicts as described below, and force-push the branch with `--force-with-lease`; the required CI check has passed on the rebased head (`main` requires branches to be up to date);
 2. it has had one independent review, and the author has responded to every finding as described below;
 3. its change record is included (see [records/](records/README.md)).
 
 Merges use squash. Nobody pushes directly to `main`.
 
+Conflict resolutions are part of the change. Resolve mechanically clear conflicts yourself (different files, separate regions, formatting, an obvious keep-both) and record the resolution in the change record. A resolution that changes behavior is a change of its own: it gets one more review before the merge, and the earlier review no longer covers it. Ask the owner only when the choice is one the hard limits above reserve for them, not merely because the merge is inconvenient.
+
 ## Review
 
 ### One Round
 
-Each change gets one complete review from a different model than its author, in a separate session that does not share the author's context. For the agents' own work the review runs on the branch before the pull request is opened, and its report is posted verbatim on the pull request; external pull requests are reviewed on the pull request. The author then fixes what deserves fixing and merges. There is no second round: the library is experimental, and problems found later are fixed later. Repeated review rounds always find something more, and never converge.
+Each change gets one complete review from a different model than its author, in a separate session that does not share the author's context. For the agents' own work the review runs on the branch before the pull request is opened, and its report is posted verbatim on the pull request; external pull requests are reviewed on the pull request. The author then fixes what deserves fixing and merges. There is no second round: the library is experimental, and problems found later are fixed later. Repeated review rounds always find something more, and never converge. A rebase on a newer `main` is not a new change and does not need another review; a conflict resolution that changes behavior is a new change and gets one, as the Merge Gate says.
 
 ### What the Reviewer Looks For
 
