@@ -28,6 +28,17 @@ description: >-
   full parameter-space solve during real-time evolution.
   At t=8 the migrated run has a density RMSE of 0.001041 versus the exact solution,
   exceeding the upstream target of 0.001.
+paper_scale: >-
+  Figure 2 of the paper evolves a 12×12 lattice at D=4 to t=12 with RK4 step 0.01
+  (1,200 steps), 40,960 samples, about 28k parameters, and boundary-MPS contraction
+  at D'=16; the paper reports 399 s per step on one 141 GB GPU, about 5.5 GPU-days.
+  This design does not reach that scale. The cached exact contraction path at 12×12,
+  D=4 costs about 4×10¹² operations per amplitude with a largest intermediate of
+  2.7×10⁸ entries (4 GB in complex128), measured from the path search. With over a
+  hundred connected configurations per sample and four RK stages, one time step would
+  take about a month at the paper's 34 TFLOPS FP64. The dense score matrix would take
+  about 17 GiB and the metric about 12 GiB. Reaching the paper needs boundary-MPS
+  amplitudes (#11) and streamed SR moments (#9).
 outputs:
   - target: "Figure 2(a,b) protocol at 6×6"
     path: outputs/result.png

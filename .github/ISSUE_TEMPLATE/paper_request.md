@@ -18,7 +18,7 @@ What makes it interesting or challenging, and what it would add to TenCirLab: ne
 
 ## Computational Setup
 
-The model, the method, and the computed quantity, as far as you know them. Note the system sizes in the paper and whether a reduced size would still show the effect.
+The model, the method, and the computed quantity, as far as you know them. Note the system sizes and parameters in the paper, the compute it reports, and whether a reduced size would still show the effect.
 
 ## Components
 

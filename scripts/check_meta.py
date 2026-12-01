@@ -29,6 +29,7 @@ REQUIRED = [
     "summary",
     "setup",
     "description",
+    "paper_scale",
     "outputs",
 ]
 STATUS = {"reproduced", "partial", "qualitative"}

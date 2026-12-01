@@ -52,7 +52,7 @@ Each change gets one complete review from a different model than its author, in 
 ### What the Reviewer Looks For
 
 - Wrong results on the main path.
-- A method that would not work at the paper's scale even if the reproduction runs smaller, such as full enumeration where the paper needs sampling.
+- A design that would not reach the paper's scale with reasonable compute, or is clearly less efficient than the paper's method, even if the reproduction runs smaller; see [Paper Scale](../reproductions/README.md#paper-scale).
 - Clear performance problems on the main path: missing compilation or vectorization, recompilation in loops, avoidable materialization.
 - Code that should reuse an existing component, or that should be a component.
 - Disagreements with the paper that are not stated.

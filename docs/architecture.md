@@ -82,6 +82,8 @@ python main.py --scale test    # small: seconds to about a minute on CPU, used b
 python main.py --scale paper   # optional: the paper's full scale when it differs from default
 ```
 
+The design targets the paper's scale whatever scale is run; see [Paper Scale](../reproductions/README.md#paper-scale).
+
 - The scales are defined in one module-level dictionary `SCALES` at the top of `main.py`; each entry only sets parameters such as system size, sample counts, and steps. The code path is the same at every scale.
 - `default` produces the figures in `outputs/`. Other scales write to a directory given by `--out` (CI uses a temporary directory), so a test run never overwrites the published figures.
 - The `test` scale must exercise the full pipeline, including compilation, and finish in about a minute on a CI CPU.
