@@ -1,0 +1,60 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tencirlab"
+version = "0.1.0.dev0"
+description = "Paper reproductions and reusable components on top of TensorCircuit-NG"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+authors = [{ name = "Shi-Xin Zhang" }]
+dependencies = [
+    "tensorcircuit-nightly",
+    "tensornetwork-ng",
+    "tencirpauli",
+    "jax",
+    "numpy",
+    "scipy",
+    "matplotlib",
+]
+
+[project.optional-dependencies]
+dev = ["black", "pylint", "pytest", "pyyaml"]
+
+[project.urls]
+Repository = "https://github.com/tensorcircuit/TenCirLab"
+Issues = "https://github.com/tensorcircuit/TenCirLab/issues"
+
+[tool.setuptools.packages.find]
+include = ["tencirlab*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.black]
+line-length = 88
+target-version = ["py312"]
+
+[tool.pylint.main]
+recursive = true
+
+[tool.pylint.format]
+max-line-length = 88
+
+[tool.pylint."messages control"]
+disable = [
+    "invalid-name",
+    "missing-function-docstring",
+    "missing-class-docstring",
+    "too-many-arguments",
+    "too-many-positional-arguments",
+    "too-many-locals",
+    "too-many-statements",
+    "too-many-branches",
+    "too-many-instance-attributes",
+    "too-few-public-methods",
+    "duplicate-code",
+    "fixme",
+]
