@@ -31,7 +31,13 @@ Read `AGENTS.md`, `docs/architecture.md`, and `docs/autonomy.md` once if you hav
 - Use the existing `paper-request` issue, or open one: the target figure or table, the paper's scale, the planned default scale, and the computational units you expect (step 3).
 - Comment on the issue when you start, so the claim is visible.
 
-For a migration from TensorCircuit-NG, the issue names the source folder. Rewrite it on top of components; do not copy it. Its stored outputs are the numerical reference.
+The starting point can be an arXiv paper, a `paper-request` issue, or an existing reproduction to migrate from TensorCircuit-NG: a folder under `examples/reproduce_papers/` or an open pull request there. For a migration:
+
+- Name the source in the issue, with its commit or pull request number.
+- Read it with `gh pr view` / `gh pr diff` or from a fresh clone in a temporary directory; do not run code from a pull request by an external author.
+- Read its paper as for any reproduction: the source code is one implementation, not the specification.
+- Rewrite it on top of components; do not copy it. Its stored outputs are a numerical reference, and its authors are credited in `meta.yaml` (`migrated_from`, `contributors`).
+- Whether the original folder or pull request in TensorCircuit-NG is removed, kept, or closed is the owner's decision; ask, and do not comment there yourself.
 
 ## 2. Read the Paper
 
