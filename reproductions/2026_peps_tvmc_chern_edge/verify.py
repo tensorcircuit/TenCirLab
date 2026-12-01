@@ -70,6 +70,8 @@ def check_summary(data, upstream):
         )
         print("Frames reaching or exceeding the upstream RMSE target of 0.001:")
         print(data["times"][rmse >= 0.001])
+        # The final frame has a separate regression bound documented in the README.
+        np.testing.assert_array_less(rmse, [0.001, 0.001, 0.001, 0.0015])
         np.testing.assert_array_less(maximum, 0.003)
         np.testing.assert_array_less(
             data["infidelity"] + 3 * data["infidelity_stderr"], 0.003

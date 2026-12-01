@@ -22,6 +22,10 @@ description: >-
   boundary-MPS contractions, and evolves to t=12. The 6×6 lattice spans two magnetic
   unit cells and tests density agreement after a corner quench. The paper's edge
   propagation, four-site time series and entanglement panels remain outside this benchmark.
+  The migration uses RK4 with step 0.2 and 10,240 exchange-Metropolis samples per stage.
+  The paper uses RK4 with step 0.01 and 40,960 sequential samples, and its
+  parameter-space solve projects out gauge directions. The migration uses a shifted
+  full parameter-space solve during real-time evolution.
   At t=8 the migrated run has a density RMSE of 0.001041 versus the exact solution,
   exceeding the upstream target of 0.001.
 outputs:
