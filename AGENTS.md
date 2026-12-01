@@ -85,6 +85,6 @@ Stop at the budget in `docs/autonomy.md`. An honestly labelled partial result is
 
 ## Further Reading
 
-- Check for `AGENTS.local.md` in the repository root and read it if present.
+- Read `AGENTS.local.md` in the root of the main checkout if present. It is not tracked, so a worktree does not have it; the main checkout is the first entry of `git worktree list`.
 - Read `.agents/memory/index.md` first, then only the relevant memory files. Record durable, non-obvious lessons there.
 - TensorCircuit-NG's `AGENTS.md` and `.agents/memory/` contain backend and performance lessons that also apply here.

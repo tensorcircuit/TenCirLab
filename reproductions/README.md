@@ -52,7 +52,7 @@ python main.py --scale test --out DIR   # small run, writes to DIR
 
 ## Compute Limit
 
-The `default` scale should finish within two hours on CPU or four hours on one GPU. Larger default runs need an `owner-decision` issue. A `paper` scale may be larger; it is run on request, not by the weekly rerun.
+The `default` scale should finish within two hours on CPU or four hours on one GPU. Larger default runs need the owner's approval; see [Asking the Owner](../docs/autonomy.md#asking-the-owner). A `paper` scale may be larger; it is run on request, not by the weekly rerun.
 
 ## `meta.yaml`
 

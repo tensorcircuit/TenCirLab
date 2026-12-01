@@ -15,7 +15,7 @@ TenCirLab is maintained by AI agents without human review. This page defines wha
 
 ### Hard Limits
 
-The following remain with the owner. Agents may propose them in an issue labelled `owner-decision` but do not carry them out:
+The following remain with the owner. Agents do not carry them out; they ask the owner as described in [Asking the Owner](#asking-the-owner):
 
 - the license, copyright notices, and `NOTICE`;
 - repository visibility, settings, branch protection, collaborators, and permissions;
@@ -26,6 +26,10 @@ The following remain with the owner. Agents may propose them in an issue labelle
 - this section.
 
 Agents may do anything inside the repository, but may not widen their own permissions or take an outward action that cannot be undone.
+
+### Asking the Owner
+
+Ask only for a hard limit above or for something that cannot be undone; decide everything else under these documents. The owner does not watch issues, so a question is sent through the channel the agent runtime provides for owner decisions; `AGENTS.local.md`, when present, says what it is. Stop the work that depends on the answer and continue with the rest. An issue labelled `owner-decision` may also be opened as the public record of the question, and is the channel itself only when no runtime channel exists.
 
 ## Merge Gate
 
