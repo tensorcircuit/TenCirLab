@@ -26,12 +26,12 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
       - name: Install
-        # tencirpauli depends on tensorcircuit-ng, which installs into the same
-        # package directory as tensorcircuit-nightly; reinstall the nightly last.
+        # tencirpauli without its tensorcircuit-ng dependency, which would
+        # overwrite tensorcircuit-nightly.
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
-          python -m pip install --force-reinstall --no-deps tensorcircuit-nightly
+          python -m pip install --no-deps tencirpauli
           python -c "import tensorcircuit as tc; print('tensorcircuit', tc.__version__)"
       - run: black --check .
       - run: pylint tencirlab tests scripts reproductions

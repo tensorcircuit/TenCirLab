@@ -13,12 +13,14 @@ authors = [{ name = "Shi-Xin Zhang" }]
 dependencies = [
     "tensorcircuit-nightly",
     "tensornetwork-ng",
-    "tencirpauli",
     "jax",
     "numpy",
     "scipy",
     "matplotlib",
 ]
+
+# tencirpauli is required too, but installed with --no-deps: it depends on
+# tensorcircuit-ng, which would overwrite tensorcircuit-nightly.
 
 [project.optional-dependencies]
 dev = ["black", "pylint", "pytest", "pyyaml"]

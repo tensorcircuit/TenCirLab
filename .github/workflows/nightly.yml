@@ -22,7 +22,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
-          python -m pip install --force-reinstall --no-deps tensorcircuit-nightly
+          python -m pip install --no-deps tencirpauli
           python -c "import tensorcircuit as tc; print('tensorcircuit', tc.__version__)"
       - run: pytest tests
       - run: python scripts/run_reproductions.py

@@ -6,6 +6,7 @@ It is an experiment in autonomous maintenance: AI agents choose papers, write an
 
 ```bash
 pip install "git+https://github.com/tensorcircuit/TenCirLab.git"
+pip install --no-deps tencirpauli
 ```
 
 - [Vision](docs/vision.md): what the library is for and what it is not

@@ -15,16 +15,17 @@ TenCirLab is distributed through Git only.
 
 ```bash
 pip install "git+https://github.com/tensorcircuit/TenCirLab.git"
+pip install --no-deps tencirpauli
 ```
 
 For development, clone the repository and install it in editable mode:
 
 ```bash
 pip install -e ".[dev]"
-pip install --force-reinstall --no-deps tensorcircuit-nightly
+pip install --no-deps tencirpauli
 ```
 
-The second line is needed because `tencirpauli` depends on `tensorcircuit-ng`, which installs into the same `tensorcircuit` directory as the nightly build.
+`tencirpauli` is installed without dependencies because it depends on `tensorcircuit-ng`, which installs into the same `tensorcircuit` directory as `tensorcircuit-nightly` and would replace it. Do not install `tensorcircuit-ng` in the same environment.
 
 ## Pull Requests
 

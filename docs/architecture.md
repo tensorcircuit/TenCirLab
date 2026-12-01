@@ -99,7 +99,7 @@ python main.py --scale paper   # optional: the paper's full scale when it differ
 
 ## Dependencies
 
-- Required: `tensorcircuit-nightly` (built daily from TensorCircuit-NG's master), `tensornetwork-ng`, `tencirpauli`, `jax`, `numpy`, `scipy`, `matplotlib`.
+- Required: `tensorcircuit-nightly` (built daily from TensorCircuit-NG's master), `tensornetwork-ng`, `tencirpauli`, `jax`, `numpy`, `scipy`, `matplotlib`. `tencirpauli` is installed with `--no-deps`, since its dependency `tensorcircuit-ng` would replace `tensorcircuit-nightly`; the two never share an environment.
 - Others are added when merged code needs them, under a permissive license, with a decision record. Frameworks that overlap the component layer itself, such as full neural-quantum-state or tensor-network packages, are avoided unless a decision record argues otherwise.
 - The project's own version is not released to PyPI; installation is from Git.
 
