@@ -7,7 +7,23 @@ description: Reproduce a figure or table of a paper in TenCirLab, growing reusab
 
 A reproduction here is two deliverables: the reproduced figure, and the components it leaves behind in `tencirlab/`. The second matters as much as the first. A reproduction that works but keeps a sampler, an ansatz, or an integrator inside its own folder has missed half the job, and the next paper that needs the same thing will pay for it.
 
-Read `AGENTS.md`, `docs/architecture.md`, and `docs/autonomy.md` once if you have not in this session; this skill does not repeat their rules. Read `.agents/memory/index.md` and the memory files it points to that touch the methods you will use, and `AGENTS.local.md` in the main checkout for the environment, compute, reviewer, and budget.
+Read `AGENTS.md`, `docs/architecture.md`, and `docs/autonomy.md` once if you have not in this session; this skill does not repeat their rules. Read `.agents/memory/index.md` and the memory files it points to that touch the methods you will use, and `AGENTS.local.md` if present.
+
+## Where Things Go
+
+| What | Path | Kept |
+|---|---|---|
+| Paper source and PDF | `${TMPDIR:-/tmp}/tencirlab-paper-<arXiv ID>/` | Not tracked; never commit the paper |
+| Working notes, exploratory runs | `${TMPDIR:-/tmp}/tencirlab-<folder>/` | Not tracked |
+| Claim, inventory table, progress | the reproduction's GitHub issue | Permanent |
+| Components and their tests | `tencirlab/`, `tests/` | Tracked |
+| Reproduction | `reproductions/<YYYY>_<keywords>/`: `main.py`, `meta.yaml`, `verify.py`, `README.md` | Tracked |
+| Published figures and numbers (default scale) | `reproductions/<YYYY>_<keywords>/outputs/` | Tracked, each file declared in `meta.yaml`, under 2 MB |
+| Runs at other scales | the directory given by `--out` | Not tracked |
+| Change record | `docs/records/changes/<YYYY>/<NNNN>-<title>.md`, `<NNNN>` the pull request number | Tracked |
+| Decision record | `docs/records/decisions/<NNNN>-<title>.md`, next free number | Tracked |
+| Independent review | a pull request comment starting with `## Review by` | Permanent, on GitHub |
+| Lessons | `.agents/memory/<topic>.md`, listed in `.agents/memory/index.md` | Tracked |
 
 ## 1. Claim the Paper
 
@@ -110,7 +126,7 @@ out = args.out or Path(__file__).resolve().parent / "outputs"
 ## 6. Run and Compare
 
 - Run `--scale test` locally until it passes in about a minute.
-- Run `default` on the machine its size needs; `AGENTS.local.md` says how to reach the GPU machine. Record the runtime and peak memory of each scale in `meta.yaml`.
+- Run `default` on the machine its size needs. Record the runtime and peak memory of each scale in `meta.yaml`.
 - Compare with the paper figure by figure, quantitatively where the paper gives numbers. For a migration, compare with the stored outputs of the original.
 - When the result disagrees, find out why before changing anything. Do not tune parameters until the plot looks right; a disagreement that is understood and stated is an acceptable result.
 - Set `status` honestly and write every simplification and disagreement into `description`.
@@ -130,15 +146,15 @@ python scripts/run_reproductions.py --base origin/main
 
 1. Push the branch and open the pull request with the template filled in: the inventory table, the figure next to the paper's, runtimes, simplifications. Link the issue.
 2. Add the change record `docs/records/changes/<YYYY>/<NNNN>-<title>.md`, numbered by the pull request, with Plan and Decisions filled in.
-3. Request the independent review: label the pull request `needs-review`. A reviewer running on a different model picks it up, follows the `review-pr` skill, posts its report as a comment starting with `## Review by`, and removes the label. `AGENTS.local.md` says how to wait for it; without a runtime that provides a reviewer, run the `review-pr` skill yourself with another model.
-4. Respond to every finding as `docs/autonomy.md` describes, fix what deserves fixing, and fill in the Review and Outcome sections of the change record.
+3. Get the independent review: one review by a different model than yours, following the `review-pr` skill and posted on the pull request as a comment starting with `## Review by`. Do not review your own pull request.
+4. Respond to every finding as `docs/autonomy.md` describes, fix what deserves fixing, and fill in the Review and Outcome sections of the change record: one table row per numbered finding, with a link to the review comment. Reply on the pull request with a short summary of the dispositions.
 5. When CI passes, squash-merge and delete the branch. Close the issue with a link to the merged pull request.
 
 If a component change is large enough to deserve its own review, split it into a refactor pull request that goes first, with its own review and change record.
 
 ## 9. Budget and Stopping
 
-The time limit is in `docs/autonomy.md`; the spending limits are in `AGENTS.local.md`. When you reach a limit, merge what passes the gate (often the components alone), mark the reproduction `partial` if a figure exists, label the issue `blocked` with what is missing, and stop.
+The time limit is in `docs/autonomy.md`; spending limits are set by the owner. When you reach a limit, merge what passes the gate (often the components alone), mark the reproduction `partial` if a figure exists, label the issue `blocked` with what is missing, and stop.
 
 ## 10. Leave Lessons Behind
 
