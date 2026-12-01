@@ -4,7 +4,7 @@ Date: 2026-12-02. Status: accepted.
 
 ## Context
 
-The owner raised the bar for reproductions. The first reproduction, the fermionic PEPS–tVMC corner quench, runs a 6×6 benchmark with exact single-layer contraction and a dense stochastic-reconfiguration solve. Both are correct and useful at that size, but neither would produce the paper's 12×12 Figure 2: the exact contraction alone would cost about a GPU-month per time step, while the paper reports 399 s. The earlier rule, "judge a method at the scale of the original paper", named the concern without saying what passes.
+The owner raised the bar for reproductions. The first reproduction, the fermionic PEPS–tVMC corner quench, runs a 6×6 benchmark with exact single-layer contraction and a dense stochastic-reconfiguration solve. Both are correct and useful at that size, but neither would produce the paper's 12×12 Figure 2: by an analytical bound the exact contraction alone would cost about 80 GPU-days per time step, while the paper reports 399 s. The earlier rule, "judge a method at the scale of the original paper", named the concern without saying what passes.
 
 ## Decision
 

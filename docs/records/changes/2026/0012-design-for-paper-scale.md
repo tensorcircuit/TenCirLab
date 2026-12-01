@@ -16,12 +16,14 @@ State the owner's paper-scale requirement as a rule (decision 0001): `reproducti
 
 - One GPU for two days is the budget the design must fit at the paper's scale, with an exemption to comparable efficiency for papers that report much larger compute.
 - The estimate is a required `meta.yaml` field rather than free text in `description`, so the check and the website can rely on it.
-- The PEPS–tVMC estimate uses the operation count and largest intermediate of the cached exact path at 12×12, D=4, and the paper's Table I; the boundary-MPS gap is tracked in #11.
+- The PEPS–tVMC estimate is an analytical bound: the operation count and largest intermediate of the cached exact path at 12×12, D=4, the amplitudes per sample of the local energy and the exchange sweep, nominal FP64 throughput, and the paper's Table I. A measured run at that size is pointless when the bound misses by four orders of magnitude. The boundary-MPS gap is tracked in #11.
 
 ## Review
 
 | Finding | Disposition | Note |
 |---|---|---|
+| 1. Skills drop the large-compute exception | Fixed | Both skills apply the whole-figure target or comparable efficiency, linking to Paper Scale. |
+| 2. PEPS–tVMC estimate omits batch costs | Fixed | Counts 193 energy and 145 sweep amplitudes per sample and stage, the batched intermediate, and the throughput; labelled analytical; decision record updated to about 80 GPU-days per step. |
 
 ## Outcome
 
