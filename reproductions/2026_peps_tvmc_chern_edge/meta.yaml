@@ -8,8 +8,8 @@ features: [fermionic-gaussian-state]
 components: [tencirlab.fermion, tencirlab.peps, tencirlab.vmc]
 status: partial
 scales:
-  test: {device: cpu, runtime: "8 s"}
-  default: {device: gpu}
+  test: {device: cpu, runtime: "9 s", memory: "620 MiB peak RSS"}
+  default: {device: gpu, runtime: "2 h 44 min", memory: "8.7 GiB sampled device peak"}
 card_title: "Figure 2(a,b) · 6×6 PEPS versus exact densities"
 summary: "The exact and variational densities after a corner quench on a six-by-six Hofstadter lattice."
 setup: >-
@@ -22,6 +22,8 @@ description: >-
   boundary-MPS contractions, and evolves to t=12. The 6×6 lattice spans two magnetic
   unit cells and tests density agreement after a corner quench. The paper's edge
   propagation, four-site time series and entanglement panels remain outside this benchmark.
+  At t=8 the migrated run has a density RMSE of 0.001041 versus the exact solution,
+  exceeding the upstream target of 0.001.
 outputs:
   - target: "Figure 2(a,b) protocol at 6×6"
     path: outputs/result.png
