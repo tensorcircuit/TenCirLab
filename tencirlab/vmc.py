@@ -170,9 +170,9 @@ def sr_moments(
     """
     n = states.shape[0]
     blocks = states.reshape(n // batch_size, batch_size, *states.shape[1:])
-    o_shape, _ = jax.eval_shape(per_sample, states[0])
+    o_shape, e_shape = jax.eval_shape(per_sample, states[0])
     p, dtype = o_shape.shape[0], o_shape.dtype
-    real = jnp.finfo(dtype).dtype
+    mixed = jnp.result_type(dtype, e_shape.dtype)
 
     def merge(moments, block):
         index, batch = block
@@ -182,8 +182,12 @@ def sr_moments(
         # merging m = index * B earlier samples with B new ones adds the
         # between-block term m B / (m + B) |delta|^2 as one more centered row
         weight = jnp.sqrt(batch_size * index / (index + 1))
-        rows = jnp.concatenate([o - o_block, weight * (o_block - o_mean)[None]])
-        column = jnp.concatenate([e - e_block, weight * (e_block - e_mean)[None]])
+        rows = jnp.concatenate(
+            [o - o_block, (weight * (o_block - o_mean)).astype(dtype)[None]]
+        )
+        column = jnp.concatenate(
+            [e - e_block, (weight * (e_block - e_mean)).astype(e.dtype)[None]]
+        )
         moments = (
             o_mean + (o_block - o_mean) / (index + 1),
             e_mean + (e_block - e_mean) / (index + 1),
@@ -195,13 +199,13 @@ def sr_moments(
 
     zero = (
         jnp.zeros(p, dtype),
-        jnp.zeros((), dtype),
+        jnp.zeros((), e_shape.dtype),
         jnp.zeros((p, p), dtype),
-        jnp.zeros(p, dtype),
-        jnp.zeros((), real),
+        jnp.zeros(p, mixed),
+        jnp.zeros((), jnp.finfo(e_shape.dtype).dtype),
     )
     (_, e_mean, s, f, v), _ = jax.lax.scan(
-        merge, zero, (jnp.arange(len(blocks), dtype=real), blocks)
+        merge, zero, (jnp.arange(len(blocks)), blocks)
     )
     return s / n, f / n, e_mean, v / n
 
@@ -255,11 +259,11 @@ def tvmc_velocity(
     ``S`` and ``F`` estimated from Metropolis chains. ``velocity(theta, (states,
     key))`` advances the chains by ``n_sweeps`` exchange moves per site and returns
     ``(v, (states, key), (energy, energy_variance, acceptance))``.
-    Energy and score batches use ``batch_size``, which divides the number of chains
-    ``N``; Metropolis proposals can use ``sample_batch_size`` because each proposal
-    contracts only one amplitude. With more chains than parameters, the ``P x P``
-    moments are streamed by ``sr_moments``; otherwise the minSR form of
-    ``sr_solve`` uses the full score matrix.
+    Energy and score batches use ``batch_size`` (default one sample), which divides
+    the number of chains ``N``; Metropolis proposals can use ``sample_batch_size``
+    because each proposal contracts only one amplitude. With more chains than
+    parameters, the ``P x P`` moments are streamed by ``sr_moments``; otherwise the
+    minSR form of ``sr_solve`` uses the full score matrix.
     """
 
     def per_sample(theta, s):
@@ -275,7 +279,7 @@ def tvmc_velocity(
         n = states.shape[0]
         if n > theta.shape[0]:
             s, f, energy, variance = sr_moments(
-                lambda c: per_sample(theta, c), states, batch_size or n
+                lambda c: per_sample(theta, c), states, batch_size or 1
             )
             x = shifted_solve(s, f, diag_shift)
         else:
