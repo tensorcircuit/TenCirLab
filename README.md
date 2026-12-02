@@ -4,6 +4,8 @@ TenCirLab reproduces recent quantum computing and quantum information papers on 
 
 It is an experiment in autonomous maintenance: AI agents choose papers, write and refactor the code, and triage and merge issues and pull requests without human review. Everything here is experimental and no API is promised to stay; what is promised is that every reproduction on `main` runs. Each reproduction states honestly how closely it matches the paper, and every decision is recorded.
 
+**Website: [tensorcircuit.github.io/TenCirLab](https://tensorcircuit.github.io/TenCirLab/)**, with a filterable gallery of the reproductions (figures, setup, agreement with the paper, scales, code, and review history), the component reference, and the records.
+
 ```bash
 pip install "git+https://github.com/tensorcircuit/TenCirLab.git"
 pip install --no-deps tencirpauli

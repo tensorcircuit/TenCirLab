@@ -18,7 +18,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 REPRO = ROOT / "reproductions"
-NO_EFFECT = ("docs/", ".github/", "README.md", "AGENTS.md", "CLAUDE.md")
+NO_EFFECT = (
+    "docs/",
+    ".github/",
+    "README.md",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "scripts/website.py",
+)
 
 
 def all_reproductions():
