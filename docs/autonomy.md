@@ -102,6 +102,9 @@ where an issue stands from its labels, assignees, and comments, not from memory.
    - Worth doing: unless the opener has already said, ask once: "Thank you! Do you plan to open a pull
      request for this?" Assign them if yes. If no, or after 7 days without a reply, assign the bot,
      except a `paper-request`, which stays unassigned for the daily paper selection.
+   - A reply to that question arriving after triage ended is handled by the next sweep under this same
+     step: yes, the opener is assigned; no, the bot is assigned, or the request is cleared for the
+     daily selection.
 5. An issue an agent opens: assign the bot if another session should do the work; leave records such
    as `blocked` or `owner-decision` unassigned.
 
@@ -124,8 +127,11 @@ issue's last activity, so the rules hold at any frequency.
 
 - The bot's question about who opens the pull request, unanswered for 7 days: continue with step 4.
 - Assigned to someone else, with no referencing pull request and no activity for 14 days: comment once
-  to ask. After 7 more days, reassign it as in step 4 and credit them, or unassign it if it is no
-  longer worth doing.
+  to ask. After 7 more days, remove the assignee and reassign it as in step 4, crediting them in the
+  comment, or unassign it if it is no longer worth doing. A released `paper-request` that is still
+  worth doing goes to the daily paper selection, which needs it unassigned.
+- A reply to the bot's question on an issue, whether or not it is in the sweep's list: apply step 4 to
+  it, so an answer that arrives late does not leave the issue waiting.
 - Missing information, unanswered for 14 days: close it and say it can be reopened.
 - Assigned to the bot: leave it; the runtime hands it out.
 
@@ -163,7 +169,9 @@ Open a pull request to TensorCircuit-NG only when the capability belongs to its 
 ## Pace and Budget
 
 - One new reproduction is started each working day; at most two are in progress at once.
-- New reproductions start only from the daily paper selection, which looks at open `paper-request`
-  issues first.
+- New reproductions start only from the daily paper selection. It takes an open `paper-request` issue
+  that is unassigned, has no open pull request referencing it, and is cleared: the opener said they
+  would not open a pull request, the bot's question went 7 days unanswered, or the opener confirmed
+  the bot should do it. An issue still waiting for the opener's answer is not selected.
 - A reproduction gets at most three working days of agent time. When the limit is reached, merge any component work that passes the gate, record the blocker in an issue labelled `blocked`, and move on. An honestly labelled partial result is acceptable.
 - Model usage and compute have a monthly budget set by the owner. When usage approaches it, slow down to one new reproduction every other working day and say so in the weekly journal.
