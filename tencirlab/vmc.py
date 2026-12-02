@@ -16,6 +16,7 @@ import tencirpauli as tcp
 
 Carry = TypeVar("Carry")
 Amplitude = Callable[[jax.Array, jax.Array], jax.Array]
+Ratios = Callable[[jax.Array, jax.Array, jax.Array], jax.Array]
 Velocity = Callable[[jax.Array, Carry], tuple[jax.Array, Carry, jax.Array]]
 Stepper = Callable[
     [Velocity[Carry], jax.Array, Carry, float], tuple[jax.Array, Carry, jax.Array]
@@ -65,12 +66,15 @@ def local_energy(
     s: jax.Array,
     operator: PauliLocal,
     max_connected: int | None = None,
+    ratios: Ratios | None = None,
 ) -> jax.Array:
     """
     ``<s|H|psi> / <s|psi>``. With ``max_connected``, only that many connected
     configurations with the largest matrix elements are contracted, which is exact
     when no configuration has more nonzero elements, e.g. ``4 min(N, L - N)`` for
     nearest-neighbour hopping of ``N`` particles on ``L`` square-lattice sites.
+    ``ratios(theta, s, flips) -> psi(s ^ flips) / psi(s)`` replaces the separate
+    amplitudes, e.g. ``BoundaryMPS.ratios``, which reuses environments.
     """
     terms = operator.coefficients * (1 - 2 * ((operator.z @ s) % 2))
     elements = operator.groups @ terms
@@ -78,8 +82,10 @@ def local_energy(
     if max_connected is not None:
         _, top = jax.lax.top_k(jnp.abs(elements), max_connected)
         elements, flips = elements[top], flips[top]
-    connected = jax.vmap(amplitude, (None, 0))(theta, s ^ flips)
-    return operator.diagonal @ terms + elements @ connected / amplitude(theta, s)
+    if ratios is None:
+        connected = jax.vmap(amplitude, (None, 0))(theta, s ^ flips)
+        return operator.diagonal @ terms + elements @ connected / amplitude(theta, s)
+    return operator.diagonal @ terms + elements @ ratios(theta, s, flips)
 
 
 def scores(amplitude: Amplitude, theta: jax.Array, s: jax.Array) -> jax.Array:
@@ -252,6 +258,8 @@ def tvmc_velocity(
     max_connected: int | None = None,
     batch_size: int | None = None,
     sample_batch_size: int | None = None,
+    ratios: Ratios | None = None,
+    log_derivatives: Callable[[jax.Array, jax.Array], jax.Array] | None = None,
 ) -> Velocity[tuple[jax.Array, jax.Array]]:
     """
     Parameter velocity of the time-dependent variational principle,
@@ -263,13 +271,18 @@ def tvmc_velocity(
     the number of chains ``N``; Metropolis proposals can use ``sample_batch_size``
     because each proposal contracts only one amplitude. With more chains than
     parameters, the ``P x P`` moments are streamed by ``sr_moments``; otherwise the
-    minSR form of ``sr_solve`` uses the full score matrix.
+    minSR form of ``sr_solve`` uses the full score matrix. ``ratios`` and
+    ``log_derivatives(theta, s)`` replace the amplitude-based local energy and
+    scores, e.g. ``BoundaryMPS.ratios`` and ``BoundaryMPS.scores``.
     """
 
     def per_sample(theta, s):
-        return scores(amplitude, theta, s), local_energy(
-            amplitude, theta, s, operator, max_connected
+        o = (
+            scores(amplitude, theta, s)
+            if log_derivatives is None
+            else log_derivatives(theta, s)
         )
+        return o, local_energy(amplitude, theta, s, operator, max_connected, ratios)
 
     def velocity(theta, carry):
         states, key = carry

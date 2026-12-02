@@ -6,7 +6,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from tencirlab.peps import PEPS
+from tencirlab.peps import PEPS, BoundaryMPS
 from tencirlab.vmc import scores
 
 
@@ -42,3 +42,29 @@ def test_fermionic_plaquette():
         derivative / amplitude,
         atol=2e-4,
     )
+
+
+def test_boundary_mps_against_exact_path():
+    model = PEPS(4, 4, 2)
+    boundary = BoundaryMPS(model, 16)
+    theta = model.random_parameters(jax.random.key(3))
+    state = (jax.random.permutation(jax.random.key(5), 16) < 8).astype(jnp.int32)
+    amplitude = model.amplitude(theta, state)
+    np.testing.assert_allclose(boundary.amplitude(theta, state), amplitude, rtol=1e-4)
+
+    # hopping moves within a row, across rows, and over the top band
+    flips = np.zeros((3, 16), np.int32)
+    for g, (i, j) in enumerate(((0, 1), (5, 9), (10, 14))):
+        flips[g, [i, j]] = 1
+    flips = jnp.asarray(flips)
+    exact = jax.vmap(model.amplitude, (None, 0))(theta, state ^ flips) / amplitude
+    np.testing.assert_allclose(boundary.ratios(theta, state, flips), exact, rtol=1e-4)
+    np.testing.assert_allclose(
+        boundary.scores(theta, state),
+        scores(model.amplitude, theta, state),
+        rtol=1e-3,
+        atol=1e-3,
+    )
+    # truncation below the exact bond is an approximation, not a failure
+    small = BoundaryMPS(model, 2).amplitude(theta, state)
+    assert 0 < abs(small / amplitude - 1) < 1
