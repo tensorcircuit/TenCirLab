@@ -77,6 +77,8 @@ where an issue stands from its labels, assignees, and comments, not from memory.
 
 ### Triage
 
+The procedure is `.agents/skills/triage/SKILL.md`. In short:
+
 - Give each issue one kind label: `bug`, `paper-request`, `proposal`, `component`, `upstream-tc`,
   `question`, or `invalid`.
 - Close spam, advertising, unrelated requests, and issues not made in good faith, with one sentence
@@ -87,12 +89,15 @@ where an issue stands from its labels, assignees, and comments, not from memory.
 
 ### Who Works on It
 
+Follow `.agents/skills/triage/SKILL.md`: it fixes the order of the steps below, what to read before
+deciding, and when to stop. This list states the rule; the skill is the procedure.
+
 1. If an open pull request references the issue, linked or only mentioned, assign its author and leave
    the issue to that pull request.
 2. Do not work on an issue assigned to someone else.
-3. `bug`: reproduce it. If it affects the main path, assign the bot and fix it, without asking;
-   otherwise close it with the reason. If it cannot be reproduced from what is given, ask once for
-   what is missing.
+3. `bug`: reproduce it. If it affects the main path, fix it without asking, or assign the bot to
+   queue the fix; otherwise close it with the reason. If it cannot be reproduced from what is given,
+   ask once for what is missing.
 4. `paper-request`, `proposal`, `component`: judge it, a `paper-request` by the selection criteria in
    reproductions/README.md, the others against vision.md and architecture.md.
    - Not worth doing: close it with the reason.
@@ -101,18 +106,20 @@ where an issue stands from its labels, assignees, and comments, not from memory.
      unassigned.
    - Worth doing: unless the opener has already said, ask once: "Thank you! Do you plan to open a pull
      request for this?" Assign them if yes. If no, or after 7 days without a reply, assign the bot,
-     except a `paper-request`, which stays unassigned for the daily paper selection.
+     which queues it, except a `paper-request`, which stays unassigned for the daily paper selection.
    - A reply to that question arriving after triage ended is handled by the next sweep under this same
      step: yes, the opener is assigned; no, the bot is assigned, or the request is cleared for the
      daily selection.
-5. An issue an agent opens: assign the bot if another session should do the work; leave records such
-   as `blocked` or `owner-decision` unassigned.
+5. An issue an agent opens: assign the bot to put it in the queue for later; leave records such as
+   `blocked` or `owner-decision` unassigned.
 
 ### Working on an Issue
 
-- Open issues assigned to the bot are the agents' queue. A task works only on the issue or pull
-  request it was given; the agent runtime hands queued issues out one at a time. Do not take up,
-  triage, or comment on other issues on your own; mention them in your report if they matter.
+- Open issues assigned to the bot are the agents' queue. A task handles exactly the one issue or pull
+  request it was given: assigned to the bot, continue the work it started or was handed (a
+  referencing pull request is that work); not assigned, triage it. Assigning the bot marks an issue
+  for the queue; it does not start a task by itself. Do not take up, triage, or comment on other
+  issues on your own; mention them in your report if they matter.
 - Before opening a pull request for an issue, check again for one that references it. If one has
   appeared, stop and handle that pull request instead.
 - When a task ends, its issue is closed, has an open pull request that references it, or has the bot
@@ -133,7 +140,10 @@ issue's last activity, so the rules hold at any frequency.
 - A reply to the bot's question on an issue, whether or not it is in the sweep's list: apply step 4 to
   it, so an answer that arrives late does not leave the issue waiting.
 - Missing information, unanswered for 14 days: close it and say it can be reopened.
-- Assigned to the bot: leave it; the runtime hands it out.
+- Assigned to the bot: leave it; the runtime hands out one per check, and an issue a task could not
+  finish comes back to the queue only after that task is archived. An issue the bot itself opened is
+  worked on in the task that opened it; it joins the queue only once no task of the project can be on
+  it.
 
 ## External Pull Requests
 

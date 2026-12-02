@@ -39,3 +39,6 @@ Anyone can read an issue's state from GitHub without prior context. The cost is 
 must assign itself when it starts, and the runtime must actually run the sweep. A `paper-request`
 waiting on the opener's answer is deliberately not selected by the daily run, so throughput depends on
 the sweep clearing it.
+
+Refined by [#20](../changes/2026/0020-issue-wording-and-triage-skill.md): the bot is assigned when an
+issue is queued, not when the work on it starts, so a task finds its issue already assigned.
