@@ -9,7 +9,7 @@ components: [tencirlab.fermion, tencirlab.peps, tencirlab.vmc]
 status: partial
 scales:
   test: {device: cpu, runtime: "9 s", memory: "620 MiB peak RSS"}
-  default: {device: gpu, runtime: "2 h 44 min", memory: "8.7 GiB sampled device peak"}
+  default: {device: gpu, runtime: "2 h 38 min", memory: "4.7 GiB sampled device peak"}
 card_title: "Figure 2(a,b) · 6×6 PEPS versus exact densities"
 summary: "The exact and variational densities after a corner quench on a six-by-six Hofstadter lattice."
 setup: >-
@@ -40,9 +40,10 @@ paper_scale: >-
   the base) and 145 for the exchange sweep. At 40,960 samples, four stages, and the
   paper's 34 TFLOPS FP64, one step needs at least about 80 GPU-days. The energy
   batch over connected configurations would hold about 770 GiB of intermediates
-  per sample unless chunked. The dense score matrix would take about 17 GiB and the
-  metric about 12 GiB. Reaching the paper needs boundary-MPS amplitudes (#11) and
-  streamed SR moments (#9).
+  per sample unless chunked. The SR moments are streamed over sample blocks, so a
+  block of 64 scores takes about 28 MiB instead of the 17 GiB full score matrix;
+  the dense metric takes about 12 GiB. Reaching the paper needs boundary-MPS
+  amplitudes (#11).
 outputs:
   - target: "Figure 2(a,b) protocol at 6×6"
     path: outputs/result.png
