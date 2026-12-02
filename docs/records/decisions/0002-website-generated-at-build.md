@@ -10,7 +10,7 @@ Date: 2026-12-02. Status: accepted.
 
 A single MkDocs hook, `scripts/website.py`, generates every page in memory during `mkdocs build`: the home page with the gallery from each `meta.yaml` and `taxonomy.yaml`, a page per reproduction (metadata, figures from `outputs/`, its `README.md`, its code, and the change records that name it), a page per `tencirlab` module rendered by mkdocstrings, the records with links to their pull requests, and the project documents with repository links rewritten to site pages or to GitHub. `docs/site/` holds only the configuration, the home-page text, the styles, and the filter script. Nothing generated is committed. mkdocstrings reads the package statically, so the build needs only `docs/site/requirements.txt`, not JAX or TensorCircuit-NG.
 
-The `site` workflow builds the website with `--strict` on every pull request, so a broken link or an unknown `meta.yaml` key fails before the merge, and publishes it with GitHub Actions on every push to `main`. Workflow files and the Pages setting are the owner's under `docs/autonomy.md`.
+The `site` workflow builds the website with `--strict` on every pull request, so a broken relative link in a repository document or record, a missing output file, or an unknown `meta.yaml` key fails before the merge, and publishes it with GitHub Actions on every push to `main`. Workflow files and the Pages setting are the owner's under `docs/autonomy.md`.
 
 ## Alternatives
 

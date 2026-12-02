@@ -64,9 +64,11 @@ def relink(text, source, page, mapping):
         repo = posixpath.normpath(posixpath.join(posixpath.dirname(source), path))
         if repo in mapping:
             new = posixpath.relpath(mapping[repo], posixpath.dirname(page) or ".")
-        else:
+        elif (ROOT / repo).exists():
             kind = "tree" if (ROOT / repo).is_dir() else "blob"
             new = f"{REPO}/{kind}/main/{repo}"
+        else:
+            raise ValueError(f"{source}: broken link {target}")
         anchor = f"#{anchor}" if anchor else ""
         return f"{match.group(1)}{new}{anchor}{match.group(3)}"
 
