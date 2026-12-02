@@ -5,48 +5,53 @@ description: Triage a TenCirLab issue: read it, give it its kind label, judge it
 
 # Triage an Issue
 
-Triage decides what an issue is and who works on it. It does not work on the issue, and it does not
-start a reproduction. The rules are in `docs/autonomy.md` (Issues); this skill fixes the order in
-which they are applied, so that two sessions reading the same issue leave it in the same state.
+Triage decides what an issue is and who works on it. It is the job of a task given an issue that is
+not assigned to the bot (Tasks in `docs/autonomy.md`). It does not work on the issue: no code, no
+branch, no pull request, no reproduction. The rules are in `docs/autonomy.md` (Issues); this skill
+fixes the order in which they are applied, so that two sessions reading the same issue leave it in the
+same state.
 
 Judge against the documents, not from memory: `docs/vision.md` for scope, "Selecting Papers" in
 `reproductions/README.md` for `paper-request`, `docs/architecture.md` for `component` and `proposal`.
 
 ## Steps
 
-1. Read the issue completely: body, every comment, labels, assignee. Then look for an open pull request
+Go through the steps in order. A step that says "stop" ends triage; do nothing further on the issue.
+Every stop that changes the issue leaves one comment of one or two sentences saying what was decided
+and why, unless the step's action already is that comment.
+
+1. Read the issue completely: body, every comment, labels, assignee. A pull request is not triaged
+   here; it goes through Admission under External Pull Requests. Then look for an open pull request
    that references it, linked or only mentioned (`gh pr list --state open --search "<number>"`).
 2. If the bot has already assigned anyone or commented on the issue, it is triaged: leave it to the
-   follow-up sweep. Do not re-triage it, and do not work on it. An issue the current task opened is
-   its own work, handled under step 8, not triage.
-3. Give the issue one kind label: `bug`, `paper-request`, `proposal`, `component`, `upstream-tc`,
+   follow-up sweep and stop.
+3. If an open pull request references it, assign the pull request's author, comment that the issue is
+   left to that pull request, and stop. If someone other than the bot is assigned, leave it with them
+   and stop.
+4. Give the issue one kind label: `bug`, `paper-request`, `proposal`, `component`, `upstream-tc`,
    `question`, or `invalid`. Spam, advertising, and issues not made in good faith are `invalid`.
-4. `invalid`: close it with one sentence of reason and stop.
-5. `question`: answer it and close it. `upstream-tc`: handle it under External Pull Requests, or point
-   the opener to TensorCircuit-NG and close it.
-6. Judge what remains:
-   - `bug`: reproduce it. If it affects the main path, fix it now, or assign the bot to queue the fix;
-     otherwise close it with the reason. If it cannot be reproduced from what is given, ask once for
-     what is missing.
-   - `paper-request`: apply the selection criteria. `proposal` and `component`: judge them against
-     vision.md and architecture.md.
-   - Not worth doing: close it with the reason.
-   - It would change the scope in vision.md: ask the owner (Asking the Owner), and stop the part that
-     depends on the answer.
-   - Worth discussing but not worth doing unasked: post the assessment and leave it unassigned.
-7. Ask once whether the opener will open the pull request, unless they have already said. A yes assigns
-   them; a no, or 7 days unanswered, assigns the bot to queue the work, except a `paper-request`, which
-   stays unassigned for the daily paper selection.
-8. An issue an agent opens for other work is queued the same way, by assigning the bot. Records such as
-   `blocked` or `owner-decision` stay unassigned.
-9. Comment once on what was decided and why, in one or two sentences, and stop. Triage ends there; the
-   work begins only in a task the queue hands the issue to.
+5. `invalid`: close it with one sentence of reason and stop. `question`: answer it, close it, and stop.
+   `upstream-tc`: handle it under Upstream Pull Requests in `docs/autonomy.md`, or point the opener to
+   TensorCircuit-NG and close it; stop.
+6. `bug`: reproduce it, then take exactly one of these and stop:
+   - it affects the main path: assign the bot to queue the fix, without asking; do not fix it here;
+   - it does not: close it with the reason;
+   - it cannot be reproduced from what is given: ask once for what is missing, and leave it unassigned.
+7. `paper-request`, `proposal`, `component`: judge it, a `paper-request` by the selection criteria,
+   the others against vision.md and architecture.md, and take one of these:
+   - not worth doing: close it with the reason, and stop;
+   - it would change the scope in vision.md: ask the owner (Asking the Owner), and stop;
+   - worth discussing but not worth doing unasked: post the assessment, leave it unassigned, and stop;
+   - worth doing: go on to step 8.
+8. Unless the opener has already said, ask once: "Thank you! Do you plan to open a pull request for
+   this?" A yes assigns them; a no assigns the bot, which queues it, except a `paper-request`, which
+   stays unassigned for the daily paper selection. With no answer yet, leave it unassigned; the sweep
+   continues after 7 days. Stop.
 
 ## No Assignee Means No Work
 
-Never assign the bot and then start the work in the same session: assignment is the queue, and a task
-takes only what it was given. The exceptions are the work triage itself does, a `bug` fixed in step 6,
-and an issue the same task opened.
+An issue left assigned to the bot is a finished triage, not an unfinished task. Assigning the bot
+hands the issue to a later task; never start the work in the same session.
 
 Do not take up, re-triage, or comment on issues outside the one in front of you. Mention them in your
 report if they matter.

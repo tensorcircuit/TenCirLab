@@ -72,8 +72,27 @@ Declining is the expected response to most corner-case findings. It is not a fai
 
 ## Issues
 
-An issue's labels say what it is; its assignee says who works on it. Anyone, human or agent, reads
-where an issue stands from its labels, assignees, and comments, not from memory.
+### Tasks
+
+A task is started for one issue or pull request and is given its number and link. Which of four jobs
+it does is decided by the state on GitHub, not by anything else:
+
+| State of the item | Job |
+|---|---|
+| A pull request | Review it under External Pull Requests, or finish it if it is ours. |
+| An issue not assigned to the bot | Triage only. See Triage and Who Works on It. Label it, decide, and either assign the bot or close it. Do not write code, open a branch, or open a pull request. |
+| An issue assigned to the bot, no open pull request, no live task | Work on it. See Working on an Issue. |
+| An issue assigned to the bot with a comment you must answer | Answer the comment, adjust the state if needed, and continue the work. |
+
+Assigning the bot is how an issue is handed over: it puts the issue in the queue, and a later task
+takes it. It does not start anything by itself. Unassigning it with a reason takes the issue out of the
+queue. When a task that works on an issue ends, its issue is closed, has an open pull request
+referencing it, or is unassigned with the reason in a comment; a triage task ends with the issue
+assigned to the bot, assigned to its opener, waiting for the opener's answer, or closed.
+
+Runs that are not started for one item, the daily paper selection and the follow-up sweep, follow
+their own sections. Anyone, human or agent, reads where an issue stands from its labels, assignees,
+and comments, not from memory.
 
 ### Triage
 
@@ -95,9 +114,9 @@ deciding, and when to stop. This list states the rule; the skill is the procedur
 1. If an open pull request references the issue, linked or only mentioned, assign its author and leave
    the issue to that pull request.
 2. Do not work on an issue assigned to someone else.
-3. `bug`: reproduce it. If it affects the main path, fix it without asking, or assign the bot to
-   queue the fix; otherwise close it with the reason. If it cannot be reproduced from what is given,
-   ask once for what is missing.
+3. `bug`: reproduce it. If it affects the main path, assign the bot to queue the fix, without asking;
+   do not fix it in a triage task. Otherwise close it with the reason. If it cannot be reproduced from
+   what is given, ask once for what is missing.
 4. `paper-request`, `proposal`, `component`: judge it, a `paper-request` by the selection criteria in
    reproductions/README.md, the others against vision.md and architecture.md.
    - Not worth doing: close it with the reason.
@@ -110,20 +129,16 @@ deciding, and when to stop. This list states the rule; the skill is the procedur
    - A reply to that question arriving after triage ended is handled by the next sweep under this same
      step: yes, the opener is assigned; no, the bot is assigned, or the request is cleared for the
      daily selection.
-5. An issue an agent opens: assign the bot to put it in the queue for later; leave records such as
+5. An issue an agent opens: assign the bot to queue it for a later task; leave records such as
    `blocked` or `owner-decision` unassigned.
 
 ### Working on an Issue
 
-- Open issues assigned to the bot are the agents' queue. A task handles exactly the one issue or pull
-  request it was given: assigned to the bot, continue the work it started or was handed (a
-  referencing pull request is that work); not assigned, triage it. Assigning the bot marks an issue
-  for the queue; it does not start a task by itself. Do not take up, triage, or comment on other
-  issues on your own; mention them in your report if they matter.
+- A task works only on the issue or pull request it was given. Open issues assigned to the bot are the
+  agents' queue. Do not take up, triage, or comment on other issues on your own; mention them in your
+  report if they matter.
 - Before opening a pull request for an issue, check again for one that references it. If one has
   appeared, stop and handle that pull request instead.
-- When a task ends, its issue is closed, has an open pull request that references it, or has the bot
-  unassigned with the reason in a comment.
 
 ### Follow-up Sweep
 
@@ -140,10 +155,8 @@ issue's last activity, so the rules hold at any frequency.
 - A reply to the bot's question on an issue, whether or not it is in the sweep's list: apply step 4 to
   it, so an answer that arrives late does not leave the issue waiting.
 - Missing information, unanswered for 14 days: close it and say it can be reopened.
-- Assigned to the bot: leave it; the runtime hands out one per check, and an issue a task could not
-  finish comes back to the queue only after that task is archived. An issue the bot itself opened is
-  worked on in the task that opened it; it joins the queue only once no task of the project can be on
-  it.
+- Assigned to the bot: leave it; the runtime hands it out. An issue the bot opened is worked on in the
+  task that opened it; it joins the queue only once no task of the project can be on it.
 
 ## External Pull Requests
 
