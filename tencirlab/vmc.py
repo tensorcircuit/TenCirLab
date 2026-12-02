@@ -128,26 +128,82 @@ def exchange_metropolis(
     return states, accepted / n_steps, key
 
 
+def shifted_solve(matrix: jax.Array, rhs: jax.Array, diag_shift: float) -> jax.Array:
+    """Cholesky solve of ``(matrix + diag_shift) x = rhs``, ``matrix`` Hermitian PSD."""
+    shifted = matrix + diag_shift * jnp.eye(matrix.shape[0], dtype=matrix.dtype)
+    return jax.scipy.linalg.cho_solve(jax.scipy.linalg.cho_factor(shifted), rhs)
+
+
 def sr_solve(o: jax.Array, eloc: jax.Array, diag_shift: float) -> jax.Array:
     """
     Solve the centered stochastic-reconfiguration equations ``S x = F`` with
-    ``S = Obar^dag Obar / N``, ``F = Obar^dag Ebar / N``, and a diagonal shift.
+    ``S = Obar^dag Obar / N``, ``F = Obar^dag Ebar / N``, and a diagonal shift,
+    from the full ``N x P`` score matrix.
 
     Uses the ``P x P`` form when there are more samples ``N`` than parameters
     ``P`` and the ``N x N`` (minSR) form otherwise, as in arXiv:2512.06768. Exact
     null directions of ``Obar``, such as PEPS gauge directions, have no component in
     ``F``, so the shift removes them from the solution without an explicit projector.
+    ``sr_moments`` forms the ``P x P`` equations without the score matrix.
     """
     n, p = o.shape
     o = (o - o.mean(axis=0)) / jnp.sqrt(n)
     e = (eloc - eloc.mean()) / jnp.sqrt(n)
     if n > p:
-        s = o.conj().T @ o
-        return jnp.linalg.solve(
-            s + diag_shift * jnp.eye(p, dtype=s.dtype), o.conj().T @ e
+        return shifted_solve(o.conj().T @ o, o.conj().T @ e, diag_shift)
+    return o.conj().T @ shifted_solve(o @ o.conj().T, e, diag_shift)
+
+
+def sr_moments(
+    per_sample: Callable[[jax.Array], tuple[jax.Array, jax.Array]],
+    states: jax.Array,
+    batch_size: int,
+) -> tuple[jax.Array, jax.Array, jax.Array, jax.Array]:
+    """
+    Centered SR moments ``S = Obar^dag Obar / N`` and ``F = Obar^dag Ebar / N``, and
+    the mean and variance of ``E``, streamed over blocks of ``batch_size`` samples,
+    which must divide ``N``. ``per_sample(s) -> (O(s), E(s))``.
+
+    Only one ``batch_size x P`` block of scores is held at a time. Each block is
+    centered at its own mean and merged into the running moments with the pairwise
+    update of Chan, Golub and LeVeque, so no uncentered sums are formed.
+    """
+    n = states.shape[0]
+    blocks = states.reshape(n // batch_size, batch_size, *states.shape[1:])
+    o_shape, _ = jax.eval_shape(per_sample, states[0])
+    p, dtype = o_shape.shape[0], o_shape.dtype
+    real = jnp.finfo(dtype).dtype
+
+    def merge(moments, block):
+        index, batch = block
+        o_mean, e_mean, s, f, v = moments
+        o, e = jax.vmap(per_sample)(batch)
+        o_block, e_block = o.mean(axis=0), e.mean()
+        # merging m = index * B earlier samples with B new ones adds the
+        # between-block term m B / (m + B) |delta|^2 as one more centered row
+        weight = jnp.sqrt(batch_size * index / (index + 1))
+        rows = jnp.concatenate([o - o_block, weight * (o_block - o_mean)[None]])
+        column = jnp.concatenate([e - e_block, weight * (e_block - e_mean)[None]])
+        moments = (
+            o_mean + (o_block - o_mean) / (index + 1),
+            e_mean + (e_block - e_mean) / (index + 1),
+            s + rows.conj().T @ rows,
+            f + rows.conj().T @ column,
+            v + jnp.vdot(column, column).real,
         )
-    t = o @ o.conj().T
-    return o.conj().T @ jnp.linalg.solve(t + diag_shift * jnp.eye(n, dtype=t.dtype), e)
+        return moments, None
+
+    zero = (
+        jnp.zeros(p, dtype),
+        jnp.zeros((), dtype),
+        jnp.zeros((p, p), dtype),
+        jnp.zeros(p, dtype),
+        jnp.zeros((), real),
+    )
+    (_, e_mean, s, f, v), _ = jax.lax.scan(
+        merge, zero, (jnp.arange(len(blocks), dtype=real), blocks)
+    )
+    return s / n, f / n, e_mean, v / n
 
 
 def rk4_step(
@@ -199,8 +255,11 @@ def tvmc_velocity(
     ``S`` and ``F`` estimated from Metropolis chains. ``velocity(theta, (states,
     key))`` advances the chains by ``n_sweeps`` exchange moves per site and returns
     ``(v, (states, key), (energy, energy_variance, acceptance))``.
-    Energy and score batches use ``batch_size``; Metropolis proposals can use
-    ``sample_batch_size`` because each proposal contracts only one amplitude.
+    Energy and score batches use ``batch_size``, which divides the number of chains
+    ``N``; Metropolis proposals can use ``sample_batch_size`` because each proposal
+    contracts only one amplitude. With more chains than parameters, the ``P x P``
+    moments are streamed by ``sr_moments``; otherwise the minSR form of
+    ``sr_solve`` uses the full score matrix.
     """
 
     def per_sample(theta, s):
@@ -213,12 +272,20 @@ def tvmc_velocity(
         states, acceptance, key = exchange_metropolis(
             amplitude, theta, states, key, n_sweeps * states.shape[1], sample_batch_size
         )
-        o, eloc = jax.lax.map(
-            lambda s: per_sample(theta, s), states, batch_size=batch_size
-        )
-        x = sr_solve(o, eloc, diag_shift)
+        n = states.shape[0]
+        if n > theta.shape[0]:
+            s, f, energy, variance = sr_moments(
+                lambda c: per_sample(theta, c), states, batch_size or n
+            )
+            x = shifted_solve(s, f, diag_shift)
+        else:
+            o, eloc = jax.lax.map(
+                lambda c: per_sample(theta, c), states, batch_size=batch_size
+            )
+            x = sr_solve(o, eloc, diag_shift)
+            energy, variance = eloc.mean(), eloc.var()
         v = -x if imaginary else -1j * x
-        info = jnp.stack([eloc.mean().real, eloc.var(), acceptance])
+        info = jnp.stack([energy.real, variance, acceptance])
         return v, (states, key), info
 
     return velocity

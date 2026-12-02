@@ -60,6 +60,28 @@ def test_centered_sr_in_both_spaces():
         )
 
 
+def test_streamed_sr_moments():
+    n, p, ridge = 24, 5, 0.05
+    rng = np.random.default_rng(3)
+    # a large common offset checks that the merged moments stay centered
+    o = 30 + rng.normal(size=(n, p)) + 1j * rng.normal(size=(n, p))
+    e = -50 + rng.normal(size=n) + 1j * rng.normal(size=n)
+    index = jnp.arange(n)[:, None]
+    s, f, energy, variance = vmc.sr_moments(
+        lambda i: (jnp.array(o)[i[0]], jnp.array(e)[i[0]]), index, 4
+    )
+    oc, ec = o - o.mean(0), e - e.mean()
+    np.testing.assert_allclose(s, oc.conj().T @ oc / n, atol=1e-5)
+    np.testing.assert_allclose(f, oc.conj().T @ ec / n, atol=1e-5)
+    np.testing.assert_allclose(energy, e.mean(), atol=1e-5)
+    np.testing.assert_allclose(variance, e.var(), atol=1e-5)
+    np.testing.assert_allclose(
+        vmc.shifted_solve(s, f, ridge),
+        vmc.sr_solve(jnp.array(o), jnp.array(e), ridge),
+        atol=1e-5,
+    )
+
+
 def test_rk4_and_importance_estimates():
     def velocity(theta, n):
         return -1j * theta, n + 1, theta
