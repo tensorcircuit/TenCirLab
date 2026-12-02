@@ -72,10 +72,62 @@ Declining is the expected response to most corner-case findings. It is not a fai
 
 ## Issues
 
-- Label each issue: `bug`, `paper-request`, `component`, `upstream-tc`, `question`, or `invalid`.
-- Close spam, advertising, unrelated requests, and issues not made in good faith, with one sentence of reason.
-- Judge a `paper-request` by the selection criteria in [reproductions/README.md](../reproductions/README.md). Queue it, or close it with the reason.
-- Reproduce a `bug` first and fix it if it affects the main path; otherwise close it with the reason.
+An issue's labels say what it is; its assignee says who works on it. Anyone, human or agent, reads
+where an issue stands from its labels, assignees, and comments, not from memory.
+
+### Triage
+
+- Give each issue one kind label: `bug`, `paper-request`, `proposal`, `component`, `upstream-tc`,
+  `question`, or `invalid`.
+- Close spam, advertising, unrelated requests, and issues not made in good faith, with one sentence
+  of reason.
+- `question`: answer it and close it.
+- `upstream-tc`: handle it under Upstream Pull Requests, or point the opener to TensorCircuit-NG and
+  close it.
+
+### Who Works on It
+
+1. If an open pull request references the issue, linked or only mentioned, assign its author and leave
+   the issue to that pull request.
+2. Do not work on an issue assigned to someone else.
+3. `bug`: reproduce it. If it affects the main path, assign the bot and fix it, without asking;
+   otherwise close it with the reason. If it cannot be reproduced from what is given, ask once for
+   what is missing.
+4. `paper-request`, `proposal`, `component`: judge it, a `paper-request` by the selection criteria in
+   reproductions/README.md, the others against vision.md and architecture.md.
+   - Not worth doing: close it with the reason.
+   - It would change the scope in vision.md: ask the owner (Asking the Owner).
+   - A large proposal worth discussing but not worth doing unasked: post the assessment and leave it
+     unassigned.
+   - Worth doing: unless the opener has already said, ask once: "Thank you! Do you plan to open a pull
+     request for this?" Assign them if yes. If no, or after 7 days without a reply, assign the bot,
+     except a `paper-request`, which stays unassigned for the daily paper selection.
+5. An issue an agent opens: assign the bot if another session should do the work; leave records such
+   as `blocked` or `owner-decision` unassigned.
+
+### Working on an Issue
+
+- Open issues assigned to the bot are the agents' queue. A task works only on the issue or pull
+  request it was given; the agent runtime hands queued issues out one at a time. Do not take up,
+  triage, or comment on other issues on your own; mention them in your report if they matter.
+- Before opening a pull request for an issue, check again for one that references it. If one has
+  appeared, stop and handle that pull request instead.
+- When a task ends, its issue is closed, has an open pull request that references it, or has the bot
+  unassigned with the reason in a comment.
+
+### Follow-up Sweep
+
+The agent runtime runs a sweep on a schedule it sets. A sweep only changes the state of issues
+already triaged, that is, assigned or commented on by the bot: it assigns and unassigns, comments,
+labels, and closes. It never works on an issue and never triages a new one. Days count from the
+issue's last activity, so the rules hold at any frequency.
+
+- The bot's question about who opens the pull request, unanswered for 7 days: continue with step 4.
+- Assigned to someone else, with no referencing pull request and no activity for 14 days: comment once
+  to ask. After 7 more days, reassign it as in step 4 and credit them, or unassign it if it is no
+  longer worth doing.
+- Missing information, unanswered for 14 days: close it and say it can be reopened.
+- Assigned to the bot: leave it; the runtime hands it out.
 
 ## External Pull Requests
 
@@ -111,5 +163,7 @@ Open a pull request to TensorCircuit-NG only when the capability belongs to its 
 ## Pace and Budget
 
 - One new reproduction is started each working day; at most two are in progress at once.
+- New reproductions start only from the daily paper selection, which looks at open `paper-request`
+  issues first.
 - A reproduction gets at most three working days of agent time. When the limit is reached, merge any component work that passes the gate, record the blocker in an issue labelled `blocked`, and move on. An honestly labelled partial result is acceptable.
 - Model usage and compute have a monthly budget set by the owner. When usage approaches it, slow down to one new reproduction every other working day and say so in the weekly journal.

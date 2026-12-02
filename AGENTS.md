@@ -36,7 +36,9 @@ Adding a reproduction is a complete workflow, not just a script. Follow `.agents
 
 1. Select the paper and open an issue with the target figure and expected scale.
 2. Inventory the computational units the paper needs and match each against existing components and upstream APIs: reuse, new or changed component, or upstream gap.
-3. Build or refactor components first, and update any reproduction affected by the change.
+3. Build or refactor components first, and update any reproduction affected by the change. A component is a
+   general interface designed for the reproductions still to come, not a helper moved out of `main.py`; see
+   [architecture.md](docs/architecture.md#growth).
 4. Write a thin `main.py` with its scales and `meta.yaml`, following [reproductions/README.md](reproductions/README.md).
 5. Run at the default scale and record runtime per scale.
 6. Add `verify.py` if there is an independent check worth keeping.

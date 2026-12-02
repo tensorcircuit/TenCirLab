@@ -70,6 +70,25 @@ A component comes with a small correctness test against an exact or independent 
 - Do not remove an option or function merely because nothing calls it right now if it is a coherent part of a general interface.
 - Merge components that do the same job.
 
+### Growth
+
+A reproduction pushes code into `tencirlab/` only when that code is a component: a natural, general
+interface for its concept, designed as if later reproductions will use it. Moving helpers, plotting
+utilities, and one-off wrappers out of `main.py` to shorten the reproduction is not the goal, and a
+reproduction that stays short only because its code was renamed into the package has gained nothing.
+
+- Before adding anything, look for the concept already there: extend or merge an existing component
+  rather than placing a near-duplicate beside it.
+- Shape the interface after the concept, not after the paper in hand, and keep it consistent with
+  neighbouring components in `tencirlab/` and in TensorCircuit-NG: argument order, pytrees, dtype and
+  key handling, and where a paper-specific parameter becomes an argument.
+- Prefer one coherent interface for a family of methods, such as a single sampler with a proposal
+  option, over one function per paper.
+- Paper-specific values, plotting, and the composition of units stay in the reproduction.
+
+When the layer seems to need a different structure, reorganize it and record the decision; see
+[records/](records/README.md).
+
 ## Reproductions
 
 ### Scales

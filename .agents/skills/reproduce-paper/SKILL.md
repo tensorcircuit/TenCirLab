@@ -29,7 +29,8 @@ Read `AGENTS.md`, `docs/architecture.md`, and `docs/autonomy.md` once if you hav
 
 - Check open issues and pull requests so two tasks do not work on the same paper.
 - Use the existing `paper-request` issue, or open one: the target figure or table, the paper's scale and the compute it reports, the planned default scale, and the computational units you expect (step 3).
-- Comment on the issue when you start, so the claim is visible.
+- Comment on the issue when you start and assign the bot, so anyone reading the issue knows a session is
+  on it; see `docs/autonomy.md` for the rest of the issue rules.
 
 The starting point can be an arXiv paper, a `paper-request` issue, or an existing reproduction to migrate from TensorCircuit-NG: a folder under `examples/reproduce_papers/` or an open pull request there. For a migration:
 

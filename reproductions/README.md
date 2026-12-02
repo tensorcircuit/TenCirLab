@@ -16,7 +16,8 @@ reproductions/
     └── outputs/               # figures and numerical results at the default scale
 ```
 
-Additional paper-specific modules are fine; if one turns out to be reusable, move it into `tencirlab/`.
+Additional paper-specific modules are fine; if one is reusable, move it into `tencirlab/` as a component
+designed for general use, not as a helper moved out to shorten `main.py`; see [Growth](../docs/architecture.md#growth).
 
 ## Selecting Papers
 
