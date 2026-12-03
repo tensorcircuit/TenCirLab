@@ -263,7 +263,10 @@ class BoundaryMPS:
     reuse them: a connected configuration that differs from it within two adjacent
     rows is contracted in that band only, and the derivative with respect to a row
     is taken at fixed environments, as in arXiv:2512.06768. Use complex128 for
-    small amplitudes. The lattice needs at least two rows.
+    small amplitudes. At finite dimension the band estimators approximate
+    ratios and scores of the exact PEPS. They can differ from the quotient and
+    derivative of the bottom-up sampling amplitude. The lattice needs at least
+    two rows.
     """
 
     def __init__(self, peps: PEPS, dimension: int, sweeps: int = 1):
@@ -326,8 +329,9 @@ class BoundaryMPS:
         self, theta: jax.Array, occupation: jax.Array, flips: jax.Array
     ) -> jax.Array:
         """
-        ``psi(s ^ flips[g]) / psi(s)`` for masks ``flips`` whose set sites lie in at
-        most two adjacent rows, such as nearest-neighbour hopping.
+        Estimate ``psi(s ^ flips[g]) / psi(s)`` within the same band for each
+        numerator and denominator. Set sites must lie in at most two adjacent
+        rows, as in nearest-neighbour hopping.
         """
         rows, shape = self.peps.rows, (self.peps.rows, self.peps.columns)
         padded = self.padded(theta)
@@ -349,9 +353,8 @@ class BoundaryMPS:
 
     def scores(self, theta: jax.Array, occupation: jax.Array) -> jax.Array:
         """
-        Log-derivatives ``d log psi / d theta``: each row's derivative contracts
-        the band starting at that row, the top band covering its two rows, with
-        the environments fixed.
+        Estimate log-derivatives at fixed environments. Each derivative contracts
+        the band starting at that row. The last band covers both its rows.
         """
         rows, shape = self.peps.rows, (self.peps.rows, self.peps.columns)
         grid = self.slice(self.padded(theta), occupation.reshape(shape))

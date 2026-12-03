@@ -43,7 +43,9 @@ paper_scale: >-
   27 single-GPU days per step before the SR solve. Sequential sampling with
   reuse across accepted proposals remains a paper-scale algorithm gap. The
   streamed parameter-space SR solve separately requires about 12 GiB for the
-  dense metric. The published 6×6 benchmark uses exact contractions.
+  dense metric. The finite-χ sampling amplitude and band estimators differ.
+  On four short-preparation samples their projected SR forces differed by 16.7%
+  at χ=16 and 0.352% at χ=32. The published 6×6 benchmark uses exact contractions.
 outputs:
   - target: "Figure 2(a,b) protocol at 6×6"
     path: outputs/result.png

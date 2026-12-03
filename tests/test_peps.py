@@ -84,8 +84,8 @@ def test_variational_row_compression():
 
     mps = random_tensor((8, 2, 2, 2))
     row = random_tensor((8, 2, 2, 2, 2))
-    product = np.einsum("xadb,xlrdu->xalubr", mps, row).reshape(8, 4, 2, 4)
-    target = dense(product)
+    row_product = np.einsum("xadb,xlrdu->xalubr", mps, row).reshape((8, 4, 2, 4))
+    target = dense(row_product)
     errors = []
     for sweeps in (0, 1):
         fitted = _absorb(jnp.asarray(mps), jnp.asarray(row), 2, sweeps)
