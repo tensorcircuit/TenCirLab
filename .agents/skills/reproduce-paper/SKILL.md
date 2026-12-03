@@ -79,7 +79,7 @@ Deciding what becomes a component:
 - A component takes everything paper-specific as arguments. If you find yourself importing a paper's constants into `tencirlab/`, the boundary is in the wrong place.
 - Plotting stays in the reproduction unless the same plot recurs across reproductions.
 
-For each unit, also write its cost at the paper's scale: time per call and how often it is called, and the largest array it holds. Judge the units together against the target in [Paper Scale](../../../reproductions/README.md#paper-scale): the whole target figure in about two days on one GPU, or, for a paper that reports much larger compute, an efficiency comparable to the paper's. A unit that keeps the figure from meeting that target, or is clearly less efficient than what the paper used, is not a reuse even when an existing component computes the right thing; it is an extension or a new component (step 4). Typical gaps: exact contraction where the paper uses boundary MPS or another approximate contraction, a dense samples-by-parameters or parameters-by-parameters matrix where streaming, minSR, or an iterative solver is needed, full enumeration where the paper samples, and a sampler or integrator that needs many more steps than the paper's.
+For each unit, also write its cost at the paper's scale: time per call and how often it is called, and the largest array it holds. Judge whether the units together can reach the paper's scale with comparable or better efficiency per unit of work, as described in [Paper Scale](../../../reproductions/README.md#paper-scale). Extend or replace a component that leaves an algorithm gap or is clearly less efficient than what the paper used (step 4). Typical gaps: exact contraction where the paper uses boundary MPS or another approximate contraction, a dense samples-by-parameters or parameters-by-parameters matrix where streaming, minSR, or an iterative solver is needed, full enumeration where the paper samples, and a sampler or integrator that needs many more steps than the paper's.
 
 Put this table, with the cost column, in the issue and later in the pull request; it becomes the Plan section of the change record.
 
@@ -87,8 +87,9 @@ Put this table, with the cost column, in the issue and later in the pull request
 
 - Follow the interface, performance, and test rules in `docs/architecture.md`. Look at the neighbouring components first and match their conventions: argument order, pytree layout, key handling, dtype handling.
 - Design for the paper's scale, even if you run smaller. Where the inventory shows a gap, build the algorithm the paper's scale needs, as a component, before writing the reproduction. Keep a simple exact path where it is useful as a reference for small sizes and tests.
-- Measure the components at two or more representative sizes, including the largest that fits locally, and extrapolate time and memory to the paper's scale. Use the paper's precision, or say why yours differs and what it costs. Write the estimate into `paper_scale` in `meta.yaml`.
-- If the gap is too large for the budget in `docs/autonomy.md`, merge what works, open a `component` issue for the missing algorithm with the estimate, and mark the reproduction `partial`; do not present a design that cannot reach the paper's scale as complete.
+- Measure the components at two or more representative sizes, including the largest that fits locally, and extrapolate time and peak device memory to the paper's scale. Use the paper's precision, or say why yours differs and what it costs. Write the estimate into `paper_scale` in `meta.yaml`.
+- If the estimate exceeds the applicable reference budget in [Paper Scale](../../../reproductions/README.md#paper-scale), record the overrun and bottleneck in `paper_scale` and the pull request. Open a separate performance or `component` issue when the improvement is worth pursuing.
+- If an algorithm gap is too large to resolve within the project budget in `docs/autonomy.md`, merge what works, open a `component` issue for the missing algorithm with the estimate, and mark the reproduction incomplete.
 - Test each new or changed component in `tests/` against an exact or independent reference on its main path, plus a gradient check if it is differentiated. Small sizes, seconds of runtime.
 - When you change an existing component, find every caller (`grep -rn "<name>" tencirlab reproductions tests`) and update them in the same pull request. Run each affected reproduction at `--scale test` and its `verify.py`.
 - If restructuring `tencirlab/` would help, do it, and write a decision record under `docs/records/decisions/`.
@@ -172,7 +173,7 @@ If a component change is large enough to deserve its own review, split it into a
 
 ## 9. Budget and Stopping
 
-The time limit is in `docs/autonomy.md`; spending limits are set by the owner. When you reach a limit, merge what passes the gate (often the components alone), mark the reproduction `partial` if a figure exists, label the issue `blocked` with what is missing, and stop.
+The time limit is in `docs/autonomy.md`; spending limits are set by the owner. When you reach a limit, merge what passes the gate (often the components alone). For unfinished work, set the reproduction status from the results in step 6, label the issue `blocked` with what is missing, and stop.
 
 ## 10. Leave Lessons Behind
 

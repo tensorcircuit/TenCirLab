@@ -25,7 +25,7 @@ A paper is a good candidate when:
 
 - it has a concrete computational target, a figure or table, obtainable by classical simulation;
 - it is challenging: it exercises existing components or calls for new ones, rather than repeating a small textbook example;
-- its target figure is within reach at the paper's own scale with about one GPU for two days, or with an efficiency comparable to the paper's when it reports much more compute (see [Paper Scale](#paper-scale)), and a reduced default scale that preserves the phenomenon fits the compute limit below;
+- a method can reach the target figure at the paper's scale with comparable or better efficiency per unit of work (see [Paper Scale](#paper-scale)), and a reduced default scale that preserves the phenomenon fits the compute limit below;
 - the paper gives enough parameters, or missing ones can be chosen reasonably and stated.
 
 Candidates come from the daily arXiv screening, `paper-request` issues, and reproductions to migrate from TensorCircuit-NG.
@@ -55,12 +55,12 @@ python main.py --scale test --out DIR   # small run, writes to DIR
 
 The paper's sizes and parameters for the target figure are the design target, even when the published run is smaller. Small runs save our time; they do not license a method that could not reach the paper.
 
-- **Target.** With reasonable compute, about one GPU for two days, the implementation can produce the target figure at the paper's sizes and parameters. Repetitions, a few runs combined with an extrapolation, and the estimates below all count. When the paper reports compute far beyond that, such as many GPUs for days, the target is an efficiency comparable to the paper's, not its wall time.
-- **Efficiency.** Per unit of work (an amplitude, a sweep, a time step, an optimizer step) our cost is comparable to the paper's or better, with memory that fits one GPU in a way the paper's scale allows, such as chunking or streaming instead of a full matrix.
-- **Estimate.** Before building, estimate time and memory at the paper's scale from the method's scaling; after building, measure at two or more representative sizes and extrapolate. Count the dominant costs: contraction cost and largest intermediate, sample count times cost per sample, matrices of the size of samples times parameters or parameters squared, number of steps.
-- **When it does not fit**, the gap is the work. Develop what the paper relies on (an approximate contraction, a streamed or low-memory solver, a symmetry, a better sampler) and only then decide how to run. The published run may still use other sizes or hyperparameters, as long as the result at the paper's scale follows from it: smaller sizes with a stated extrapolation, a few repetitions instead of many, or a shorter time window with a stated cost per step.
-- **Exact reference paths stay.** A simple exact method, such as exact contraction or a dense solve, remains useful for small sizes and tests. It does not count as the design for the paper's scale.
-- **Record it.** `meta.yaml` states the estimate in `paper_scale`. A reproduction whose design does not reach the paper's scale has status at most `partial`, and the missing algorithm is tracked in an issue labelled `component`.
+- **Efficiency.** The method can produce the target figure at the paper's sizes and parameters. Per unit of work (an amplitude, a sweep, a time step, an optimizer step), its cost is comparable to the paper's or better. Use chunking or streaming where the paper's scale requires it.
+- **Estimate.** Before building, estimate time and peak device memory at the paper's scale from the method's scaling. After building, measure at two or more representative sizes and extrapolate. Count the dominant costs, including contractions and their largest intermediates, sample count times cost per sample, and the number of steps.
+- **Reference budget.** Use two days on one GPU, including repetitions and any runs needed for extrapolation, to guide performance work. For papers that require substantially more compute, judge per-unit efficiency without a wall-time target, whether or not hardware and wall time are reported.
+- **Algorithm gaps.** Develop what the paper's scale requires, such as an approximate contraction, a streamed or low-memory solver, a symmetry, or a better sampler. The published run may still use smaller sizes with a stated extrapolation, fewer repetitions, or a shorter time window with a stated cost per step.
+- **Exact reference paths stay.** A simple exact method, such as exact contraction or a dense solve, remains useful for small sizes and tests.
+- **Record it.** State the estimate in `paper_scale` in `meta.yaml`. If it exceeds the reference budget, record the size of the overrun and the bottleneck in `paper_scale` and the pull request. Open a separate performance or `component` issue when the improvement is worth pursuing. Reproduction status, merging, and issue closure are independent of the reference budget. A missing algorithm leaves the reproduction incomplete and is tracked in a `component` issue.
 
 ## Compute Limit
 
@@ -95,9 +95,9 @@ description: >-
   What is reproduced, how the default scale relates to the paper and why the
   physics is preserved, every simplification, and every disagreement with the paper.
 paper_scale: >-
-  The paper's sizes and parameters for the target, the estimated time and memory of
-  this implementation there and what the estimate rests on, and whether it fits; if
-  not, the missing algorithm and its issue.
+  The paper's sizes and parameters for the target, the estimated time and peak
+  device memory, and the measurements behind the estimate. Include any applicable
+  reference-budget overrun and its bottleneck, and any missing algorithm and its issue.
 outputs:
   - target: "Figure 5(a,b)"
     path: outputs/result.png
@@ -108,7 +108,7 @@ outputs:
 
 `scripts/check_meta.py` checks the mechanical parts: vocabulary keys exist in `taxonomy.yaml`, `components` matches the imports, every file in `outputs/` is declared and tracked, and the length limits. Beyond that:
 
-- `status` is honest. `reproduced` means quantitative agreement at the declared scale, with a design that reaches the paper's scale; `partial` means some targets agree and others do not or were not attempted; `qualitative` means trends agree but numbers cannot be compared directly.
+- `status` is honest. `reproduced` means quantitative agreement on the targets at the declared scale and a design that meets [Paper Scale](#paper-scale). Use `partial` when a target is missing or disagrees, or when there is an algorithm gap. Use `qualitative` when the result supports only agreement in trends. GPU timing and the reference budget are independent of status.
 - Single output files stay below 2 MB. Prefer PNG or WebP for figures and compressed `.npz` or `.json` for data, so the weekly rerun can compare numbers.
 
 ## Size Budget

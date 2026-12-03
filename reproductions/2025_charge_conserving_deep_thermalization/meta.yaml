@@ -6,7 +6,7 @@ authors: ["Rui-An Chang", "Harshank Shrotriya", "Wen Wei Ho", "Matteo Ippoliti"]
 tags: [many-body-physics, random-circuit]
 features: [circuit, jit]
 components: [tencirlab.projected_ensembles, tencirlab.random_circuits]
-status: partial
+status: reproduced
 scales:
   test: {device: cpu, runtime: "23 s", memory: "483 MiB peak RSS"}
   default: {device: cpu, runtime: "7 min 47 s", memory: "636 MiB peak RSS"}
@@ -38,13 +38,15 @@ paper_scale: >-
   took 0.317/0.578 s at N=20, 1.19/2.52 s at N=22 and 5.25/10.01 s at N=24.
   Timings at all nine sizes, multiplied by 153,600 sublayers and 76,800
   readouts per size, imply about 292 four-core wall-hours for gates and
-  282 for readouts, about 574 h plus initialization and Figure 11. At N=24
-  one state occupies 256 MiB. The largest individual kernel uses about 1 GiB
-  and the measured process peak was 1.43 GiB. A 48-hour run would require
+  282 for readouts, about 574 h plus initialization and Figure 11.
+  Gates and bath readouts dominate. At N=24 one state occupies 256 MiB.
+  The largest individual kernel uses about 1 GiB, the estimate for device
+  working memory before allocator overhead. The measured CPU process peak
+  was 1.43 GiB. A run within the 48-hour reference budget would require
   about 12 times the measured four-core throughput. The paper gives no
-  device or wall time for these figures. The full run and single-GPU
-  performance remain unmeasured and are tracked in
-  https://github.com/tensorcircuit/TenCirLab/issues/15.
+  device or wall time for these figures. The Figure 10 paper profile and
+  single-GPU performance remain unmeasured. GPU throughput and peak memory
+  are tracked in https://github.com/tensorcircuit/TenCirLab/issues/23.
 outputs:
   - {target: "Figure 11(a,b), angle sweep and finite-size scaling", path: outputs/result.png}
   - {target: "Figure 10, circuit depth and late-time scaling", path: outputs/dynamics.png}

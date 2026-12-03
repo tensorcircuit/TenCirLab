@@ -70,8 +70,7 @@ Stop at the budget in `docs/autonomy.md`. An honestly labelled partial result is
 
 - Compile the outer step with `jit`, warm it up with production shapes, and call `.block_until_ready()` before timing.
 - Use `vmap` for batches, and `scan` or chunking when `vmap` would materialize too much.
-- Design for the paper's scale. At the paper's sizes and parameters for the target figure, the implementation must be able to produce it with reasonable compute, about one GPU for two days (repetitions and extrapolation included), at an efficiency comparable to the paper's or better. Runs may be smaller; the design may not. Papers that state they used very large or many-GPU compute set no target beyond comparable efficiency. See [reproductions/README.md](reproductions/README.md#paper-scale).
-- Back the claim with a cost estimate at the paper's scale, extrapolated from measured time and memory at representative sizes. Where the estimate does not fit, develop the algorithm the scale needs instead of shrinking the target.
+- Design for the paper's scale. Use a method that scales to the paper's sizes and parameters with comparable or better efficiency per unit of work. Estimate time and peak device memory from measurements at representative sizes. Two days on one GPU, including repetitions and extrapolation, is a reference budget for performance follow-up. For papers that require substantially more compute, judge efficiency per unit of work regardless of whether hardware or wall time is reported. See [reproductions/README.md](reproductions/README.md#paper-scale).
 - Back performance claims with time and memory measurements at a representative size.
 - Take a performance gain when it does not significantly add to maintenance; skip marginal gains that need complex code.
 

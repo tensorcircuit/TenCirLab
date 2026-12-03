@@ -39,7 +39,7 @@ A pull request is merged when:
 2. it has had one independent review, and the author has responded to every finding as described below;
 3. its change record is included (see [records/](records/README.md)).
 
-Merges use squash. Nobody pushes directly to `main`.
+Merges use squash. Nobody pushes directly to `main`. Apply the gate independently of the [paper-scale reference budget](../reproductions/README.md#paper-scale).
 
 Conflict resolutions are part of the change. Resolve mechanically clear conflicts yourself (different files, separate regions, formatting, an obvious keep-both) and record the resolution in the change record. A resolution that changes behavior is a change of its own: it gets one more review before the merge, and the earlier review no longer covers it. Ask the owner only when the choice is one the hard limits above reserve for them, not merely because the merge is inconvenient.
 
@@ -52,7 +52,7 @@ Each change gets one complete review from a different model than its author, in 
 ### What the Reviewer Looks For
 
 - Wrong results on the main path.
-- A design that would not reach the paper's scale with reasonable compute, or is clearly less efficient than the paper's method, even if the reproduction runs smaller; see [Paper Scale](../reproductions/README.md#paper-scale).
+- Algorithm gaps at the paper's scale, clearly worse efficiency per unit of work than the paper's method, or missing or unsupported time and memory estimates. See [Paper Scale](../reproductions/README.md#paper-scale).
 - Clear performance problems on the main path: missing compilation or vectorization, recompilation in loops, avoidable materialization.
 - Code that should reuse an existing component, or that should be a component.
 - Disagreements with the paper that are not stated.

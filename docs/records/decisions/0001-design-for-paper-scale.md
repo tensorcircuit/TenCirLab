@@ -1,6 +1,6 @@
 # 0001. Design for the Paper's Scale
 
-Date: 2026-12-02. Status: accepted.
+Date: 2026-12-02. Status: superseded by [0004](0004-paper-scale-reference-budget.md).
 
 ## Context
 
