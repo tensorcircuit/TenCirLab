@@ -32,18 +32,18 @@ paper_scale: >-
   Figure 2 of the paper evolves a 12×12 lattice at D=4 to t=12 with RK4 step 0.01
   (1,200 steps), 40,960 samples, about 28k parameters, and boundary-MPS contraction
   at D'=16; the paper reports 399 s per step on one 141 GB GPU, about 5.5 GPU-days.
-  This design does not reach that scale. The bound below is analytical, from the
-  path search and nominal throughput, not a measured run. The cached exact path at
-  12×12, D=4 costs about 4×10¹² operations per amplitude, with a largest intermediate
-  of 2.7×10⁸ entries (4 GiB in complex128). At 96 fermions, each sample and RK stage
-  contracts 193 amplitudes for the local energy (192 connected configurations and
-  the base) and 145 for the exchange sweep. At 40,960 samples, four stages, and the
-  paper's 34 TFLOPS FP64, one step needs at least about 80 GPU-days. The energy
-  batch over connected configurations would hold about 770 GiB of intermediates
-  per sample unless chunked. The SR moments are streamed over sample blocks, so a
-  block of 64 scores takes about 28 MiB instead of the 17 GiB full score matrix;
-  the dense metric takes about 12 GiB. Reaching the paper needs boundary-MPS
-  amplitudes (#11).
+  The optional boundary MPS path uses row-wise density-matrix truncation with
+  one pair of variational sweeps, and cached boundaries for hopping ratios and
+  fixed-environment log derivatives. At D=4 and χ=16, a warm complex128 batch
+  of eight on a consumer GPU used 0.735 GiB at 8×8 and 1.62 GiB at 12×12 for
+  the measured contraction and sampling kernels. At 12×12, eight global exchange
+  proposals plus the starting amplitude took 0.871 s per sample. The combined
+  score and hopping-ratio evaluation took 0.190 s per sample. Counting 145
+  amplitudes per sample, four RK stages and 40,960 samples projects to about
+  27 single-GPU days per step before the SR solve. Sequential sampling with
+  reuse across accepted proposals remains a paper-scale algorithm gap. The
+  streamed parameter-space SR solve separately requires about 12 GiB for the
+  dense metric. The published 6×6 benchmark uses exact contractions.
 outputs:
   - target: "Figure 2(a,b) protocol at 6×6"
     path: outputs/result.png

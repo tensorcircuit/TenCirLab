@@ -20,7 +20,7 @@ import tencirpauli as tcp
 import tensorcircuit as tc
 
 from tencirlab.fermion import slater_amplitude, slater_sample
-from tencirlab.peps import PEPS
+from tencirlab.peps import BoundaryMPS, PEPS
 from tencirlab import vmc
 
 SCALES = {
@@ -95,7 +95,11 @@ def reference(hopping, pinned, particles, time):
     return simulator.alpha[len(hopping) :, len(hopping) - particles :].conj()
 
 
-def optimize(peps, theta, operator, particles, count, shift, dt, imaginary, key, scale):
+def optimize(
+    method, theta, operator, particles, count, shift, dt, imaginary, key, scale
+):
+    boundary = isinstance(method, BoundaryMPS)
+    peps = method.peps if boundary else method
     batch_size = min(count, scale["train_batch"])
     sample_batch_size = min(count, scale["sample_batch"])
     rounds = scale["warm_sweeps"] * peps.nsites
@@ -104,12 +108,12 @@ def optimize(peps, theta, operator, particles, count, shift, dt, imaginary, key,
     initial = (order < particles).astype(jnp.int32)
     equilibrate = jax.jit(
         lambda p, s, k: vmc.exchange_metropolis(
-            peps.amplitude, p, s, k, rounds, sample_batch_size
+            method.amplitude, p, s, k, rounds, sample_batch_size
         )
     )
     states, _, key = equilibrate(theta, initial, key)
     velocity = vmc.tvmc_velocity(
-        peps.amplitude,
+        method.amplitude,
         operator,
         1,
         shift,
@@ -117,6 +121,8 @@ def optimize(peps, theta, operator, particles, count, shift, dt, imaginary, key,
         min(operator.flips.shape[0], 4 * min(particles, peps.nsites - particles)),
         batch_size,
         sample_batch_size,
+        ratios=method.ratios if boundary else None,
+        log_derivatives=method.scores if boundary else None,
     )
     chunk = scale["steps_per_chunk"]
     solver = vmc.euler_step if imaginary else vmc.rk4_step
@@ -150,17 +156,17 @@ def advance(update, state, start, stop, chunk, label):
     return state
 
 
-def measurement(peps, blocks, batches_per_block, batch_size):
+def measurement(amplitude, blocks, batches_per_block, batch_size):
     def block(theta, orbitals, key):
         def batch(total, batch_key):
             states = jax.vmap(slater_sample, (None, 0))(
                 orbitals, jax.random.split(batch_key, batch_size)
             )
-            trial = jax.vmap(peps.amplitude, (None, 0))(theta, states)
+            trial = jax.vmap(amplitude, (None, 0))(theta, states)
             proposal = jax.vmap(slater_amplitude, (None, 0))(orbitals, states)
             return total + vmc.overlap_block(trial / proposal, states), None
 
-        zero = jnp.zeros(4 + peps.nsites, dtype=theta.dtype)
+        zero = jnp.zeros(4 + orbitals.shape[0], dtype=theta.dtype)
         return jax.lax.scan(batch, zero, jax.random.split(key, batches_per_block))[0]
 
     block = jax.jit(block)
@@ -174,12 +180,16 @@ def measurement(peps, blocks, batches_per_block, batch_size):
     return measure
 
 
-def simulate(scale, seed):
+def simulate(scale, seed, chi=None):
     rows, columns = scale["shape"]
     hopping, pinned = hofstadter(rows, columns)
     particles = 2 * len(hopping) // 3
     plan = scale["preparation"]
     models = {d: PEPS(rows, columns, d) for d in sorted({p[0] for p in plan})}
+    methods = {
+        d: model if chi is None else BoundaryMPS(model, chi)
+        for d, model in models.items()
+    }
     peps = models[plan[0][0]]
     init_key, bond_key, train_key, evolve_key, measure_key = jax.random.split(
         jax.random.key(seed), 5
@@ -196,7 +206,7 @@ def simulate(scale, seed):
             )
             peps = model
         update, state = optimize(
-            peps,
+            methods[d],
             theta,
             pinned_operator,
             particles,
@@ -210,7 +220,7 @@ def simulate(scale, seed):
         theta, _ = advance(update, state, 0, steps, chunk, f"prepare D={d}, N={count}")
     dt = 0.2
     update, state = optimize(
-        peps,
+        methods[peps.bond_dim],
         theta,
         occupation_operator(hopping),
         particles,
@@ -223,7 +233,10 @@ def simulate(scale, seed):
     )
     times, exact, estimates = [], [], []
     measure = measurement(
-        peps, scale["blocks"], scale["batches_per_block"], scale["measure_batch"]
+        methods[peps.bond_dim].amplitude,
+        scale["blocks"],
+        scale["batches_per_block"],
+        scale["measure_batch"],
     )
     keys = jax.random.split(measure_key, len(scale["frames"]))
     start = 0
@@ -293,16 +306,25 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scale", choices=SCALES, default="default")
     parser.add_argument("--out", type=Path)
+    parser.add_argument(
+        "--chi",
+        type=int,
+        help="boundary MPS bond dimension (default: exact contraction)",
+    )
     parser.add_argument("--seed", type=int, default=17)
     args = parser.parse_args()
     default_dir = "outputs" if args.scale == "default" else "test_output"
+    if args.chi is not None:
+        default_dir = f"{args.scale}_chi{args.chi}"
     out = args.out or Path(__file__).resolve().parent / default_dir
     out.mkdir(parents=True, exist_ok=True)
     tc.set_backend("jax")
     tc.set_dtype("complex128")
     jax.config.update("jax_enable_x64", True)
     started = perf_counter()
-    summary = simulate(SCALES[args.scale], args.seed)
+    summary = simulate(SCALES[args.scale], args.seed, args.chi)
+    if args.chi is not None:
+        summary["boundary_dimension"] = args.chi
     np.savez_compressed(out / "summary.npz", **summary)
     plot(summary, out / "result.png")
     print(f"Total: {perf_counter() - started:.1f}s", flush=True)

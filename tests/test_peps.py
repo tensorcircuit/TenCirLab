@@ -6,7 +6,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from tencirlab.peps import PEPS, BoundaryMPS
+from tencirlab.peps import PEPS, BoundaryMPS, _absorb
 from tencirlab.vmc import scores
 
 
@@ -68,3 +68,26 @@ def test_boundary_mps_against_exact_path():
     # truncation below the exact bond is an approximation, not a failure
     small = BoundaryMPS(model, 2).amplitude(theta, state)
     assert 0 < abs(small / amplitude - 1) < 1
+
+
+def test_variational_row_compression():
+    rng = np.random.default_rng(137)
+
+    def random_tensor(shape):
+        return rng.normal(size=shape) + 1j * rng.normal(size=shape)
+
+    def dense(sites):
+        state = sites[0, 0]
+        for site in sites[1:]:
+            state = np.tensordot(state, site, axes=1)
+        return state[..., 0]
+
+    mps = random_tensor((8, 2, 2, 2))
+    row = random_tensor((8, 2, 2, 2, 2))
+    product = np.einsum("xadb,xlrdu->xalubr", mps, row).reshape(8, 4, 2, 4)
+    target = dense(product)
+    errors = []
+    for sweeps in (0, 1):
+        fitted = _absorb(jnp.asarray(mps), jnp.asarray(row), 2, sweeps)
+        errors.append(np.linalg.norm(dense(np.asarray(fitted)) - target))
+    assert errors[1] < errors[0]

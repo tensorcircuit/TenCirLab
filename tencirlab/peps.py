@@ -116,15 +116,9 @@ class PEPS:
         tensors = [t[occupation[i]] for i, t in enumerate(self.tensors(theta))]
         if not self.fermionic:
             return tensors
-        grid = occupation.reshape(self.rows, self.columns) % 2
-        # occupied sites to the right of each site in its row
-        right = grid.sum(axis=1, keepdims=True) - jnp.cumsum(grid, axis=1)
-        signed = []
-        for i, t in enumerate(tensors):
-            y, x = divmod(i, self.columns)
-            parity = np.arange(t.shape[3]) % 2
-            signed.append(t * (1 - 2 * ((right[y, x] * parity) % 2)))
-        return signed
+        grid = occupation.reshape(self.rows, self.columns)
+        signs = _swap_signs(grid, self.bond_dim).reshape(self.nsites, self.bond_dim)
+        return [t * signs[i, : t.shape[-1]] for i, t in enumerate(tensors)]
 
     def amplitude(self, theta: jax.Array, occupation: jax.Array) -> jax.Array:
         """Amplitude of one configuration, ``occupation`` an integer vector."""
@@ -156,14 +150,44 @@ def _swap_signs(grid: jax.Array, bond_dim: int) -> jax.Array:
     return 1 - 2 * ((right[..., None] * (np.arange(bond_dim) % 2)) % 2)
 
 
-def _absorb(mps: jax.Array, row: jax.Array, dimension: int) -> jax.Array:
+def _fit_boundary(product, opposite, start):
+    """Fit one site at a time in a mixed canonical gauge, moving to the right."""
+    dimension = start.shape[0]
+    bond = product.shape[2]
+
+    def step(left, inputs):
+        tensor, right = inputs
+        partial = jnp.einsum("ia,aub->iub", left, tensor)
+        center = jnp.einsum("iub,jb->iuj", partial, right)
+        basis, _ = jnp.linalg.qr(center.reshape(-1, dimension))
+        basis = jax.lax.stop_gradient(basis)
+        return basis.conj().T @ partial.reshape(dimension * bond, -1), (
+            basis.reshape(dimension, bond, dimension),
+            left,
+        )
+
+    last, (sites, lefts) = jax.lax.scan(step, start, (product[:-1], opposite[:-1]))
+    return _close_boundary(product[-1], sites, last), jnp.concatenate(
+        [lefts, last[None]]
+    )
+
+
+def _close_boundary(tensor, sites, left):
+    """Leave the scale in the final center tensor at the open right index."""
+    closing = jnp.einsum("ka,au->ku", left, tensor[:, :, 0])
+    end = (
+        jnp.zeros((*closing.shape, left.shape[0]), tensor.dtype)
+        .at[:, :, 0]
+        .set(closing)
+    )
+    return jnp.concatenate([sites, end[None]])
+
+
+def _absorb(mps: jax.Array, row: jax.Array, dimension: int, sweeps: int) -> jax.Array:
     """
-    Apply a row of site tensors ``(columns, left, right, down, up)`` to a boundary
-    MPS ``(columns, dimension, down, dimension)`` and compress the product back to
-    bond dimension ``dimension``. Each bond keeps the leading eigenvectors of its
-    reduced density matrix, built from the exact Gram matrix of the product to its
-    right, so no SVD or QR is needed. The projectors are constants under
-    differentiation.
+    Apply a row MPO and truncate by its right Gram matrices. Refine this initial
+    guess by alternating least squares against the untruncated MPO-MPS product.
+    In the mixed canonical gauge the optimal site is the projected target.
     """
     columns, bond = mps.shape[0], row.shape[-1]
     width = dimension * bond
@@ -185,14 +209,22 @@ def _absorb(mps: jax.Array, row: jax.Array, dimension: int) -> jax.Array:
         frozen = jax.lax.stop_gradient(matrix)
         _, vectors = jnp.linalg.eigh(frozen @ right @ frozen.conj().T)
         isometry = jax.lax.stop_gradient(vectors[:, -dimension:])
-        return isometry.conj().T @ matrix, isometry.reshape(dimension, bond, dimension)
+        return isometry.conj().T @ matrix, (
+            isometry.reshape(dimension, bond, dimension),
+            carry,
+        )
 
     start = jnp.zeros((dimension, width), mps.dtype).at[0, 0].set(1)
-    last, out = jax.lax.scan(compress, start, (product[:-1], grams[:-1]))
-    # Only the trivial right index is open at the final column.
-    closing = jnp.einsum("ka,au->ku", last, product[-1, :, :, 0])
-    end = jnp.zeros_like(mps[-1]).at[:, :, 0].set(closing)
-    return jnp.concatenate([out, end[None]], axis=0)
+    last, (sites, lefts) = jax.lax.scan(compress, start, (product[:-1], grams[:-1]))
+    if not sweeps:
+        return _close_boundary(product[-1], sites, last)
+
+    lefts = jnp.concatenate([lefts, last[None]])
+    reversed_product = fixed[::-1].swapaxes(1, 3)
+    for _ in range(sweeps):
+        _, rights = _fit_boundary(reversed_product, lefts[::-1], start)
+        fitted, lefts = _fit_boundary(product, rights[::-1], start)
+    return fitted
 
 
 def _band(bottom: jax.Array, lower: jax.Array, upper: jax.Array, top: jax.Array):
@@ -221,6 +253,8 @@ class BoundaryMPS:
     boundary bond dimension ``dimension`` (``D'`` in arXiv:2512.06768), for
     lattices beyond the reach of its exact path.
 
+    Each row uses a density-matrix truncation followed by ``sweeps`` pairs of
+    right-to-left and left-to-right variational fits at fixed dimension.
     Rows are absorbed into boundary MPS from the bottom and from the top (see
     ``_absorb``); every leg is zero-padded to a uniform size so that rows and
     columns run in ``scan``. A pair of adjacent rows is then contracted exactly
@@ -228,14 +262,12 @@ class BoundaryMPS:
     ``ratios`` and ``scores`` build both environments of a configuration once and
     reuse them: a connected configuration that differs from it within two adjacent
     rows is contracted in that band only, and the derivative with respect to a row
-    is taken at fixed environments, as in arXiv:2512.06768. Truncation uses
-    ``eigh`` of reduced density matrices because batched SVD and QR are far slower
-    on GPU; use complex128. The band of the last two rows is contracted, so the
-    lattice needs at least two rows.
+    is taken at fixed environments, as in arXiv:2512.06768. Use complex128 for
+    small amplitudes. The lattice needs at least two rows.
     """
 
-    def __init__(self, peps: PEPS, dimension: int):
-        self.peps, self.dimension = peps, dimension
+    def __init__(self, peps: PEPS, dimension: int, sweeps: int = 1):
+        self.peps, self.dimension, self.sweeps = peps, dimension, sweeps
 
     def padded(self, theta: jax.Array) -> jax.Array:
         """Site tensors ``(rows, columns, physical, left, right, down, up)``."""
@@ -257,7 +289,7 @@ class BoundaryMPS:
         signs = _swap_signs(grid, self.peps.bond_dim)
         return tensors * signs[:, :, None, None, None, :]
 
-    def trivial(self, dtype) -> jax.Array:
+    def trivial(self, dtype: jnp.dtype) -> jax.Array:
         shape = (self.peps.columns, self.dimension, self.peps.bond_dim, self.dimension)
         return jnp.zeros(shape, dtype).at[:, 0, 0, 0].set(1)
 
@@ -270,7 +302,7 @@ class BoundaryMPS:
 
         def sweep(rows):
             def body(mps, row):
-                mps = _absorb(mps, row, self.dimension)
+                mps = _absorb(mps, row, self.dimension, self.sweeps)
                 return mps, mps
 
             _, envs = jax.lax.scan(body, start, rows)
@@ -284,13 +316,15 @@ class BoundaryMPS:
         shape = (self.peps.rows, self.peps.columns)
         grid = self.slice(self.padded(theta), occupation.reshape(shape))
         mps, _ = jax.lax.scan(
-            lambda m, row: (_absorb(m, row, self.dimension), None),
+            lambda m, row: (_absorb(m, row, self.dimension, self.sweeps), None),
             self.trivial(theta.dtype),
             grid[:-2],
         )
         return _band(mps, grid[-2], grid[-1], self.trivial(theta.dtype))
 
-    def ratios(self, theta: jax.Array, occupation: jax.Array, flips: jax.Array):
+    def ratios(
+        self, theta: jax.Array, occupation: jax.Array, flips: jax.Array
+    ) -> jax.Array:
         """
         ``psi(s ^ flips[g]) / psi(s)`` for masks ``flips`` whose set sites lie in at
         most two adjacent rows, such as nearest-neighbour hopping.

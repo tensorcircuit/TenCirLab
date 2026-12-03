@@ -12,6 +12,8 @@ python reproductions/2026_peps_tvmc_chern_edge/verify.py
 
 The default writes `outputs/result.png` and `outputs/summary.npz` relative to the script. Use `--seed` to select the root key for initialization, bond enlargement, training chains, and independent measurement frames. Pass `--output` to `verify.py` to check another numerical summary and `--upstream` to compare to the archived upstream summary.
 
+To use variational boundary MPS, pass `--chi 16`. The same χ is used in preparation, evolution and measurement. This applies one right-to-left and one left-to-right fit per absorbed row. The local energy and the fixed-environment log derivatives reuse the boundaries of the sampled configuration. The Metropolis sampler evaluates each proposed configuration separately. The optional run writes to `<scale>_chi16/` unless given `--out`.
+
 ## Protocol
 
 - Order sites by `i = yL_x + x`, with `y` increasing upward. Vertical hopping has Peierls phase `exp(−2πix/3)`. The initial attractive potential at the upper-left site has strength −1 and is removed at `t=0`.
@@ -34,3 +36,35 @@ The regenerated 6×6 run took 2 h 38 min on one GPU and used 4.7 GiB of sampled 
 The final frame exceeds the upstream RMSE target of 0.001 by 4.1 × 10⁻⁵. Its maximum site error is 0.002628 and its RMS jackknife standard error across sites is 0.000230. The two independently trained trajectories use different random streams. The verifier requires RMSE below 0.001 for the first three frames. For the last frame it reports the upstream target miss separately and requires RMSE below 0.0015, allowing a margin of roughly two RMS site measurement errors above the upstream target. It also checks exact evolution, particle number, peak locations, maximum site error, overlap and effective sample size.
 
 ![6×6 corner-quench density comparison](outputs/result.png)
+
+## Boundary-MPS accuracy and cost
+
+The initial compression at each row takes the leading eigenvectors of the exact right Gram matrix projected into the current left basis. A variational pass then optimizes each site against the full row product in mixed canonical gauge. QR moves the center and updates the overlap with the target. One pair of passes is the component default. Setting `sweeps=0` selects the initial density-matrix truncation. The fit minimizes the boundary-vector residual. Errors in individual amplitudes, ratios and local energies must be checked on the state being sampled. [Wu and Dai, Sec. II.B](https://arxiv.org/abs/2506.20106)
+
+For a random parity-even 12×12 PEPS with D=4, four uniformly sampled configurations with 96 particles had complex-amplitude relative errors of 0.997–1.018 at χ=16 before the fit and 0.988–1.015 after one pair of passes. The references came from independent dense row contractions that kept all open legs. These random configurations do not sample a prepared ground state.
+
+A second 12×12 test used the pinned Hofstadter Hamiltonian at 96 particles and 32 persistent chains. Starting from random D=2 tensors, it took 14 imaginary-time Euler steps at χ=6, then embedded the state into D=4, added noise of strength 0.05, and took eight steps at χ=8. Both stages used step size 0.05, a shift of 0.001 and 12 global exchange proposals per chain per step. Four final chain configurations had 117, 123, 132 and 121 allowed hops. Dense row contraction gave the base amplitude and every connected amplitude for each. The table reports the largest relative errors among those four checks. The ratio error uses the two-norm of the complex hopping-ratio vector. These measurements cover a short preparation only. They do not establish the accuracy of the published ground state or of the full quench.
+
+| χ | Sweep pairs | Amplitude | Hopping ratios | Local energy |
+| ---: | ---: | ---: | ---: | ---: |
+| 16 | 0 | 6.91% | 4.38% | 3.80% |
+| 16 | 1 | 6.82% | 4.21% | 3.68% |
+| 24 | 1 | 0.551% | 0.605% | 0.481% |
+| 32 | 1 | 0.146% | 0.122% | 0.0560% |
+
+Increasing χ produced the larger precision gain on this state. A separate run started from a product of two-fermion horizontal trimer ground states with weak random noise and used the same short preparation. At χ=16 the relative error in the full hopping-ratio vector of its first checked configuration was below 10⁻¹³ with either fit.
+
+In a 6×6 integration check, 32 chains took two D=2 and one D=4 imaginary-time steps, followed by one RK4 step of size 0.2. At the same seed, the largest site-density differences between exact contraction and χ=16 were 2.23×10⁻⁹ before the quench and 2.07×10⁻⁹ after the step. Both runs had density RMSE above 0.24 against the Gaussian reference after this short preparation.
+
+The following FP64 measurements use D=4, a batch of eight samples, a warm compiled kernel and three synchronized repetitions on a consumer GPU. Times are per sample. The estimator column evaluates the fixed-environment scores and hopping ratios together, allowing reuse of the top and bottom boundaries. The largest hopping batches contained 88 and 192 masks. Peak memory is the device allocator high-water mark for the measured kernels.
+
+| Lattice | χ | Sweep pairs | Amplitude (ms) | Scores and hopping ratios (ms) | Device peak (GiB) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 8×8 | 16 | 0 | 22.0 | 41.0 | 0.735 |
+| 8×8 | 16 | 1 | 36.1 | 69.9 | 0.735 |
+| 12×12 | 16 | 0 | 55.2 | 105.7 | 1.62 |
+| 12×12 | 16 | 1 | 97.7 | 189.9 | 1.62 |
+| 12×12 | 24 | 1 | 179.6 | 399.2 | 3.41 |
+| 12×12 | 32 | 1 | 259.5 | 602.9 | 5.97 |
+
+At 12×12 and χ=16, eight consecutive Metropolis proposals plus the starting amplitude took 0.871 s per sample with one sweep pair. Extrapolating to 145 amplitude evaluations and adding the estimators gives about 14.2 s per sample and RK stage. Four stages with 40,960 samples give about 27 single-GPU days per RK4 step before the SR solve. The paper reports 399 s on a different GPU. The paper's sequential sampler reuses environments while moving through the lattice. The reproduction's global particle exchanges rebuild the boundary at every proposal.
