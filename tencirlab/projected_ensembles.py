@@ -33,7 +33,7 @@ def projected_second_moment(amplitudes: jax.Array) -> jax.Array:
     dim, outcomes = amplitudes.shape
     i, j = jnp.triu_indices(dim)
     factor = jnp.sqrt(1 + (i != j).astype(amplitudes.real.dtype))[:, None]
-    width = min(outcomes, 1024)
+    width = min(outcomes, 2**18)
     padded = jnp.pad(amplitudes, ((0, 0), (0, -outcomes % width)))
     blocks = padded.reshape(dim, -1, width).swapaxes(0, 1)
 
@@ -50,12 +50,19 @@ def projected_second_moment(amplitudes: jax.Array) -> jax.Array:
 
 @partial(jax.jit, static_argnames=("n_keep",))
 def rotated_bath_moment(state: jax.Array, angle: jax.Array, n_keep: int) -> jax.Array:
-    """Measure the trailing qubits in the Ry(angle) basis and keep the leading ones."""
-    n_sites = state.size.bit_length() - 1
-    circuit = tc.Circuit(n_sites, inputs=state)
-    for site in range(n_keep, n_sites):
-        circuit.apply_general_gate(tc.gates.ry_gate(theta=-angle), site)
-    return projected_second_moment(circuit.state().reshape(2**n_keep, -1))
+    """
+    Measure the trailing qubits in the Ry(angle) basis and keep the leading ones.
+
+    The bath rotation is contracted four sites at a time as a 16-by-16 block.
+    """
+    bath = state.size.bit_length() - 1 - n_keep
+    gate = tc.gates.ry_gate(theta=-angle).tensor.astype(state.dtype)
+    for done in range(0, bath, 4):
+        block = gate
+        for _ in range(min(4, bath - done) - 1):
+            block = jnp.kron(block, gate)
+        state = jnp.einsum("ij,ajb->aib", block, state.reshape(-1, len(block), 2**done))
+    return projected_second_moment(state.reshape(2**n_keep, -1))
 
 
 def rotated_string_charges(

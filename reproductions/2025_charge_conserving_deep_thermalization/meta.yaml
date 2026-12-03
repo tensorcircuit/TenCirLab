@@ -8,8 +8,8 @@ features: [circuit, jit]
 components: [tencirlab.projected_ensembles, tencirlab.random_circuits]
 status: reproduced
 scales:
-  test: {device: cpu, runtime: "23 s", memory: "483 MiB peak RSS"}
-  default: {device: cpu, runtime: "7 min 47 s", memory: "636 MiB peak RSS"}
+  test: {device: cpu, runtime: "7 s", memory: "922 MiB peak RSS"}
+  default: {device: cpu, runtime: "53 s", memory: "1.0 GiB peak RSS"}
 card_title: "Figures 10–11 · Deep thermalization with a conserved charge"
 summary: "Bath measurements on a scrambled spin chain approach a local ensemble set by the initial charge fluctuations and the measurement basis."
 setup: >-
@@ -34,21 +34,16 @@ paper_scale: >-
   The paper profile has nine even sizes N=8 through 24, 128 circuits per
   size and readouts at all 600 periods. Each circuit has 1,200 brickwork
   sublayers. Figure 11 retains four draws per input angle because the paper
-  gives no count. Warmed complex128 gate/readout kernels on four CPU cores
-  took 0.317/0.578 s at N=20, 1.19/2.52 s at N=22 and 5.25/10.01 s at N=24.
-  Timings at all nine sizes, multiplied by 153,600 sublayers and 76,800
-  readouts per size, imply about 292 four-core wall-hours for gates and
-  282 for readouts, about 574 h plus initialization and Figure 11.
-  Gates and bath readouts dominate. The CPU compiler's buffer report for
-  the full 128-circuit map with the 600-period scan gives 84 MiB at N=20,
-  324 MiB at N=22 and 1.25 GiB at N=24. It includes the live state carried
-  across readout and supplies the device-memory estimate before
-  GPU-specific overhead. The measured CPU process peak at N=24 was
-  1.43 GiB. A run within the 48-hour reference budget would require
-  about 12 times the measured four-core throughput. The paper gives no
-  device or wall time for these figures. The Figure 10 paper profile and
-  single-GPU performance remain unmeasured. GPU throughput and peak memory
-  are tracked in https://github.com/tensorcircuit/TenCirLab/issues/23.
+  gives no count. On one RTX 5090 in complex128, warmed and synchronized
+  kernels take 1.06/3.95 ms per sublayer/readout at N=20, 3.33/9.93 ms at
+  N=22 and 13.1/40.7 ms at N=24. The reproduction's own 600-period dynamics
+  scan takes 2.0 s per circuit at N=8, 4.4 s at N=20, 10.9 s at N=22 and
+  41.6 s at N=24, with peak device memory of 832 MiB at N=24. With 128
+  circuits at each of the nine sizes, the run needs about 2.5 GPU-hours,
+  of which N=24 takes 1.5 h; compilation and gate sampling add under a
+  minute. This is about 5% of the 48-hour reference budget. Readouts
+  remain about three quarters of the time at N=24. The paper gives no
+  device or wall time for these figures.
 outputs:
   - {target: "Figure 11(a,b), angle sweep and finite-size scaling", path: outputs/result.png}
   - {target: "Figure 10, circuit depth and late-time scaling", path: outputs/dynamics.png}

@@ -3,6 +3,7 @@
 import jax
 import jax.numpy as jnp
 import numpy as np
+import tensorcircuit as tc
 
 from tencirlab import projected_ensembles as pe
 
@@ -38,3 +39,16 @@ def test_scrooge_haar_limit():
     weights = jnp.array([1, 4, 6, 4, 1]) / 16
     spectrum = pe.charge_scrooge_spectrum(weights, 0.73, 2)
     np.testing.assert_allclose(spectrum, np.full(10, 0.1), atol=8e-7)
+
+
+def test_rotated_bath_moment_against_circuit():
+    rng = np.random.default_rng(5)
+    state = rng.normal(size=128) + 1j * rng.normal(size=128)
+    state = jnp.asarray(state / np.linalg.norm(state))
+    with tc.runtime_backend("jax"), tc.runtime_dtype("complex128"):
+        circuit = tc.Circuit(7, inputs=state)
+        for site in range(2, 7):
+            circuit.apply_general_gate(tc.gates.ry_gate(theta=-0.41), site)
+        expected = pe.projected_second_moment(circuit.state().reshape(4, -1))
+        moment = pe.rotated_bath_moment(state, jnp.array(0.41), 2)
+    np.testing.assert_allclose(moment, expected, atol=1e-6)
