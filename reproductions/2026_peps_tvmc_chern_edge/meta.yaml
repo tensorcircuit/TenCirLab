@@ -39,17 +39,19 @@ paper_scale: >-
   At D=4 and χ=16, a warm complex128 batch of eight on a consumer GPU used
   0.735 GiB at 8×8 and 1.62 GiB at 12×12 for the measured contraction and
   sampling kernels, and the sweep used 0.11 GiB at 12×12. At 12×12, one
-  sequential sweep took 0.184 s per sample at a batch of eight and 0.077 s at a
+  sequential sweep took 0.182 s per sample at a batch of eight and 0.075 s at a
   batch of 256, against 13.5 s for the 145 global proposals the sweep replaces.
   The combined score and hopping-ratio evaluation took 0.190 s per sample.
   Four RK stages and 40,960 samples project to about 0.7 single-GPU days per
-  step before the SR solve, 38 times less than with global exchanges. The
+  step before the SR solve, against 27 days with global exchanges. The
   streamed parameter-space SR solve separately requires about 12 GiB for the
-  dense metric. Sampling at finite χ does not
-  target |ψ|² exactly: the sequential sweep has its own stationary distribution,
-  and the band estimators differ from the bottom-up amplitude.
-  On four short-preparation samples their projected SR forces differed by 16.7%
-  at χ=16 and 0.352% at χ=32. The published 6×6 benchmark uses exact contractions.
+  dense metric. Sampling at finite χ does not target |ψ|² exactly: the
+  sequential sweep has its own stationary distribution, which depends on its
+  update order, and the band estimators differ from the bottom-up amplitude.
+  On four fixed short-preparation configurations, the band and bottom-up
+  projected SR forces differed by 16.7% at χ=16 and 0.352% at χ=32. The effect
+  of the sequential sweep on finite-χ evolution is unmeasured at 12×12. The
+  published 6×6 benchmark uses exact contractions.
 outputs:
   - target: "Figure 2(a,b) protocol at 6×6"
     path: outputs/result.png

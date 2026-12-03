@@ -321,15 +321,22 @@ def _exchange_band(rows, occupation, bottom, top, uniforms, fermionic, upper):
         left, flipped = jnp.where(accept, flipped, left), jnp.where(
             accept, left, flipped
         )
-        for r in range(2):
+
+        def horizontal(state, r, uniform):
             occ = state[0]
             new = occ.at[r, x].set(occ[r, y]).at[r, y].set(occ[r, x])
             cols = sliced(new)
             value = jnp.sum(
                 extend(extend(left, x, cols[:, x]), y, cols[:, y]) * rights[x + 1]
             )
-            valid = (x < columns - 1) & (occ[r, x] != occ[r, y]) & (upper | (r == 0))
-            state, _ = metropolis(state, new, value, valid, u[1 + r])
+            valid = (x < columns - 1) & (occ[r, x] != occ[r, y])
+            return metropolis(state, new, value, valid, uniform)[0]
+
+        state = horizontal(state, 0, u[1])
+        # the upper row belongs to the band above except in the final band
+        state = jax.lax.cond(
+            upper, horizontal, lambda state, _, u: state, state, 1, u[2]
+        )
         cols = sliced(state[0])[:, x]
         left_next = extend(left, x, cols)
         flipped_next = extend(flipped, x, cols * parity) if fermionic else left_next

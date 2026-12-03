@@ -297,9 +297,9 @@ def tvmc_velocity(
     ``(v, (states, key), (energy, energy_variance, acceptance))``.
     Energy and score batches use ``batch_size`` (default one sample), which divides
     the number of chains ``N``; global exchange proposals can use
-    ``sample_batch_size`` because each contracts only one amplitude. With more chains than
-    parameters, the ``P x P`` moments are streamed by ``sr_moments``; otherwise the
-    minSR form of ``sr_solve`` uses the full score matrix. ``ratios`` and
+    ``sample_batch_size`` because each contracts only one amplitude. With more
+    chains than parameters, the ``P x P`` moments are streamed by ``sr_moments``;
+    otherwise the minSR form of ``sr_solve`` uses the full score matrix. ``ratios`` and
     ``log_derivatives(theta, s)`` replace the amplitude-based local energy and
     scores, e.g. ``BoundaryMPS.ratios`` and ``BoundaryMPS.scores``.
     ``sweep`` replaces each sweep of ``N_sites`` global exchanges, as in
