@@ -38,12 +38,14 @@ paper_scale: >-
   kernels take 1.06/3.95 ms per sublayer/readout at N=20, 3.33/9.93 ms at
   N=22 and 13.1/40.7 ms at N=24. The reproduction's own 600-period dynamics
   scan takes 2.0 s per circuit at N=8, 4.4 s at N=20, 10.9 s at N=22 and
-  41.6 s at N=24, with peak device memory of 832 MiB at N=24. With 128
+  41.6 s at N=24. Peak device memory, JAX's peak bytes in use in a fresh
+  process over compilation and the mapped circuits of that scan, is
+  257 MiB at N=20, 320 MiB at N=22 and 832 MiB at N=24. With 128
   circuits at each of the nine sizes, the run needs about 2.5 GPU-hours,
   of which N=24 takes 1.5 h; compilation and gate sampling add under a
-  minute. This is about 5% of the 48-hour reference budget. Readouts
-  remain about three quarters of the time at N=24. The paper gives no
-  device or wall time for these figures.
+  minute. This is about 5% of the 48-hour reference budget. From the
+  kernel timings, readouts take about 60% of each period at N=24. The
+  paper gives no device or wall time for these figures.
 outputs:
   - {target: "Figure 11(a,b), angle sweep and finite-size scaling", path: outputs/result.png}
   - {target: "Figure 10, circuit depth and late-time scaling", path: outputs/dynamics.png}
