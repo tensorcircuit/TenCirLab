@@ -77,16 +77,16 @@ With `--chi`, the chains move by sequential sweeps of nearest-neighbour exchange
 
 Each update is a Metropolis step with the band weight `|⟨s|ψ⟩_b|²`, which contracts the band at the fixed boundary MPS of that band. With exact boundaries, this weight equals `|ψ(s)|²` and each update satisfies detailed balance. At finite χ, the environments depend on the rows outside the band, so the band weight changes with them. The sweep is then a fixed sequence of local Metropolis kernels for different band weights. Its stationary distribution `π_χ` differs from `|ψ|²` and from the bottom-up `|ψ_χ|²`, and it depends on the update order, so the measurements below belong to this implementation's order. In these tests its error fell with χ.
 
-On 4×4 lattices with 8 fermions and random parity-even tensors, power iteration of the exact sweep kernel gave `π_χ`. Each sampler test drew 8,192 chains from `π_χ` and ran eight sweeps. The histogram of all sweeps was compared with `π_χ` and with independent draws of the same size.
+On 4×4 lattices with 8 fermions and random parity-even tensors, power iteration of the exact sweep kernel gave `π_χ`. The table compares it and the bottom-up distribution with the exact `|ψ|²` in total variation (TV). Each sampler test drew 8,192 chains from `π_χ` and ran eight sweeps. The histogram of all sweeps was compared with `π_χ` and with independent draws of the same size.
 
-| D | χ | TV(`π_χ`, `|ψ|²`) | TV(bottom-up `|ψ_χ|²`, `|ψ|²`) | Max density error of `π_χ` | Sampled TV to `π_χ` | Independent draws TV |
+| D | χ | TV of `π_χ` to exact | TV of bottom-up to exact | Max density error of `π_χ` | Sampled TV to `π_χ` | Independent draws TV |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 2 | 4 | 0 | 0 | 0 | 0.0931 | 0.0919 |
 | 2 | 2 | 0.0769 | 0.0608 | 0.0085 | 0.0955 | 0.0928 |
 | 3 | 3 | 0.127 | 0.111 | 0.0139 | 0.142 | 0.142 |
 | 3 | 2 | 0.300 | 0.277 | 0.0315 | 0.138 | 0.137 |
 
-At χ=4 the boundaries are exact, and `π_χ` equals `|ψ|²` to machine precision. In every case the sampled histograms match `π_χ` to within the spread of independent draws, which confirms stationarity of the implemented sweep. The largest site-density difference between sampled and `π_χ` densities was 0.0063, with a one-sigma error of 0.0055 per sweep. At truncated χ, the density bias of the sweep was of the same order as that of bottom-up sampling. A 3×3 lattice with D=2 and χ=8, started from one configuration, reached the exact densities within three standard errors after ten sweeps. This lattice is the component test case.
+At χ=4 the boundaries are exact, and `π_χ` equals `|ψ|²` to machine precision. In every case the sampled histograms match `π_χ` to within the spread of independent draws, which confirms stationarity of the implemented sweep. The largest site-density difference between sampled and `π_χ` densities was 0.0063, with a one-sigma error of 0.0055 per sweep. At truncated χ, the density bias of the sweep was of the same order as that of bottom-up sampling. A 3×3 lattice with D=2 and exact boundaries, started from one configuration, reached the exact densities within three standard errors after ten sweeps. The component test uses this lattice.
 
 These checks use random states and small lattices. They do not measure the bias for a prepared Hofstadter state at 12×12, where χ=16 had 3.7% local-energy errors after a short preparation. The effect of the sequential sweep on finite-χ Hofstadter evolution has not been measured at the target scale.
 
