@@ -39,10 +39,12 @@ paper_scale: >-
   Timings at all nine sizes, multiplied by 153,600 sublayers and 76,800
   readouts per size, imply about 292 four-core wall-hours for gates and
   282 for readouts, about 574 h plus initialization and Figure 11.
-  Gates and bath readouts dominate. At N=24 one state occupies 256 MiB.
-  The largest individual kernel uses about 1 GiB, the estimate for device
-  working memory before allocator overhead. The measured CPU process peak
-  was 1.43 GiB. A run within the 48-hour reference budget would require
+  Gates and bath readouts dominate. The CPU compiler's buffer report for
+  the full 128-circuit map with the 600-period scan gives 84 MiB at N=20,
+  324 MiB at N=22 and 1.25 GiB at N=24. It includes the live state carried
+  across readout and supplies the device-memory estimate before
+  GPU-specific overhead. The measured CPU process peak at N=24 was
+  1.43 GiB. A run within the 48-hour reference budget would require
   about 12 times the measured four-core throughput. The paper gives no
   device or wall time for these figures. The Figure 10 paper profile and
   single-GPU performance remain unmeasured. GPU throughput and peak memory
