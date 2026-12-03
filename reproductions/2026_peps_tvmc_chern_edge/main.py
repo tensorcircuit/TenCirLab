@@ -9,6 +9,7 @@ on a reduced lattice using TenCirLab components.
 """
 
 import argparse
+from functools import partial
 from pathlib import Path
 from time import perf_counter
 
@@ -102,14 +103,14 @@ def optimize(
     peps = method.peps if boundary else method
     batch_size = min(count, scale["train_batch"])
     sample_batch_size = min(count, scale["sample_batch"])
-    rounds = scale["warm_sweeps"] * peps.nsites
     start_key, key = jax.random.split(key)
     order = jnp.argsort(jax.random.uniform(start_key, (count, peps.nsites)), axis=1)
     initial = (order < particles).astype(jnp.int32)
+    sweep = vmc.exchange_sweep(method.amplitude, sample_batch_size)
+    if boundary:
+        sweep = partial(method.sweep, batch_size=sample_batch_size)
     equilibrate = jax.jit(
-        lambda p, s, k: vmc.exchange_metropolis(
-            method.amplitude, p, s, k, rounds, sample_batch_size
-        )
+        lambda p, s, k: vmc.sample_sweeps(sweep, p, s, k, scale["warm_sweeps"])
     )
     states, _, key = equilibrate(theta, initial, key)
     velocity = vmc.tvmc_velocity(
@@ -120,9 +121,9 @@ def optimize(
         imaginary,
         min(operator.flips.shape[0], 4 * min(particles, peps.nsites - particles)),
         batch_size,
-        sample_batch_size,
         ratios=method.ratios if boundary else None,
         log_derivatives=method.scores if boundary else None,
+        sweep=sweep,
     )
     chunk = scale["steps_per_chunk"]
     solver = vmc.euler_step if imaginary else vmc.rk4_step

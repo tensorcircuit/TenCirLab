@@ -7,7 +7,7 @@ import jax.numpy as jnp
 import numpy as np
 
 from tencirlab.peps import PEPS, BoundaryMPS, _absorb
-from tencirlab.vmc import scores
+from tencirlab.vmc import sample_sweeps, scores
 
 
 def test_fermionic_plaquette():
@@ -91,3 +91,18 @@ def test_variational_row_compression():
         fitted = _absorb(jnp.asarray(mps), jnp.asarray(row), 2, sweeps)
         errors.append(np.linalg.norm(dense(np.asarray(fitted)) - target))
     assert errors[1] < errors[0]
+
+
+def test_sequential_sweep_samples_born_distribution():
+    model = PEPS(3, 3, 2)
+    boundary = BoundaryMPS(model, 4)
+    theta = model.random_parameters(jax.random.key(1))
+    states = jnp.array([c for c in product((0, 1), repeat=9) if sum(c) == 4])
+    weights = jnp.abs(jax.vmap(model.amplitude, (None, 0))(theta, states)) ** 2
+    exact = weights @ states / weights.sum()
+    chains = jnp.tile(states[0], (2048, 1))
+    sweep = jax.jit(lambda s, k: sample_sweeps(boundary.sweep, theta, s, k, 12))
+    sampled, accepted, _ = sweep(chains, jax.random.key(2))
+    np.testing.assert_array_equal(sampled.sum(axis=1), 4)
+    np.testing.assert_allclose(sampled.mean(axis=0), exact, atol=0.04)
+    assert 0 < accepted < 1

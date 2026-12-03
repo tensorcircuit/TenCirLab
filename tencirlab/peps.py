@@ -150,6 +150,15 @@ def _swap_signs(grid: jax.Array, bond_dim: int) -> jax.Array:
     return 1 - 2 * ((right[..., None] * (np.arange(bond_dim) % 2)) % 2)
 
 
+def _slice(padded: jax.Array, grid: jax.Array, fermionic: bool) -> jax.Array:
+    """Rows of zero-padded site tensors at the occupations ``grid`` of the same rows."""
+    index = grid[:, :, None, None, None, None, None]
+    tensors = jnp.take_along_axis(padded, index, axis=2)[:, :, 0]
+    if not fermionic:
+        return tensors
+    return tensors * _swap_signs(grid, padded.shape[-1])[:, :, None, None, None, :]
+
+
 def _fit_boundary(product, opposite, start):
     """Fit one site at a time in a mixed canonical gauge, moving to the right."""
     dimension = start.shape[0]
@@ -227,24 +236,111 @@ def _absorb(mps: jax.Array, row: jax.Array, dimension: int, sweeps: int) -> jax.
     return fitted
 
 
+def _column(left, bottom, lower, upper, top):
+    """Extend the left environment of a two-row band by one column."""
+    return jnp.einsum(
+        "almc,adb,lrdu,msuv,cve->brse",
+        left,
+        bottom,
+        lower,
+        upper,
+        top,
+        optimize="optimal",
+    )
+
+
+def _unit(dimension: int, bond: int, dtype: jnp.dtype) -> jax.Array:
+    """Trivial band environment at the open left or right boundary."""
+    return jnp.zeros((dimension, bond, bond, dimension), dtype).at[0, 0, 0, 0].set(1)
+
+
 def _band(bottom: jax.Array, lower: jax.Array, upper: jax.Array, top: jax.Array):
     """Exact contraction of two rows between boundary MPS below and above them."""
-    dimension, bond = bottom.shape[1], lower.shape[-1]
-    start = jnp.zeros((dimension, bond, bond, dimension), bottom.dtype)
-
-    def step(carry, inputs):
-        b, lo, up, t = inputs
-        return (
-            jnp.einsum(
-                "almc,adb,lrdu,msuv,cve->brse", carry, b, lo, up, t, optimize="optimal"
-            ),
-            None,
-        )
-
+    start = _unit(bottom.shape[1], lower.shape[-1], bottom.dtype)
     carry, _ = jax.lax.scan(
-        step, start.at[0, 0, 0, 0].set(1), (bottom, lower, upper, top)
+        lambda left, inputs: (_column(left, *inputs), None),
+        start,
+        (bottom, lower, upper, top),
     )
     return carry[0, 0, 0, 0]
+
+
+def _exchange_band(rows, occupation, bottom, top, uniforms, fermionic, upper):
+    """
+    Sequential Metropolis exchanges in one band of two rows between fixed boundary
+    MPS, sampling the squared band amplitude. Each column ``x`` proposes the
+    vertical exchange at ``x`` and the horizontal exchange between ``x`` and
+    ``x + 1`` in the lower row, and in the upper row when ``upper`` is set, with
+    ``uniforms[x]`` deciding acceptance. Left and
+    right in-band environments are reused, so a proposal contracts one or two
+    columns. A vertical exchange changes the particle number of both rows, which
+    flips the swap signs of all sites to its left; a second left environment with
+    those signs flipped serves it.
+    """
+    columns = rows.shape[1]
+
+    def sliced(occ):
+        return _slice(rows, occ, fermionic)
+
+    def extend(left, x, cols):
+        return _column(left, bottom[x], cols[0], cols[1], top[x])
+
+    def right_step(right, inputs):
+        b, lo, up, t = inputs
+        new = jnp.einsum(
+            "adb,lrdu,msuv,cve,brse->almc", b, lo, up, t, right, optimize="optimal"
+        )
+        return new, right
+
+    unit = _unit(bottom.shape[1], rows.shape[-1], bottom.dtype)
+    current = sliced(occupation)
+    whole, rights = jax.lax.scan(
+        right_step, unit, (bottom, current[0], current[1], top), reverse=True
+    )
+    rights = jnp.concatenate([rights, unit[None]])
+    parity = 1 - 2 * (jnp.arange(rows.shape[-1]) % 2)
+
+    def metropolis(state, new, value, valid, u):
+        occ, amp, accepted, proposed = state
+        accept = valid & (u * jnp.abs(amp) ** 2 < jnp.abs(value) ** 2)
+        return (
+            jnp.where(accept, new, occ),
+            jnp.where(accept, value, amp),
+            accepted + accept,
+            proposed + valid,
+        ), accept
+
+    def column(carry, inputs):
+        x, u = inputs
+        left, flipped, *state = carry
+        occ = state[0]
+        y = jnp.minimum(x + 1, columns - 1)
+        new = occ.at[:, x].set(occ[::-1, x])
+        value = jnp.sum(extend(flipped, x, sliced(new)[:, x]) * rights[x])
+        state, accept = metropolis(state, new, value, occ[0, x] != occ[1, x], u[0])
+        left, flipped = jnp.where(accept, flipped, left), jnp.where(
+            accept, left, flipped
+        )
+        for r in range(2):
+            occ = state[0]
+            new = occ.at[r, x].set(occ[r, y]).at[r, y].set(occ[r, x])
+            cols = sliced(new)
+            value = jnp.sum(
+                extend(extend(left, x, cols[:, x]), y, cols[:, y]) * rights[x + 1]
+            )
+            valid = (x < columns - 1) & (occ[r, x] != occ[r, y]) & (upper | (r == 0))
+            state, _ = metropolis(state, new, value, valid, u[1 + r])
+        cols = sliced(state[0])[:, x]
+        left_next = extend(left, x, cols)
+        flipped_next = extend(flipped, x, cols * parity) if fermionic else left_next
+        return (left_next, flipped_next, *state), None
+
+    zero = jnp.zeros((), jnp.int32)
+    state = (unit, unit, occupation, whole[0, 0, 0, 0], zero, zero)
+    (_, _, occupation, _, accepted, proposed), _ = jax.lax.scan(
+        column, state, (jnp.arange(columns), uniforms)
+    )
+    return occupation, accepted, proposed
 
 
 class BoundaryMPS:
@@ -285,12 +381,7 @@ class BoundaryMPS:
 
     def slice(self, padded: jax.Array, grid: jax.Array) -> jax.Array:
         """Rows of ``padded`` at the occupations ``grid`` of the same rows."""
-        index = grid[:, :, None, None, None, None, None]
-        tensors = jnp.take_along_axis(padded, index, axis=2)[:, :, 0]
-        if not self.peps.fermionic:
-            return tensors
-        signs = _swap_signs(grid, self.peps.bond_dim)
-        return tensors * signs[:, :, None, None, None, :]
+        return _slice(padded, grid, self.peps.fermionic)
 
     def trivial(self, dtype: jnp.dtype) -> jax.Array:
         shape = (self.peps.columns, self.dimension, self.peps.bond_dim, self.dimension)
@@ -301,18 +392,22 @@ class BoundaryMPS:
         Boundary MPS ``bottom[b]`` of the rows below ``b`` and ``top[b]`` of the
         rows above ``b + 1``, for each band ``b`` of rows ``(b, b + 1)``.
         """
-        start = self.trivial(grid.dtype)
-
-        def sweep(rows):
-            def body(mps, row):
-                mps = _absorb(mps, row, self.dimension, self.sweeps)
-                return mps, mps
-
-            _, envs = jax.lax.scan(body, start, rows)
-            return jnp.concatenate([start[None], envs])
-
         grid = jax.lax.stop_gradient(grid)
-        return sweep(grid[:-2]), sweep(grid[:1:-1].swapaxes(-1, -2))[::-1]
+        return self._stack(grid[:-2]), self._tops(grid)
+
+    def _stack(self, rows: jax.Array) -> jax.Array:
+        """The trivial MPS followed by the MPS after absorbing each of ``rows``."""
+        start = self.trivial(rows.dtype)
+
+        def body(mps, row):
+            mps = _absorb(mps, row, self.dimension, self.sweeps)
+            return mps, mps
+
+        _, envs = jax.lax.scan(body, start, rows)
+        return jnp.concatenate([start[None], envs])
+
+    def _tops(self, grid: jax.Array) -> jax.Array:
+        return self._stack(grid[:1:-1].swapaxes(-1, -2))[::-1]
 
     def amplitude(self, theta: jax.Array, occupation: jax.Array) -> jax.Array:
         """Amplitude of one configuration, ``occupation`` an integer vector."""
@@ -324,6 +419,73 @@ class BoundaryMPS:
             grid[:-2],
         )
         return _band(mps, grid[-2], grid[-1], self.trivial(theta.dtype))
+
+    def sweep(
+        self,
+        theta: jax.Array,
+        states: jax.Array,
+        key: jax.Array,
+        batch_size: int | None = None,
+    ) -> tuple[jax.Array, jax.Array, jax.Array]:
+        """
+        One sequential exchange sweep of every chain in ``states``, proposing each
+        nearest-neighbour particle exchange once, as in arXiv:2506.20106, Sec. II.E.
+
+        The sweep moves up through the bands of rows ``(b, b + 1)``. The top
+        boundary MPS of every band are built once from the starting
+        configuration, and the bottom one absorbs each row after its last update.
+        Band ``b`` updates its vertical bonds and the horizontal bonds of row
+        ``b``, and the last band also those of the top row, from left to right
+        with reused in-band environments (``_exchange_band``). Every proposal is
+        accepted with the ratio of its band contractions at the fixed boundary MPS
+        of that band. With exact boundaries each update satisfies detailed balance
+        with ``|psi|^2``. At finite dimension band ``b`` targets its own band
+        amplitude, which depends on the rows outside it through the truncated
+        environments, so the sweep only approximates ``|psi|^2`` sampling.
+        Returns the states, the acceptance rate of proposals that move a
+        particle, and the new key, like ``vmc.exchange_metropolis``.
+        """
+        rows, columns = self.peps.rows, self.peps.columns
+        padded = self.padded(theta)
+        key, subkey = jax.random.split(key)
+        uniforms = jax.random.uniform(
+            subkey, (states.shape[0], rows - 1, columns, 3), theta.real.dtype
+        )
+
+        def chain(inputs):
+            occupation, u = inputs
+            grid = occupation.reshape(rows, columns)
+            tops = self._tops(self.slice(padded, grid))
+
+            def band(carry, inputs):
+                bottom, grid, accepted, proposed = carry
+                b, top, u = inputs
+                pair, a, n = _exchange_band(
+                    jax.lax.dynamic_slice_in_dim(padded, b, 2),
+                    jax.lax.dynamic_slice_in_dim(grid, b, 2),
+                    bottom,
+                    top,
+                    u,
+                    self.peps.fermionic,
+                    b == rows - 2,
+                )
+                lower = self.slice(padded[b][None], pair[:1])[0]
+                bottom = _absorb(bottom, lower, self.dimension, self.sweeps)
+                grid = jax.lax.dynamic_update_slice_in_dim(grid, pair, b, 0)
+                return (bottom, grid, accepted + a, proposed + n), None
+
+            zero = jnp.zeros((), jnp.int32)
+            (_, grid, accepted, proposed), _ = jax.lax.scan(
+                band,
+                (self.trivial(theta.dtype), grid, zero, zero),
+                (jnp.arange(rows - 1), tops, u),
+            )
+            return grid.reshape(-1), accepted, proposed
+
+        states, accepted, proposed = jax.lax.map(
+            chain, (states, uniforms), batch_size=batch_size
+        )
+        return states, accepted.sum() / jnp.maximum(proposed.sum(), 1), key
 
     def ratios(
         self, theta: jax.Array, occupation: jax.Array, flips: jax.Array

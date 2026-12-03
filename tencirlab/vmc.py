@@ -17,6 +17,9 @@ import tencirpauli as tcp
 Carry = TypeVar("Carry")
 Amplitude = Callable[[jax.Array, jax.Array], jax.Array]
 Ratios = Callable[[jax.Array, jax.Array, jax.Array], jax.Array]
+Sampler = Callable[
+    [jax.Array, jax.Array, jax.Array], tuple[jax.Array, jax.Array, jax.Array]
+]
 Velocity = Callable[[jax.Array, Carry], tuple[jax.Array, Carry, jax.Array]]
 Stepper = Callable[
     [Velocity[Carry], jax.Array, Carry, float], tuple[jax.Array, Carry, jax.Array]
@@ -132,6 +135,30 @@ def exchange_metropolis(
         step, (states, log_prob(states), 0.0, key), None, length=n_steps
     )
     return states, accepted / n_steps, key
+
+
+def exchange_sweep(amplitude: Amplitude, batch_size: int | None = None) -> Sampler:
+    """One sweep of ``exchange_metropolis``: one global exchange per site."""
+    return lambda theta, states, key: exchange_metropolis(
+        amplitude, theta, states, key, states.shape[1], batch_size
+    )
+
+
+def sample_sweeps(
+    sweep: Sampler, theta: jax.Array, states: jax.Array, key: jax.Array, n_sweeps: int
+) -> tuple[jax.Array, jax.Array, jax.Array]:
+    """
+    ``n_sweeps`` applications of ``sweep(theta, states, key) -> (states,
+    acceptance, key)``, e.g. ``BoundaryMPS.sweep``; returns the mean acceptance.
+    """
+
+    def body(carry, _):
+        states, key = carry
+        states, acceptance, key = sweep(theta, states, key)
+        return (states, key), acceptance
+
+    (states, key), acceptance = jax.lax.scan(body, (states, key), None, length=n_sweeps)
+    return states, acceptance.mean(), key
 
 
 def shifted_solve(matrix: jax.Array, rhs: jax.Array, diag_shift: float) -> jax.Array:
@@ -260,6 +287,7 @@ def tvmc_velocity(
     sample_batch_size: int | None = None,
     ratios: Ratios | None = None,
     log_derivatives: Callable[[jax.Array, jax.Array], jax.Array] | None = None,
+    sweep: Sampler | None = None,
 ) -> Velocity[tuple[jax.Array, jax.Array]]:
     """
     Parameter velocity of the time-dependent variational principle,
@@ -268,13 +296,17 @@ def tvmc_velocity(
     key))`` advances the chains by ``n_sweeps`` exchange moves per site and returns
     ``(v, (states, key), (energy, energy_variance, acceptance))``.
     Energy and score batches use ``batch_size`` (default one sample), which divides
-    the number of chains ``N``; Metropolis proposals can use ``sample_batch_size``
-    because each proposal contracts only one amplitude. With more chains than
+    the number of chains ``N``; global exchange proposals can use
+    ``sample_batch_size`` because each contracts only one amplitude. With more chains than
     parameters, the ``P x P`` moments are streamed by ``sr_moments``; otherwise the
     minSR form of ``sr_solve`` uses the full score matrix. ``ratios`` and
     ``log_derivatives(theta, s)`` replace the amplitude-based local energy and
     scores, e.g. ``BoundaryMPS.ratios`` and ``BoundaryMPS.scores``.
+    ``sweep`` replaces each sweep of ``N_sites`` global exchanges, as in
+    ``sample_sweeps``.
     """
+
+    sweep = sweep or exchange_sweep(amplitude, sample_batch_size)
 
     def per_sample(theta, s):
         o = (
@@ -286,9 +318,7 @@ def tvmc_velocity(
 
     def velocity(theta, carry):
         states, key = carry
-        states, acceptance, key = exchange_metropolis(
-            amplitude, theta, states, key, n_sweeps * states.shape[1], sample_batch_size
-        )
+        states, acceptance, key = sample_sweeps(sweep, theta, states, key, n_sweeps)
         n = states.shape[0]
         if n > theta.shape[0]:
             s, f, energy, variance = sr_moments(

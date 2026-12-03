@@ -12,7 +12,7 @@ python reproductions/2026_peps_tvmc_chern_edge/verify.py
 
 The default writes `outputs/result.png` and `outputs/summary.npz` relative to the script. Use `--seed` to select the root key for initialization, bond enlargement, training chains, and independent measurement frames. Pass `--output` to `verify.py` to check another numerical summary and `--upstream` to compare to the archived upstream summary.
 
-To use variational boundary MPS, pass `--chi 16`. The same χ is used in preparation, evolution and measurement. This applies one right-to-left and one left-to-right fit per absorbed row. The local energy and the fixed-environment log derivatives reuse the boundaries of the sampled configuration. The Metropolis sampler evaluates each proposed configuration separately. The optional run writes to `<scale>_chi16/` unless given `--out`.
+To use variational boundary MPS, pass `--chi 16`. The same χ is used in preparation, evolution and measurement. This applies one right-to-left and one left-to-right fit per absorbed row. The local energy and the fixed-environment log derivatives reuse the boundaries of the sampled configuration. Chains move by sequential sweeps of nearest-neighbour exchanges that reuse boundary environments, as in the paper. The exact path keeps global exchanges. The optional run writes to `<scale>_chi16/` unless given `--out`.
 
 ## Protocol
 
@@ -69,4 +69,35 @@ The following FP64 measurements use D=4, a batch of eight samples, a warm compil
 | 12×12 | 24 | 1 | 179.6 | 399.2 | 3.41 |
 | 12×12 | 32 | 1 | 259.5 | 602.9 | 5.97 |
 
-At 12×12 and χ=16, eight consecutive Metropolis proposals plus the starting amplitude took 0.871 s per sample with one sweep pair. Extrapolating to 145 amplitude evaluations and adding the estimators gives about 14.2 s per sample and RK stage. Four stages with 40,960 samples give about 27 single-GPU days per RK4 step before the SR solve. The paper reports 399 s on a different GPU. The paper's sequential sampler reuses environments while moving through the lattice. The reproduction's global particle exchanges rebuild the boundary at every proposal.
+At 12×12 and χ=16, eight global proposals plus the starting amplitude took 0.871 s per sample with one sweep pair. Extrapolated to 145 amplitude evaluations, adding the estimators gives about 14.2 s per sample and RK stage, or 27 single-GPU days per RK4 step at 40,960 samples.
+
+## Sequential exchange sampling
+
+With `--chi`, the chains move by sequential sweeps of nearest-neighbour exchanges, following Wu and Dai, Sec. II.E. A sweep updates the two-row bands from bottom to top. The boundary MPS above every band are built once from the configuration at the start of the sweep. The boundary below absorbs each row after its last update. Inside a band, left and right column environments are kept, so a vertical exchange contracts one column and a horizontal exchange contracts two. Band `b` proposes the vertical exchanges between rows `b` and `b+1` and the horizontal exchanges of row `b`. The top band also proposes those of the top row. Every nearest-neighbour bond is proposed once per sweep, and only bonds that move a particle count toward acceptance. A vertical exchange changes the parity of both rows to its left, which flips their swap signs. A second left environment, built with those signs flipped, serves it. [Wu and Dai, Sec. II.E](https://arxiv.org/abs/2506.20106)
+
+Each update is a Metropolis step with the band weight `|⟨s|ψ⟩_b|²`, which contracts the band at the fixed boundary MPS of that band. With exact boundaries, this weight equals `|ψ(s)|²` and each update satisfies detailed balance. At finite χ, the environments depend on the rows outside the band, so the band weight changes with them. The sweep is then a fixed sequence of local Metropolis kernels for different band weights. Its stationary distribution `π_χ` exists but differs from `|ψ|²` and from the bottom-up `|ψ_χ|²`. Its error decreases with χ.
+
+On 4×4 lattices with 8 fermions and random parity-even tensors, power iteration of the exact sweep kernel gave `π_χ`. Each sampler test drew 8,192 chains from `π_χ` and ran eight sweeps. The histogram of all sweeps was compared with `π_χ` and with independent draws of the same size.
+
+| D | χ | TV(`π_χ`, `|ψ|²`) | TV(bottom-up `|ψ_χ|²`, `|ψ|²`) | Max density error of `π_χ` | Sampled TV to `π_χ` | Independent draws TV |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 4 | 0 | 0 | 0 | 0.0931 | 0.0919 |
+| 2 | 2 | 0.0769 | 0.0608 | 0.0085 | 0.0955 | 0.0928 |
+| 3 | 3 | 0.127 | 0.111 | 0.0139 | 0.142 | 0.142 |
+| 3 | 2 | 0.300 | 0.277 | 0.0315 | 0.138 | 0.137 |
+
+At χ=4 the boundaries are exact, and `π_χ` equals `|ψ|²` to machine precision. In every case the sampled histograms match `π_χ` to within the spread of independent draws, which confirms stationarity of the implemented sweep. The largest site-density difference between sampled and `π_χ` densities was 0.0063, with a one-sigma error of 0.0055 per sweep. At truncated χ, the density bias of the sweep was of the same order as that of bottom-up sampling. A 3×3 lattice with D=2 and χ=8, started from one configuration, reached the exact densities within three standard errors after ten sweeps. This lattice is the component test case.
+
+These checks use random states and small lattices. They do not measure the bias for a prepared Hofstadter state at 12×12, where χ=16 had 3.7% local-energy errors after a short preparation.
+
+The following complex128 sweep timings use D=4, χ=16 and 96 particles at 12×12. They were measured on a consumer GPU with a warm compiled kernel, two burn-in sweeps and three synchronized repetitions. A sweep covers all 264 bonds, and accepted and rejected updates both appear in the timing. The acceptance rate was 0.52–0.58 for proposals that move a particle, on a random state.
+
+| χ | Batch | Sweep per sample (s) | Device peak (GiB) |
+| ---: | ---: | ---: | ---: |
+| 16 | 8 | 0.184 | 0.11 |
+| 16 | 64 | 0.085 | 0.87 |
+| 16 | 256 | 0.077 | 3.45 |
+| 24 | 8 | 0.372 | 0.23 |
+| 32 | 8 | 0.536 | 0.39 |
+
+On the same basis as the global estimate, a batch of eight at χ=16 with the 0.190 s estimators gives 0.374 s per sample and RK stage. Four stages with 40,960 samples take about 0.71 single-GPU days per RK4 step before the SR solve, 38 times less than global exchanges. A batch of 256 lowers the sweep to 0.077 s per sample. The estimators were not timed at that batch. The paper reports 399 s per step on a 141 GB GPU with 34 TFLOPS FP64, while the consumer GPU used here has far lower FP64 throughput. The remaining gap is therefore not measured per unit of work on comparable hardware.

@@ -33,17 +33,21 @@ paper_scale: >-
   (1,200 steps), 40,960 samples, about 28k parameters, and boundary-MPS contraction
   at D'=16; the paper reports 399 s per step on one 141 GB GPU, about 5.5 GPU-days.
   The optional boundary MPS path uses row-wise density-matrix truncation with
-  one pair of variational sweeps, and cached boundaries for hopping ratios and
-  fixed-environment log derivatives. At D=4 and χ=16, a warm complex128 batch
-  of eight on a consumer GPU used 0.735 GiB at 8×8 and 1.62 GiB at 12×12 for
-  the measured contraction and sampling kernels. At 12×12, eight global exchange
-  proposals plus the starting amplitude took 0.871 s per sample. The combined
-  score and hopping-ratio evaluation took 0.190 s per sample. Counting 145
-  amplitudes per sample, four RK stages and 40,960 samples projects to about
-  27 single-GPU days per step before the SR solve. Sequential sampling with
-  reuse across accepted proposals remains a paper-scale algorithm gap. The
+  one pair of variational sweeps, cached boundaries for hopping ratios and
+  fixed-environment log derivatives, and a sequential exchange sweep that reuses
+  the boundary MPS above each band and the in-band left and right environments.
+  At D=4 and χ=16, a warm complex128 batch of eight on a consumer GPU used
+  0.735 GiB at 8×8 and 1.62 GiB at 12×12 for the measured contraction and
+  sampling kernels, and the sweep used 0.11 GiB at 12×12. At 12×12, one
+  sequential sweep took 0.184 s per sample at a batch of eight and 0.077 s at a
+  batch of 256, against 13.5 s for the 145 global proposals the sweep replaces.
+  The combined score and hopping-ratio evaluation took 0.190 s per sample.
+  Four RK stages and 40,960 samples project to about 0.7 single-GPU days per
+  step before the SR solve, 38 times less than with global exchanges. The
   streamed parameter-space SR solve separately requires about 12 GiB for the
-  dense metric. The finite-χ sampling amplitude and band estimators differ.
+  dense metric. Sampling at finite χ does not
+  target |ψ|² exactly: the sequential sweep has its own stationary distribution,
+  and the band estimators differ from the bottom-up amplitude.
   On four short-preparation samples their projected SR forces differed by 16.7%
   at χ=16 and 0.352% at χ=32. The published 6×6 benchmark uses exact contractions.
 outputs:
