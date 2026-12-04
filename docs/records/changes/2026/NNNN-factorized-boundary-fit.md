@@ -19,7 +19,7 @@ components: [tencirlab.peps]
 
 ## Decisions
 
-The fit starts from the previous boundary MPS. A start from the boundary-MPS site contracted with the trivial horizontal component of the row was no better after one sweep pair. Without a sweep pair the fit is far less accurate, so one pair stays the default. The fused initializer was removed, since the factorized fit matched it in accuracy and was faster at both measured χ. A start from the fused truncation followed by the factorized fit produced non-finite overlaps in the benchmark harness and was not pursued.
+The fit starts from the previous boundary MPS. A start from the boundary-MPS site contracted with the trivial horizontal component of the row was no better after one sweep pair. Without a sweep pair the fit is far less accurate, so one pair stays the default. The fused initializer was removed, since the factorized fit matched it in accuracy and was faster at both measured χ. A start from the fused truncation followed by the factorized fit returned non-finite overlaps in the benchmark harness. That run used the normalization that the review later fixed, so it says nothing about the combination itself, which was not pursued because it would keep the χ³D³ eigensolve.
 
 ## Review
 
