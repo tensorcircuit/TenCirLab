@@ -1,5 +1,5 @@
 ---
-pr: NNNN
+pr: 30
 date: 2026-12-04
 kind: component
 reproductions: [2026_peps_tvmc_chern_edge]
