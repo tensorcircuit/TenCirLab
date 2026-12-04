@@ -6,7 +6,8 @@ every gate without renormalizing, so the cost
 
 F = −log |⟨ψ_targ | T U_τ … T U_1 | 0⟩|
 
-is exact for the truncated state and upper-bounds −log of the untruncated fidelity.
+is exact for the truncated state. It does not bound the error of the untruncated
+circuit, since a discarded component can cancel part of the overlap.
 JAX differentiates F through every truncated SVD. `tencirlab.unitary_lbfgs` updates
 all gates at once by Riemannian L-BFGS on U(4)ⁿ. Tangent vectors are stored in the
 Lie algebra and the retraction is U·expm(tX).
@@ -28,9 +29,9 @@ boundary vector (1, 1), and the state is normalized in canonical form.
 `verify.py` checks ξ from the transfer matrix and from a connected ⟨Z Z⟩
 correlator in the bulk.
 
-Every reported ε is also recomputed by applying the optimized circuit at 2χ, as the
-paper does. In the default run the two agree to four digits at every point, so the
-truncated weight is negligible next to ε.
+The plotted ε = 1 − e^(−F) is therefore an estimate of the circuit's error. Every
+point is recomputed by applying the optimized circuit at 2χ, as the paper does, and
+in the default run the two agree to four digits at every point.
 
 The paper's code is not public. Its points were read from the published figure by
 pixel position, so they are accurate to a few percent in log ε.

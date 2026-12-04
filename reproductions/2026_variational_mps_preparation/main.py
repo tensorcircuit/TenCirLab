@@ -37,6 +37,8 @@ SCALES = {
         "window": 10,
         "max_iters": 20,
         "rel_tol": 1e-2,
+        "min_error": 1e-10,
+        "saturation": 0.9,
     },
     "default": {
         "n_sites": 100,
@@ -46,6 +48,8 @@ SCALES = {
         "window": 100,
         "max_iters": 1000,
         "rel_tol": 1e-2,
+        "min_error": 1e-10,
+        "saturation": 0.9,
     },
     "paper": {
         "n_sites": 100,
@@ -55,10 +59,10 @@ SCALES = {
         "window": 1000,
         "max_iters": 100000,
         "rel_tol": 1e-3,
+        "min_error": 1e-14,
+        "saturation": 1.0,
     },
 }
-MIN_ERROR = 1e-10
-SATURATION = 0.9  # stop a run once a new layer lowers the error by less than 10%
 NEAR_IDENTITY = 1e-2
 
 
@@ -77,10 +81,23 @@ def tunable_mps(n_sites, corr_length):
 
 
 def prepare(
-    corr_length, n_sites, bond_dim, max_depth, window, max_iters, rel_tol, seed=0
+    corr_length,
+    n_sites,
+    bond_dim,
+    max_depth,
+    window,
+    max_iters,
+    rel_tol,
+    min_error,
+    saturation,
+    seed=0,
 ):
-    """Grow the circuit one layer at a time; a depth stops once the cost drops by
-    less than rel_tol relative over a window of L-BFGS steps."""
+    """
+    Grow the circuit one layer at a time. A depth stops once the cost drops by
+    less than rel_tol relative over a window of L-BFGS steps, or after max_iters.
+    The sweep stops below min_error, or once a layer lowers the error by less than
+    a factor saturation; saturation=1 never stops early.
+    """
     target = tunable_mps(n_sites, corr_length)
     start = bm.product_mps(jnp.tile(jnp.array([1, 0], complex), (n_sites, 1)), bond_dim)
     wide = bm.product_mps(start[:, 0, :, 0], 2 * bond_dim)
@@ -128,8 +145,8 @@ def prepare(
             f"iters={iters} {history[-1]['seconds']:.0f}s",
             flush=True,
         )
-        if error < MIN_ERROR or (
-            depth > 2 and error > SATURATION * history[-2]["error"]
+        if error < min_error or (
+            depth > 2 and error > saturation * history[-2]["error"]
         ):
             break
     return history

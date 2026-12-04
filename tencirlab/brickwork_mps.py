@@ -105,8 +105,9 @@ def apply_brickwork(
     """
     Apply a brickwork to a normalized MPS with its orthogonality center on site 0.
 
-    Returns the normalized tensors, centered on the last site, and the logarithm of
-    the norm that the truncations removed. The bond dimension is that of the input.
+    Returns the normalized tensors and the logarithm of the norm the truncations
+    kept. The center ends on the last site after an odd number of layers and on
+    site 0 after an even number. The bond dimension is that of the input.
     """
     layers = _layer_gates(gates, tensors.shape[0])
 
@@ -141,9 +142,10 @@ def brickwork_log_fidelity(
     """
     ``-log |<target| T U_tau ... T U_1 |start>|``, truncating by ``T`` after each gate.
 
-    The bond dimension of ``start`` sets the truncation. Since truncation only removes
-    norm, the cost upper-bounds ``-log`` of the untruncated fidelity, and ``1 -
-    exp(-cost)`` upper-bounds the global error ``1 - |<target|U|start>|``.
+    The bond dimension of ``start`` sets the truncation. This is the cost of the
+    truncated state. It is not a bound on the untruncated fidelity: a discarded
+    component can cancel part of the overlap. Compare with a larger bond dimension
+    to estimate the error of the circuit itself.
     """
     state, log_norm = apply_brickwork(start, gates)
     return -jnp.log(jnp.abs(mps_overlap(target, state))) - log_norm

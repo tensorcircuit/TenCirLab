@@ -1,7 +1,7 @@
 """
 Independent checks: the correlation length of the target family from its bulk
-transfer matrix and a measured correlator, and the optimized cost as an upper bound
-on the global error of the untruncated circuit at small size.
+transfer matrix and a measured correlator, and the error of an optimized circuit
+at small size computed both truncated and exactly.
 """
 
 import jax
@@ -36,7 +36,7 @@ for xi in (0.5, 2.0, 5.0):
     conn = [zz[0] - z[0] * z[1], zz[1] - z[0] * z[2]]
     assert np.isclose(-2 / np.log(conn[1] / conn[0]), xi, rtol=1e-3), (xi, conn)
 
-# At N=10 the truncated cost bounds the exact infidelity of the same circuit.
+# At N=10 the truncated error of the optimized circuit matches its exact error.
 N = 10
 target = tunable_mps(N, 1.0)
 zero = jnp.tile(jnp.array([1, 0], complex), (N, 1))
@@ -51,7 +51,10 @@ init, step = unitary_lbfgs(lambda u: bm.brickwork_log_fidelity(u, start, target)
 state = init(gates)
 for _ in range(100):
     state = step(state)
-exact = bm.brickwork_log_fidelity(state.unitaries, bm.product_mps(zero, 32), target)
-assert exact <= state.value + 1e-12, (exact, state.value)
-assert 1 - np.exp(-state.value) < 1e-2, state.value
+truncated = -np.expm1(-float(state.value))
+exact = -np.expm1(
+    -float(bm.brickwork_log_fidelity(state.unitaries, bm.product_mps(zero, 32), target))
+)
+assert abs(exact - truncated) < 1e-3 * truncated, (exact, truncated)
+assert truncated < 1e-2, truncated
 print("verify passed")
