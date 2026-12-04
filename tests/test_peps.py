@@ -70,6 +70,28 @@ def test_boundary_mps_against_exact_path():
     assert 0 < abs(small / amplitude - 1) < 1
 
 
+def test_boundary_mps_structured_product_state():
+    # the incoming boundary is orthogonal to the row product on a suffix
+    model = PEPS(4, 4, 2)
+    vertical = ["1001", "0000", "1001"]
+    theta = np.zeros(model.nparams, complex)
+    occupation = []
+    for i, (coordinates, offset) in enumerate(zip(model.coordinates, model.offsets)):
+        y, x = divmod(i, 4)
+        down = int(vertical[y - 1][x]) if y > 0 else 0
+        up = int(vertical[y][x]) if y < 3 else 0
+        parity = (down + up) % 2
+        theta[offset + coordinates.index((parity, 0, 0, down, up))] = 1
+        occupation.append(parity)
+    theta, state = jnp.asarray(theta), jnp.asarray(occupation)
+    flips = jnp.zeros((1, 16), jnp.int32).at[0, :2].set(1)
+    boundary = BoundaryMPS(model, 4)
+    np.testing.assert_allclose(
+        boundary.amplitude(theta, state), model.amplitude(theta, state), atol=1e-12
+    )
+    np.testing.assert_allclose(boundary.ratios(theta, state, flips), 0, atol=1e-12)
+
+
 def test_variational_row_compression():
     rng = np.random.default_rng(137)
 

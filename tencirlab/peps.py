@@ -195,9 +195,10 @@ def _absorb(mps: jax.Array, row: jax.Array, dimension: int, sweeps: int) -> jax.
     """
     Apply a row MPO to a boundary MPS by alternating least squares on the two
     factors, at cost chi^3 D^2 + chi^2 D^4 per site rather than the fused product's
-    chi^3 D^3. The guess takes the previous boundary MPS as the trial MPS, so each
-    row starts from the last fit; ``sweeps`` pairs of right-to-left and
-    left-to-right fits then optimize each site against the unfused product.
+    chi^3 D^3. The previous boundary MPS is the trial for the right overlaps, and
+    one left-to-right fit against them gives the initial row; ``sweeps`` further
+    pairs of right-to-left and left-to-right fits refine it. A zero overlap stays
+    zero so that rows orthogonal to the trial on a suffix are still recovered.
     """
     bond = row.shape[-1]
 
@@ -211,7 +212,8 @@ def _absorb(mps: jax.Array, row: jax.Array, dimension: int, sweeps: int) -> jax.
             right,
             optimize="optimal",
         )
-        return new / jnp.linalg.norm(new), right
+        norm = jnp.linalg.norm(new)
+        return new / jnp.where(norm > 0, norm, 1), right
 
     start = jnp.zeros((dimension, mps.shape[1], bond), mps.dtype).at[0, 0, 0].set(1)
     fixed = jax.lax.stop_gradient

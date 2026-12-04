@@ -37,20 +37,21 @@ paper_scale: >-
   previous boundary MPS. It uses cached boundaries for hopping ratios and
   fixed-environment log derivatives, and a sequential exchange sweep that reuses
   the boundary MPS above each band and the in-band left and right environments.
-  At D=4 and χ=16, a warm complex128 batch of eight on a consumer GPU used
-  0.735 GiB at 8×8 and 1.62 GiB at 12×12 for the measured contraction and
-  sampling kernels, and the sweep used 0.11 GiB at 12×12. At 12×12, one
-  sequential sweep took 0.182 s per sample at a batch of eight and 0.075 s at a
-  batch of 256, against 13.5 s for the 145 global proposals the sweep replaces.
-  The combined score and hopping-ratio evaluation took 0.190 s per sample.
-  Four RK stages and 40,960 samples project to about 0.7 single-GPU days per
-  step before the SR solve, against 27 days with global exchanges. The
+  At 12×12, D=4, χ=16 and a warm complex128 batch of eight on a consumer GPU,
+  one sequential sweep took 0.166 s per sample, and the combined score and
+  hopping-ratio evaluation took 0.159 s, with a device peak of 1.02 GiB for the
+  estimators. Four RK stages and 40,960 samples project to about 0.62
+  single-GPU days per step before the SR solve. The earlier fused initializer
+  measured 0.182 s and 0.175 s on the same basis, 0.075 s per sweep at a batch
+  of 256, and 13.5 s for the 145 global proposals the sweep replaces, or 27
+  days per step. The factorized fit is untimed at larger batches. The
   streamed parameter-space SR solve separately requires about 12 GiB for the
   dense metric. Sampling at finite χ does not target |ψ|² exactly: the
   sequential sweep has its own stationary distribution, which depends on its
   update order, and the band estimators differ from the bottom-up amplitude.
-  On four fixed short-preparation configurations, the band and bottom-up
-  projected SR forces differed by 16.7% at χ=16 and 0.352% at χ=32. The effect
+  With the fused initializer, on four fixed short-preparation configurations,
+  the band and bottom-up projected SR forces differed by 16.7% at χ=16 and
+  0.352% at χ=32; this comparison has not been repeated with the factorized fit. The effect
   of the sequential sweep on finite-χ evolution is unmeasured at 12×12. The
   published 6×6 benchmark uses exact contractions.
 outputs:
