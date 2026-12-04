@@ -1,0 +1,59 @@
+title: "Large Scale Variational Preparation of MPS with Optimal Depth Scaling in Correlation Length"
+arxiv_id: "2612.04521"
+url: "https://arxiv.org/abs/2612.04521"
+year: 2026
+authors: ["Riccardo Cioli", "David Aram Korbany"]
+tags: [matrix-product-state, variational-algorithm, tensor-network]
+features: [mps-circuit, autodiff, jit, scan]
+components: [tencirlab.brickwork_mps, tencirlab.unitary_lbfgs]
+status: partial
+scales:
+  test: {device: cpu, runtime: "9 s"}
+  default: {device: cpu, runtime: "46 min", memory: "4.0 GB peak RSS, five processes"}
+card_title: "Figure 2(a) · Brickwork depth versus correlation length"
+summary: "Circuit depth needed to prepare a bond-dimension-2 MPS to error ε grows linearly in its correlation length ξ."
+setup: >-
+  A depth-τ brickwork of general two-qubit unitaries acts on |0…0⟩ of N=100
+  qubits. A truncated SVD after each gate keeps χ singular values without
+  renormalizing. The cost is F = −log|⟨ψ_targ|ψ_χ^(τ)⟩|, and its gradient
+  flows through every truncation by reverse-mode AD. Riemannian L-BFGS on U(4)
+  updates all gates at once. Depths grow one near-identity layer at a time from
+  the product-state warm start. ε = 1 − e^(−F) bounds the global error. The
+  target is the χ=2 family of Wolf et al. with ξ = 1/|ln((1−g)/(1+g))|.
+description: >-
+  Default: N=100, χ=16 (paper χ=20), ξ = 0.2, 0.5, 1, 2, 5 (paper adds 10, 20,
+  50), windows of 100 L-BFGS steps with a relative-decrease stop of 1e-2 and at
+  most 1000 steps per depth (paper: windows of 1000, 1e-3, no stated cap). A
+  run stops once a new layer lowers ε by less than 10%. Against digitized
+  points of the paper's figure, the shallow depths agree: for ξ=1 at τ=1–4,
+  ε = 5.8e-1, 5.9e-2, 6.5e-3, 7.0e-4 (paper 5.6e-1, 5.9e-2, 6.2e-3, 5.2e-4).
+  For ξ=2 at τ=2–8, ε = 4.1e-1, 1.3e-1, 3.4e-2, 1.2e-2, 3.8e-3, 1.2e-3,
+  5.2e-4 (paper 4.0e-1, 1.3e-1, 3.1e-2, 1.1e-2, 2.7e-3, 9.5e-4, 3.3e-4).
+  ξ=0.2 matches at τ=1 (2.8e-4 against 2.7e-4). At larger depth the
+  default iteration budget limits the error. ξ=0.5 saturates at
+  3.4e-7 from τ=7, and ξ=1 at 7.4e-6 from τ=9, while the paper reaches
+  1.2e-6 at τ=7 for ξ=1. The paper shows the same saturation for its
+  sequential runs and removes it with more iterations (its Fig. S1).
+  The inset collapse of τ/ξ against ξε holds for ε above the
+  saturation. The boundary vectors of the target are not given in the
+  paper; (1, 1) is used on both ends. Status is partial because the
+  default scale covers ξ≤5 and stops at a tenth of the paper's iterations.
+paper_scale: >-
+  Figure 2(a) needs N=100, χ=20, τ up to 30, eight ξ, and about 10³–10⁵
+  L-BFGS steps per depth (paper Fig. S1). Measured in float64 on 24 CPU
+  cores, one L-BFGS step (value, gradient, and line search) takes 0.53 s,
+  1.09 s, and 1.71 s at τ=10, 20, 30, linear in τ. At N=300, τ=10 it takes
+  1.58 s for χ=20 and 8.0 s for χ=48. The paper reports 1–3 s per step at
+  N=300, τ≤9 for its Figure 1 runs, so the cost per step is comparable. A
+  sequential sweep to τ=30 with 10⁴ steps per depth costs about 30 × 10⁴ ×
+  0.9 s ≈ 3 days for one ξ on CPU; eight ξ run in parallel on separate
+  cores. This exceeds the two-day reference budget by about 1.5×. The
+  bottleneck is the sequential chain of 2χ×2χ SVDs within one sweep. A GPU
+  run in float32 would not reach the paper's ε ≈ 1e-12, and float64 is slow
+  on the available GPU, so the estimate is for CPU. `--scale paper` sets the
+  paper's parameters and has not been run.
+outputs:
+  - target: "Figure 2(a) and inset"
+    path: outputs/fig2a.png
+  - target: "Figure 2(a) data"
+    path: outputs/depth_vs_error.json

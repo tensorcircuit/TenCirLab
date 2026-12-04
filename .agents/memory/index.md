@@ -13,3 +13,4 @@ TensorCircuit-NG's own `.agents/memory/` covers backend, contraction, autodiff, 
 ## Memory map
 
 - `environment_and_ci.md`: installation, the nightly build, and CI behaviour.
+- `truncated_mps_autodiff.md`: gradients through truncated SVDs, padded MPS layouts, and unitary L-BFGS.
