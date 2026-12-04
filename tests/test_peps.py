@@ -83,7 +83,9 @@ def test_variational_row_compression():
         return state[..., 0]
 
     mps = random_tensor((8, 2, 2, 2))
+    mps[0, 1:], mps[-1, :, :, 1:] = 0, 0
     row = random_tensor((8, 2, 2, 2, 2))
+    row[0, 1:], row[-1, :, 1:] = 0, 0
     row_product = np.einsum("xadb,xlrdu->xalubr", mps, row).reshape((8, 4, 2, 4))
     target = dense(row_product)
     errors = []

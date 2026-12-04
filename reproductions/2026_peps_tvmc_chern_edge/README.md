@@ -39,11 +39,13 @@ The final frame exceeds the upstream RMSE target of 0.001 by 4.1 × 10⁻⁵. It
 
 ## Boundary-MPS accuracy and cost
 
-The initial compression at each row takes the leading eigenvectors of the exact right Gram matrix projected into the current left basis. A variational pass then optimizes each site against the full row product in mixed canonical gauge. QR moves the center and updates the overlap with the target. One pair of passes is the component default. Setting `sweeps=0` selects the initial density-matrix truncation. The fit minimizes the boundary-vector residual. Errors in individual amplitudes, ratios and local energies must be checked on the state being sampled. [Wu and Dai, Sec. II.B](https://arxiv.org/abs/2506.20106)
+Each row is compressed by alternating least squares on the boundary MPS and the row MPO separately, following the variational compression of [Wu and Dai, Sec. III.2](https://arxiv.org/abs/2506.20106): the fit contracts one MPS site with one row site at a time and never forms their fused product, at cost χ³D² + χ²D⁴ per site rather than χ³D³. The trial MPS for the right overlaps is the previous boundary MPS, so a row starts from the last fit. QR moves the center and updates the overlap with the target, and one pair of right-to-left and left-to-right passes is the component default. `sweeps=0` returns the trial MPS without any fit and is far less accurate. The fit minimizes the boundary-vector residual. Errors in individual amplitudes, ratios and local energies must be checked on the state being sampled. [Wu and Dai, Sec. II.B](https://arxiv.org/abs/2506.20106)
 
 For a random parity-even 12×12 PEPS with D=4, four uniformly sampled configurations with 96 particles had complex-amplitude relative errors of 0.997–1.018 at χ=16 before the fit and 0.988–1.015 after one pair of passes. The references came from independent dense row contractions that kept all open legs. These random configurations do not sample a prepared ground state.
 
 A second 12×12 test used the pinned Hofstadter Hamiltonian at 96 particles and 32 persistent chains. Starting from random D=2 tensors, it took 14 imaginary-time Euler steps at χ=6, then embedded the state into D=4, added noise of strength 0.05, and took eight steps at χ=8. Both stages used step size 0.05, a shift of 0.001 and 12 global exchange proposals per chain per step. Four final chain configurations had 117, 123, 132 and 121 allowed hops. Dense row contraction gave the base amplitude and every connected amplitude for each. The table reports the largest relative errors among those four checks. The ratio error uses the two-norm of the complex hopping-ratio vector. These measurements cover a short preparation only. They do not establish the accuracy of the published ground state or of the full quench.
+
+These rows measured the fused density-matrix initializer; the factorized fit is now the component default.
 
 | χ | Sweep pairs | Amplitude | Hopping ratios | Local energy |
 | ---: | ---: | ---: | ---: | ---: |
@@ -58,7 +60,18 @@ At finite χ the bottom-up amplitude and the band estimators differ. Each hoppin
 
 An earlier 6×6 integration check used global exchanges for both contractions. In it, 32 chains took two D=2 and one D=4 imaginary-time steps, followed by one RK4 step of size 0.2. At the same seed, the largest site-density differences between exact contraction and χ=16 were 2.23×10⁻⁹ before the quench and 2.07×10⁻⁹ after the step. Both runs had density RMSE above 0.24 against the Gaussian reference after this short preparation.
 
-The following FP64 measurements use D=4, a batch of eight samples, a warm compiled kernel and three synchronized repetitions on a consumer GPU. Times are per sample. The estimator column evaluates the fixed-environment scores and hopping ratios together, allowing reuse of the top and bottom boundaries. The largest hopping batches contained 88 and 192 masks. Peak memory is the device allocator high-water mark for the measured kernels.
+The two initializers were compared on the same prepared state and configurations ([#26](https://github.com/tensorcircuit/TenCirLab/issues/26)). Both use the same fit kernel and one sweep pair; the earlier one diagonalizes the fused right Gram matrix to initialize, and the current one starts from the previous boundary MPS. The measurements ran in one harness on one GPU, with complex128, D=4, a batch of eight and a warm kernel, and report the largest relative error over the four configurations and the mean relative residual of the absorbed rows.
+
+| χ | Initializer | Amplitude | Hopping ratios | Local energy | Row residual | Amplitude (ms) | Scores and hopping ratios (ms) | Sweep (ms) | Device peak (GiB) |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 16 | Density matrix, one pair | 0.150% | 0.351% | 0.165% | 0.104% | 93.1 | 174.6 | 182.3 | 0.150 |
+| 16 | Previous boundary | 0.155% | 0.359% | 0.076% | 0.110% | 85.9 | 158.5 | 166.4 | 0.063 |
+| 32 | Density matrix, one pair | 0.0125% | 0.0082% | 0.0075% | 0.0045% | 247.8 | 530.4 | 530.6 | 0.366 |
+| 32 | Previous boundary | 0.014% | 0.010% | 0.0070% | 0.0050% | 194.7 | 424.2 | 420.0 | 0.140 |
+
+The factorized fit is 8% faster at χ=16 and 21% faster at χ=32 per amplitude and per sweep, and its peak device memory is 0.43 and 0.38 times the fused one. Its accuracy is the same at these sizes: the amplitude and hopping-ratio errors agree within 4%, the local-energy error is smaller by 0.09 percentage points at χ=16 and 0.0005 at χ=32, and the row residual is 6–11% larger. A single absorbed row costs 7.2 ms with the fused fit and 6.4 ms with the factorized one at χ=16, and 22.7 and 17.1 ms at χ=32, so compression is about 8% of an amplitude evaluation at χ=16. The fused product's χ³D³ cost would only dominate at much larger D or χ. A start from the density-matrix truncation followed by the same factorized fit produced non-finite overlaps, so that combination was dropped.
+
+The following FP64 measurements use D=4, a batch of eight samples, a warm compiled kernel and three synchronized repetitions on a consumer GPU, with the fused initializer. The factorized fit has not been timed at the 8×8 and 24 sizes of this table. Times are per sample. The estimator column evaluates the fixed-environment scores and hopping ratios together, allowing reuse of the top and bottom boundaries. The largest hopping batches contained 88 and 192 masks. Peak memory is the device allocator high-water mark for the measured kernels.
 
 | Lattice | χ | Sweep pairs | Amplitude (ms) | Scores and hopping ratios (ms) | Device peak (GiB) |
 | --- | ---: | ---: | ---: | ---: | ---: |

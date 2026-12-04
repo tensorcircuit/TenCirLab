@@ -159,80 +159,70 @@ def _slice(padded: jax.Array, grid: jax.Array, fermionic: bool) -> jax.Array:
     return tensors * _swap_signs(grid, padded.shape[-1])[:, :, None, None, None, :]
 
 
-def _fit_boundary(product, opposite, start):
-    """Fit one site at a time in a mixed canonical gauge, moving to the right."""
+def _absorb_step(left, site, row):
+    """Extend ``left (k, a, l)`` by an MPS site and a row site to ``(k, u, b, r)``."""
+    partial = jnp.einsum("kal,adb->kldb", left, site)
+    return jnp.einsum("kldb,lrdu->kubr", partial, row)
+
+
+def _fit_row(mps, row, opposite, start):
+    """
+    One left-to-right fit of the MPS sites against the MPO-MPS product without
+    forming it. ``opposite[x]`` is the overlap of the target with the guess to the
+    right of ``x``, so the optimal site is the projected target in mixed canonical
+    gauge.
+    """
     dimension = start.shape[0]
-    bond = product.shape[2]
+    bond = row.shape[-1]
 
     def step(left, inputs):
-        tensor, right = inputs
-        partial = jnp.einsum("ia,aub->iub", left, tensor)
-        center = jnp.einsum("iub,jb->iuj", partial, right)
+        site, tensor, right = inputs
+        partial = _absorb_step(left, site, tensor)
+        center = jnp.einsum("kubr,jbr->kuj", partial, right)
         basis, _ = jnp.linalg.qr(center.reshape(-1, dimension))
-        basis = jax.lax.stop_gradient(basis)
-        return basis.conj().T @ partial.reshape(dimension * bond, -1), (
-            basis.reshape(dimension, bond, dimension),
-            left,
-        )
+        basis = jax.lax.stop_gradient(basis).reshape(dimension, bond, dimension)
+        return jnp.einsum("kuj,kubr->jbr", basis.conj(), partial), (basis, left)
 
-    last, (sites, lefts) = jax.lax.scan(step, start, (product[:-1], opposite[:-1]))
-    return _close_boundary(product[-1], sites, last), jnp.concatenate(
-        [lefts, last[None]]
+    last, (sites, lefts) = jax.lax.scan(
+        step, start, (mps[:-1], row[:-1], opposite[:-1])
     )
-
-
-def _close_boundary(tensor, sites, left):
-    """Leave the scale in the final center tensor at the open right index."""
-    closing = jnp.einsum("ka,au->ku", left, tensor[:, :, 0])
-    end = (
-        jnp.zeros((*closing.shape, left.shape[0]), tensor.dtype)
-        .at[:, :, 0]
-        .set(closing)
-    )
-    return jnp.concatenate([sites, end[None]])
+    closing = _absorb_step(last, mps[-1], row[-1])[:, :, 0, 0]
+    end = jnp.zeros((*closing.shape, dimension), closing.dtype).at[:, :, 0].set(closing)
+    return jnp.concatenate([sites, end[None]]), jnp.concatenate([lefts, last[None]])
 
 
 def _absorb(mps: jax.Array, row: jax.Array, dimension: int, sweeps: int) -> jax.Array:
     """
-    Apply a row MPO and truncate by its right Gram matrices. Refine this initial
-    guess by alternating least squares against the untruncated MPO-MPS product.
-    In the mixed canonical gauge the optimal site is the projected target.
+    Apply a row MPO to a boundary MPS by alternating least squares on the two
+    factors, at cost chi^3 D^2 + chi^2 D^4 per site rather than the fused product's
+    chi^3 D^3. The guess takes the previous boundary MPS as the trial MPS, so each
+    row starts from the last fit; ``sweeps`` pairs of right-to-left and
+    left-to-right fits then optimize each site against the unfused product.
     """
-    columns, bond = mps.shape[0], row.shape[-1]
-    width = dimension * bond
-    product = jnp.einsum("xadb,xlrdu->xalubr", mps, row).reshape(
-        columns, width, bond, width
-    )
-    fixed = jax.lax.stop_gradient(product)
-    boundary = jnp.zeros((width, width), mps.dtype).at[0, 0].set(1)
+    bond = row.shape[-1]
 
-    def gram(right, tensor):
-        new = jnp.einsum("aub,bc,euc->ae", tensor, right, tensor.conj())
-        return new / jnp.trace(new).real, right
-
-    _, grams = jax.lax.scan(gram, boundary, fixed, reverse=True)
-
-    def compress(carry, inputs):
-        tensor, right = inputs
-        matrix = jnp.einsum("ka,aub->kub", carry, tensor).reshape(width, width)
-        frozen = jax.lax.stop_gradient(matrix)
-        _, vectors = jnp.linalg.eigh(frozen @ right @ frozen.conj().T)
-        isometry = jax.lax.stop_gradient(vectors[:, -dimension:])
-        return isometry.conj().T @ matrix, (
-            isometry.reshape(dimension, bond, dimension),
-            carry,
+    def overlap(right, inputs):
+        site, tensor, trial = inputs
+        new = jnp.einsum(
+            "jui,bdc,rsdu,ics->jbr",
+            trial.conj(),
+            site,
+            tensor,
+            right,
+            optimize="optimal",
         )
+        return new / jnp.linalg.norm(new), right
 
-    start = jnp.zeros((dimension, width), mps.dtype).at[0, 0].set(1)
-    last, (sites, lefts) = jax.lax.scan(compress, start, (product[:-1], grams[:-1]))
-    if not sweeps:
-        return _close_boundary(product[-1], sites, last)
-
-    lefts = jnp.concatenate([lefts, last[None]])
-    reversed_product = fixed[::-1].swapaxes(1, 3)
+    start = jnp.zeros((dimension, mps.shape[1], bond), mps.dtype).at[0, 0, 0].set(1)
+    fixed = jax.lax.stop_gradient
+    _, rights = jax.lax.scan(overlap, start, (mps, row, fixed(mps)), reverse=True)
+    reversed_mps, reversed_row = fixed(mps[::-1].swapaxes(1, 3)), fixed(
+        row[::-1].swapaxes(1, 2)
+    )
+    fitted, lefts = _fit_row(mps, row, rights, start)
     for _ in range(sweeps):
-        _, rights = _fit_boundary(reversed_product, lefts[::-1], start)
-        fitted, lefts = _fit_boundary(product, rights[::-1], start)
+        _, rights = _fit_row(reversed_mps, reversed_row, lefts[::-1], start)
+        fitted, lefts = _fit_row(mps, row, rights[::-1], start)
     return fitted
 
 
@@ -356,8 +346,8 @@ class BoundaryMPS:
     boundary bond dimension ``dimension`` (``D'`` in arXiv:2512.06768), for
     lattices beyond the reach of its exact path.
 
-    Each row uses a density-matrix truncation followed by ``sweeps`` pairs of
-    right-to-left and left-to-right variational fits at fixed dimension.
+    Each row is compressed by ``sweeps`` pairs of right-to-left and left-to-right
+    variational fits at fixed dimension, which start from the previous boundary.
     Rows are absorbed into boundary MPS from the bottom and from the top (see
     ``_absorb``); every leg is zero-padded to a uniform size so that rows and
     columns run in ``scan``. A pair of adjacent rows is then contracted exactly
