@@ -20,7 +20,7 @@ def chosen_shots(shots):
 
 
 def population_panel(ax, records, shots, chosen):
-    """(a) Frequency of each superposed state in samples of three trained RBMs."""
+    """(a) Histogram of each superposed state in draws from three trained RBMs."""
     count = len(records[0]["positive"][0]["frequencies"])
     sites = np.arange(count)
     for layer, shot in enumerate(chosen):
@@ -93,7 +93,10 @@ def overlap_panel(ax, records, shots, chosen):
 
 
 def phase_panel(ax, angles, title):
-    """(c, d) Phase of each superposed state on a dial read from 0 to 2 pi."""
+    """
+    (c, d) Wave-function phase of each singleton state relative to the first,
+    modulo 2 pi, as the radius of that state's wedge.
+    """
     angles = np.asarray(angles, dtype=float)
     count = len(angles)
     width = 2 * np.pi / count
@@ -102,13 +105,26 @@ def phase_panel(ax, angles, title):
     colors = plt.get_cmap("hsv")(np.linspace(0.0, 1.0, count, endpoint=False))
     ax.bar(theta, radius, width=width, bottom=0.0, color=colors, edgecolor="none")
     ax.set_theta_zero_location("E")
+    ax.set_rlabel_position(180)
     ax.set_ylim(0, 2 * np.pi)
     ax.set_yticks([np.pi / 2, np.pi, 1.5 * np.pi, 2 * np.pi])
     ax.set_yticklabels(["", r"$\pi$", "", r"$2\pi$"], fontsize=FONTSIZE - 1)
-    ax.set_xticks([])
+    ax.set_xticks(theta[[0, 1, -2, -1]])
+    ax.set_xticklabels(
+        [
+            r"$|1,0,..\rangle$",
+            r"$|0,1,..\rangle$",
+            r"$|..,1,0\rangle$",
+            r"$|..,0,1\rangle$",
+        ],
+        fontsize=FONTSIZE - 1,
+    )
+    ax.tick_params(axis="x", pad=2)
     ax.grid(color="0.4", ls=":", lw=0.6)
     ax.spines["polar"].set_linewidth(0.9)
-    ax.set_title(title, fontsize=FONTSIZE + 1, pad=6)
+    ax.text(
+        0.5, -0.12, title, transform=ax.transAxes, ha="center", fontsize=FONTSIZE + 1
+    )
 
 
 def random_phase_panel(ax, records):
@@ -143,16 +159,16 @@ def plot_results(records, scale, out):
     phased = records[0]["phased"]
 
     fig = plt.figure(figsize=(7.2, 6.8))
-    grid = GridSpec(2, 2, figure=fig, hspace=0.30, wspace=0.25)
-    ax_a = fig.add_subplot(grid[0, 0])
-    ax_b = fig.add_subplot(grid[0, 1], projection="3d")
+    grid = GridSpec(2, 2, figure=fig, hspace=0.42, wspace=0.25)
+    ax_a = fig.add_subplot(grid[0, 0], projection="3d")
+    ax_b = fig.add_subplot(grid[0, 1])
     ax_c = fig.add_subplot(grid[1, 0], projection="polar")
     ax_d = fig.add_subplot(grid[1, 1], projection="polar")
 
-    overlap_panel(ax_a, records, shots, chosen)
-    population_panel(ax_b, records, shots, chosen)
-    phase_panel(ax_c, phased["target_phase"], r"$\theta(\sigma_k)$ – Exact")
-    phase_panel(ax_d, phased["learned_phase"], r"$\phi_\mu(\sigma_k)$ – RBM")
+    population_panel(ax_a, records, shots, chosen)
+    overlap_panel(ax_b, records, shots, chosen)
+    phase_panel(ax_c, phased["target_phase"], "Exact relative phase (mod $2\\pi$)")
+    phase_panel(ax_d, phased["learned_phase"], "RBM relative phase (mod $2\\pi$)")
 
     for ax, letter in (
         (ax_a, "a"),
