@@ -38,4 +38,4 @@ Pending.
 
 Ratios and scores agree with the previous implementation to 10⁻¹⁴ relative on 4×4, 4×5, 5×4, 3×2 and 2×6 lattices with fermionic and bosonic PEPS and truncated and exact χ, and the sweep returns identical states for the same key. At 12×12 and χ=16 the local energies of 64 configurations agree to 1.3 × 10⁻¹⁴. A χ=8 test-scale run reproduces main's densities to 7 × 10⁻¹⁵.
 
-On one H200 at 12×12, D=4, χ=16 and 40,960 samples, one RK stage takes 102.4 s instead of 154.8 s, and the device peak drops from 30.9 to 26.1 GiB. One RK4 step is about 410 s against the paper's 399 s, and Figure 2 is about 5.7 single-GPU days against the paper's 5.5.
+On one H200 at 12×12, D=4, χ=16 and 40,960 samples, one RK stage takes 102.4 s instead of 154.8 s, and the device peak drops from 30.9 to 26.1 GiB. One RK4 step is about 410 s against the paper's 399 s, and Figure 2 is about 5.7 single-GPU days against the paper's 5.5. With an estimator block of 512 and a sweep batch of 2,048 the stage takes 88.3 s at a 42.5 GiB peak, about 353 s per step and 4.9 days.

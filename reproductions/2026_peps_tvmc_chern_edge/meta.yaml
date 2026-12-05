@@ -44,7 +44,9 @@ paper_scale: >-
   blocks of 256 samples, and the dense 28,224-parameter Cholesky solve) took
   102.4 s with a 26.1 GiB device peak. One RK4 step therefore takes about
   410 s, 1.03 times the paper's 399 s, and the 1,200 steps of Figure 2 about
-  5.7 single-GPU days. Before band-local ratios the stage took 154.8 s. Sampling at finite χ does not target |ψ|² exactly: the
+  5.7 single-GPU days. With blocks of 512 and a sweep batch of 2,048 the
+  stage took 88.3 s at a 42.5 GiB peak, about 353 s per step and 4.9 days.
+  Before band-local ratios the stage took 154.8 s. Sampling at finite χ does not target |ψ|² exactly: the
   sequential sweep has its own stationary distribution, which depends on its
   update order, and the band estimators differ from the bottom-up amplitude.
   With the fused initializer, on four fixed short-preparation configurations,
