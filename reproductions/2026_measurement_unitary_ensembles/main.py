@@ -12,7 +12,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import clifford_scan
-import ensemble_figures
+import figures
 import haar_scan
 import replay_size
 import size_report
@@ -72,7 +72,9 @@ def main():
                     for n, (count, shots, rates) in grid.items()
                 }
             haar_scan.run(part, records, grid)
-        ensemble_figures.plot(out, args.scale, records, shared, size_tables)
+        figures.plot(  # pylint: disable=no-member
+            out, args.scale, records, shared, size_tables
+        )
 
 
 if __name__ == "__main__":

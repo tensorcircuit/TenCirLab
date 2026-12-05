@@ -17,7 +17,7 @@ import numpy as np
 import tensorcircuit as tc
 
 from ladder import HOLE_WEIGHTS, ladder_terms, observables, sample_block
-from pairing_figures import plot_results
+from figures import plot_results  # pylint: disable=no-name-in-module
 from tencirlab import thermal_mps
 
 HERE = Path(__file__).resolve().parent
@@ -95,7 +95,7 @@ def main():
     tc.set_dtype("complex128")
     data = simulate(args.scale)
     np.savez_compressed(out / "summary.npz", **data)
-    plot_results(data, out)
+    plot_results(data, out)  # pylint: disable=no-value-for-parameter
 
 
 if __name__ == "__main__":

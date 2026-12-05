@@ -112,11 +112,20 @@ The design targets the paper's scale whatever scale is run; see [Paper Scale](..
 
 `verify.py` is optional. Add it when there is an independent check worth keeping, such as comparison with exact diagonalization, a conservation law, or a number from the paper. It runs on CPU in about a minute.
 
+### Figures
+
+- All plotting of a reproduction lives in one module, `figures.py`, next to `main.py`. No other name or second plotting module.
+- The figures in `outputs/` correspond to the paper's target figures panel by panel: the same panel labels in the same order, each panel showing what the paper's panel shows, with the same axes and quantities. A target panel that is out of scope is left out and named in `description`, not replaced by something else. Results beyond the paper's panels, such as diagnostics or extra sizes, go in separate files with their own `meta.yaml` target, never as extra panels inside a reproduced figure.
+- The `meta.yaml` targets, `description`, and `README.md` name figures and panels as the paper's captions do. Check them against the captions.
+- A reproduced figure must be right in content and in style. Content: the same quantities, normalizations, units, and ranges as the paper's figure. Style: as close as practical to the paper's published figure in its artist choices: colors and colormaps, background, axis scales, limits and ticks, axis labels and their notation, legends and annotations, markers and line styles, panel layout, aspect ratio, and fonts. Seen side by side, the two should read as the same figure with our data.
+- Comparison overlays, such as the paper's values as reference markers, are welcome; mark them in the legend. State any other deliberate departure from the paper's style in `meta.yaml` or the reproduction's `README.md`.
+- When the published figure is not available, for example a table, a figure only described in the text, or a version that cannot be obtained, say so in `meta.yaml` `description` and follow the paper's other figures and conventions.
+
 ### Size Budget
 
 - Counted lines: all `.py` files in a reproduction folder except `verify.py` and the plotting files, excluding blank lines, comments, and docstrings.
-- Plotting files are `figures.py` or `<name>_figures.py`. Making a figure look like the paper's takes lines, so plotting files have no limit; `scripts/check_meta.py` reports their lines separately. Keep computation out of them: simulation and any analysis whose results are saved belong in counted code, while a short fit that only draws a guide line on a figure may stay.
-- Target around 200 counted lines. This is an order of magnitude, not a ceiling: 300 is fine when the work needs it. Above 400, `meta.yaml` must give a `budget_note` explaining why the rest cannot be a component.
+- The plotting file is `figures.py`, one per reproduction (see [Figures](#figures)). Making a figure look like the paper's takes lines, so it has no limit; `scripts/check_meta.py` reports its lines separately. Keep computation out of it: simulation and any analysis whose results are saved belong in counted code, while a short fit that only draws a guide line on a figure may stay.
+- Target around 200 counted lines. This is an order of magnitude, not a ceiling: 300 is fine when the work needs it. Above 400, `meta.yaml` must give a `budget_note` explaining why the rest cannot be a component. Reviewers take the counted length as a signal for reuse: the longer it is, the more of it they read asking which parts an existing component already does or should.
 - Shorten code by moving reusable units into components. Never shorten it by merging unrelated steps, packing logic into dense expressions, or other contortions that make it harder to read.
 - These numbers are provisional and will be recalibrated from the observed distribution.
 

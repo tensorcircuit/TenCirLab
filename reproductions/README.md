@@ -11,6 +11,7 @@ reproductions/
 └── <YYYY>_<keywords>/         # year of the paper, then a few keywords, e.g. 2026_blurred_tvmc
     ├── meta.yaml              # the single source for the website
     ├── main.py                # runs the reproduction; scale selectable
+    ├── figures.py             # all plotting, styled after the paper's figures
     ├── verify.py              # optional independent checks, CPU, about a minute
     ├── README.md              # optional: setup and discussion beyond meta.yaml
     └── outputs/               # figures and numerical results at the default scale
@@ -115,7 +116,7 @@ contributors: ["tensorcircuit-bot"]  # GitHub accounts that wrote the reproducti
 
 ## Size Budget
 
-Target around 200 counted lines, with plotting in `figures.py` counted separately and without a limit. Above 400 counted lines, `budget_note` explains why. See [docs/architecture.md](../docs/architecture.md#size-budget).
+Target around 200 counted lines, with plotting in `figures.py` counted separately and without a limit. The figures follow the style of the paper's published ones; see [Figures](../docs/architecture.md#figures). Above 400 counted lines, `budget_note` explains why. See [docs/architecture.md](../docs/architecture.md#size-budget).
 
 ## `verify.py`
 

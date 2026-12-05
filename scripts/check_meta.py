@@ -44,7 +44,7 @@ def reproduction_dirs():
 
 
 def is_plotting(path):
-    return path.name == "figures.py" or path.name.endswith("_figures.py")
+    return path.name == "figures.py"
 
 
 def tencirlab_imports(path):

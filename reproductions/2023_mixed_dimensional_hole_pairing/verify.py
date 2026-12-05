@@ -10,7 +10,7 @@ from scipy.linalg import expm
 import tensorcircuit as tc
 
 from ladder import HOLE_WEIGHTS, charge_sums, ladder_terms, observables, spin_sums
-from pairing_figures import reference
+from figures import reference  # pylint: disable=no-name-in-module
 from tencirlab import thermal_mps
 
 

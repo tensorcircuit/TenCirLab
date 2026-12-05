@@ -16,7 +16,7 @@ import jax.numpy as jnp
 import numpy as np
 import tensorcircuit as tc
 
-from w_figures import plot_results
+from figures import plot_results  # pylint: disable=no-name-in-module
 from tencirlab import mps_sampling, rbm, tomography
 
 SCALES = {
