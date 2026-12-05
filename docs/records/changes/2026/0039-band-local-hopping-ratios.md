@@ -32,7 +32,9 @@ Item 3 of the issue, sharding chains over several GPUs, was not done. It is opti
 
 ## Review
 
-Pending.
+| Finding | Disposition | Note |
+| --- | --- | --- |
+| The sequential-sampling section still describes a second left environment for vertical exchanges | Fixed | The paragraph now gives the sign from the upper row's prefix parity and the open up bond |
 
 ## Outcome
 
