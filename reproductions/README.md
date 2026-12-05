@@ -106,7 +106,7 @@ contributors: ["tensorcircuit-bot"]  # GitHub accounts that wrote the reproducti
 # migrated_from: "tensorcircuit-ng examples/reproduce_papers/2026_nqs_tvmc_blurred_sampling"
 ```
 
-`contributors` is the GitHub account of whoever wrote the reproduction: the original authors' accounts for a migration (such as `QingyunQian` or `Wow-01`), and `tensorcircuit-bot` for one written from scratch here. It is separate from the paper's `authors`, and the website shows it on the reproduction's gallery card.
+`contributors` is the GitHub account of whoever wrote the reproduction: the original authors' accounts for a migration (such as `QingyunQian` or `Wow-01`), the authors' own accounts for an external contribution, and `tensorcircuit-bot` for one the maintaining agents wrote from scratch. It is separate from the paper's `authors`, and the website shows it on the reproduction's gallery card.
 
 `scripts/check_meta.py` checks the mechanical parts: vocabulary keys exist in `taxonomy.yaml`, `components` matches the imports, every file in `outputs/` is declared and tracked, and the length limits. Beyond that:
 

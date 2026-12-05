@@ -18,8 +18,9 @@ line now links each account to GitHub. Nothing else on the site changes.
 ## Decisions
 
 `contributors` holds GitHub account names of whoever wrote the reproduction:
-the original authors' accounts for a migration (`QingyunQian`, `Wow-01`) and
-`tensorcircuit-bot` for one written from scratch here. The field is now required,
+the original authors' accounts for a migration (`QingyunQian`, `Wow-01`), the
+authors' own accounts for an external contribution, and `tensorcircuit-bot` for
+one the maintaining agents wrote from scratch. The field is now required,
 so the card template renders it without an empty-case branch. The W-state
 migration's entry drops the display name `Junzi (Wow-01)` for the account
 `Wow-01` itself.
@@ -30,7 +31,7 @@ the paper skill say the same thing.
 
 | Finding | Disposition | Change |
 |---|---|---|
-| None | — | — |
+| 1. Preserve credit for original external contributions. | Fixed | Both guides say external pull requests list their authors' own accounts and that `tensorcircuit-bot` marks the maintaining agents' work. |
 
 ## Outcome
 
