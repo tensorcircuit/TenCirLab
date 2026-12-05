@@ -1,5 +1,5 @@
 ---
-pr: 45
+pr: 47
 date: 2026-12-05
 kind: docs
 reproductions:
