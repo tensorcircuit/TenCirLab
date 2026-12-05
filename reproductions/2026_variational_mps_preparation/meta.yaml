@@ -15,7 +15,9 @@ summary: "Circuit depth needed to prepare a bond-dimension-2 MPS to error ε gro
 setup: >-
   A depth-τ brickwork of general two-qubit unitaries acts on |0…0⟩ of N=100
   qubits. A truncated SVD after each gate keeps χ singular values without
-  renormalizing. The cost is F = −log|⟨ψ_targ|ψ_χ^(τ)⟩|, and its gradient
+  renormalizing; all gates of a layer are truncated together in Vidal form,
+  where the paper truncates with a moving center (same ε to 3×10⁻⁹ relative
+  at χ=16 on optimized circuits). The cost is F = −log|⟨ψ_targ|ψ_χ^(τ)⟩|, and its gradient
   flows through every truncation by reverse-mode AD. Riemannian L-BFGS on U(4)
   updates all gates at once. Depths grow one near-identity layer at a time from
   the product-state warm start. ε = 1 − e^(−F) estimates the global error and
@@ -56,8 +58,9 @@ paper_scale: >-
   τ=30 with 0.38 GiB peak device memory: the 40×40 SVDs of one layer are too
   small to fill it, so the estimate is for CPU. A moving-center sweep, used
   before, took 1.53 s per step at τ=30 on the CPU and 3.33 s on the H200.
-  `--scale paper` sets these parameters, with the iteration cap of 10⁵ steps
-  per depth as the remaining difference from the paper, and has not been run.
+  `--scale paper` sets these parameters and has not been run. It differs from
+  the paper in the iteration cap of 10⁵ steps per depth and in truncating each
+  layer at once instead of with a moving center.
 outputs:
   - target: "Figure 2(a) and inset"
     path: outputs/fig2a.png

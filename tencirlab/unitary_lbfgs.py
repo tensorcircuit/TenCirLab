@@ -101,16 +101,22 @@ def unitary_lbfgs(
             unitaries = state.unitaries @ jax.scipy.linalg.expm(t * d)
             return (t, unitaries, *evaluate(unitaries))
 
+        def accepted(t, value):
+            # A NaN value is not a sufficient decrease, so it is backtracked too.
+            return value <= state.value + armijo * t * slope
+
         def rejected(carry):
             t, _, value, _ = carry
-            # A NaN value is not a sufficient decrease, so it is backtracked too.
-            return ~(value <= state.value + armijo * t * slope) & (
-                t > 0.5**max_backtracks
-            )
+            return ~accepted(t, value) & (t > 0.5**max_backtracks)
 
         t, unitaries, value, grad = jax.lax.while_loop(
             rejected, lambda carry: trial(carry[0] / 2), trial(jnp.ones_like(slope))
         )
+        ok = accepted(t, value)
+        t = jnp.where(ok, t, 0.0)
+        unitaries = jnp.where(ok, unitaries, state.unitaries)
+        value = jnp.where(ok, value, state.value)
+        grad = jnp.where(ok, grad, state.grad)
         s, y = t * d, grad - state.grad
         curvature = _inner(s, y)
         rho = jnp.where(curvature > 0, 1 / curvature, 0.0)

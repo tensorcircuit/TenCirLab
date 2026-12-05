@@ -97,3 +97,9 @@ def test_lbfgs_backtracks_from_nan():
         for _ in range(5):
             state = step(state)
         assert jnp.isfinite(state.value) and state.value < init(gates).value
+        # A search with no valid trial keeps the last accepted point.
+        pinned = lambda u: jnp.where(jnp.linalg.norm(u - gates) > 0, jnp.nan, cost(u))
+        init, step = unitary_lbfgs(pinned, max_backtracks=3)
+        state = step(init(gates))
+        np.testing.assert_allclose(state.unitaries, gates)
+        np.testing.assert_allclose(step(state).value, init(gates).value)
