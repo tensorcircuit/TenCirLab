@@ -17,6 +17,7 @@ import tencirpauli as tcp
 Carry = TypeVar("Carry")
 Amplitude = Callable[[jax.Array, jax.Array], jax.Array]
 Ratios = Callable[[jax.Array, jax.Array, jax.Array], jax.Array]
+Estimators = Callable[[jax.Array, jax.Array, jax.Array], tuple[jax.Array, jax.Array]]
 Sampler = Callable[
     [jax.Array, jax.Array, jax.Array], tuple[jax.Array, jax.Array, jax.Array]
 ]
@@ -79,16 +80,28 @@ def local_energy(
     ``ratios(theta, s, flips) -> psi(s ^ flips) / psi(s)`` replaces the separate
     amplitudes, e.g. ``BoundaryMPS.ratios``, which reuses environments.
     """
+    diagonal, elements, flips = connected(operator, s, max_connected)
+    if ratios is None:
+        values = jax.vmap(amplitude, (None, 0))(theta, s ^ flips)
+        return diagonal + elements @ values / amplitude(theta, s)
+    return diagonal + elements @ ratios(theta, s, flips)
+
+
+def connected(
+    operator: PauliLocal, s: jax.Array, max_connected: int | None = None
+) -> tuple[jax.Array, jax.Array, jax.Array]:
+    """
+    Diagonal element ``<s|H|s>``, off-diagonal elements ``<s|H|s ^ flips[g]>``, and
+    ``flips``, keeping the ``max_connected`` largest elements as in
+    ``local_energy``.
+    """
     terms = operator.coefficients * (1 - 2 * ((operator.z @ s) % 2))
     elements = operator.groups @ terms
     flips = operator.flips
     if max_connected is not None:
         _, top = jax.lax.top_k(jnp.abs(elements), max_connected)
         elements, flips = elements[top], flips[top]
-    if ratios is None:
-        connected = jax.vmap(amplitude, (None, 0))(theta, s ^ flips)
-        return operator.diagonal @ terms + elements @ connected / amplitude(theta, s)
-    return operator.diagonal @ terms + elements @ ratios(theta, s, flips)
+    return operator.diagonal @ terms, elements, flips
 
 
 def scores(amplitude: Amplitude, theta: jax.Array, s: jax.Array) -> jax.Array:
@@ -285,8 +298,7 @@ def tvmc_velocity(
     max_connected: int | None = None,
     batch_size: int | None = None,
     sample_batch_size: int | None = None,
-    ratios: Ratios | None = None,
-    log_derivatives: Callable[[jax.Array, jax.Array], jax.Array] | None = None,
+    estimators: Estimators | None = None,
     sweep: Sampler | None = None,
 ) -> Velocity[tuple[jax.Array, jax.Array]]:
     """
@@ -299,9 +311,10 @@ def tvmc_velocity(
     the number of chains ``N``; global exchange proposals can use
     ``sample_batch_size`` because each contracts only one amplitude. With more
     chains than parameters, the ``P x P`` moments are streamed by ``sr_moments``;
-    otherwise the minSR form of ``sr_solve`` uses the full score matrix. ``ratios`` and
-    ``log_derivatives(theta, s)`` replace the amplitude-based local energy and
-    scores, e.g. ``BoundaryMPS.ratios`` and ``BoundaryMPS.scores``.
+    otherwise the minSR form of ``sr_solve`` uses the full score matrix.
+    ``estimators(theta, s, flips) -> (scores, psi(s ^ flips) / psi(s))`` replaces
+    the amplitude-based scores and local energy, e.g. ``BoundaryMPS.estimators``,
+    which shares environments between them.
     ``sweep`` replaces each sweep of ``N_sites`` global exchanges, as in
     ``sample_sweeps``.
     """
@@ -309,12 +322,13 @@ def tvmc_velocity(
     sweep = sweep or exchange_sweep(amplitude, sample_batch_size)
 
     def per_sample(theta, s):
-        o = (
-            scores(amplitude, theta, s)
-            if log_derivatives is None
-            else log_derivatives(theta, s)
-        )
-        return o, local_energy(amplitude, theta, s, operator, max_connected, ratios)
+        if estimators is None:
+            return scores(amplitude, theta, s), local_energy(
+                amplitude, theta, s, operator, max_connected
+            )
+        diagonal, elements, flips = connected(operator, s, max_connected)
+        o, ratios = estimators(theta, s, flips)
+        return o, diagonal + elements @ ratios
 
     def velocity(theta, carry):
         states, key = carry

@@ -121,8 +121,7 @@ def optimize(
         imaginary,
         min(operator.flips.shape[0], 4 * min(particles, peps.nsites - particles)),
         batch_size,
-        ratios=method.ratios if boundary else None,
-        log_derivatives=method.scores if boundary else None,
+        estimators=method.estimators if boundary else None,
         sweep=sweep,
     )
     chunk = scale["steps_per_chunk"]

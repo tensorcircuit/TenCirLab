@@ -257,6 +257,46 @@ def _band(bottom: jax.Array, lower: jax.Array, upper: jax.Array, top: jax.Array)
     return carry[0, 0, 0, 0]
 
 
+def _lefts(bottom, lower, upper, top):
+    """Left band environments of the first ``x`` columns, ``x = 0 .. columns``."""
+    start = _unit(bottom.shape[1], lower.shape[-1], bottom.dtype)
+    _, lefts = jax.lax.scan(
+        lambda left, inputs: (_column(left, *inputs),) * 2,
+        start,
+        (bottom, lower, upper, top),
+    )
+    return jnp.concatenate([start[None], lefts])
+
+
+def _rights(bottom, lower, upper, top):
+    """Right band environments of the columns from ``x`` on, ``x = 0 .. columns``."""
+
+    def step(right, inputs):
+        b, lo, up, t = inputs
+        new = jnp.einsum(
+            "adb,lrdu,msuv,cve,brse->almc", b, lo, up, t, right, optimize="optimal"
+        )
+        return new, new
+
+    unit = _unit(bottom.shape[1], lower.shape[-1], bottom.dtype)
+    _, rights = jax.lax.scan(step, unit, (bottom, lower, upper, top), reverse=True)
+    return jnp.concatenate([rights, unit[None]])
+
+
+def _flip_left(left, upper, x):
+    """
+    Left environment of the first ``x`` columns with the swap signs of both rows
+    flipped, as after a vertical exchange at or right of ``x``. Flipping multiplies
+    every up leg by its parity. For parity-even tensors the product of these signs
+    is the parity of the upper row's particles left of ``x`` times that of its open
+    right bond, so it is a sign on ``left`` rather than a second environment.
+    """
+    bond = left.shape[2]
+    count = jnp.sum(jnp.where(jnp.arange(upper.shape[0]) < x, upper % 2, 0))
+    signs = (1 - 2 * (count % 2)) * (1 - 2 * (jnp.arange(bond) % 2))
+    return left * signs[None, None, :, None]
+
+
 def _exchange_band(rows, occupation, bottom, top, uniforms, fermionic, upper):
     """
     Sequential Metropolis exchanges in one band of two rows between fixed boundary
@@ -266,8 +306,7 @@ def _exchange_band(rows, occupation, bottom, top, uniforms, fermionic, upper):
     ``uniforms[x]`` deciding acceptance. Left and
     right in-band environments are reused, so a proposal contracts one or two
     columns. A vertical exchange changes the particle number of both rows, which
-    flips the swap signs of all sites to its left; a second left environment with
-    those signs flipped serves it.
+    flips the swap signs of all sites to its left (``_flip_left``).
     """
     columns = rows.shape[1]
 
@@ -277,20 +316,8 @@ def _exchange_band(rows, occupation, bottom, top, uniforms, fermionic, upper):
     def extend(left, x, cols):
         return _column(left, bottom[x], cols[0], cols[1], top[x])
 
-    def right_step(right, inputs):
-        b, lo, up, t = inputs
-        new = jnp.einsum(
-            "adb,lrdu,msuv,cve,brse->almc", b, lo, up, t, right, optimize="optimal"
-        )
-        return new, right
-
-    unit = _unit(bottom.shape[1], rows.shape[-1], bottom.dtype)
     current = sliced(occupation)
-    whole, rights = jax.lax.scan(
-        right_step, unit, (bottom, current[0], current[1], top), reverse=True
-    )
-    rights = jnp.concatenate([rights, unit[None]])
-    parity = 1 - 2 * (jnp.arange(rows.shape[-1]) % 2)
+    rights = _rights(bottom, current[0], current[1], top)
 
     def metropolis(state, new, value, valid, u):
         occ, amp, accepted, proposed = state
@@ -304,22 +331,21 @@ def _exchange_band(rows, occupation, bottom, top, uniforms, fermionic, upper):
 
     def column(carry, inputs):
         x, u = inputs
-        left, flipped, *state = carry
+        left, *state = carry
         occ = state[0]
         y = jnp.minimum(x + 1, columns - 1)
         new = occ.at[:, x].set(occ[::-1, x])
-        value = jnp.sum(extend(flipped, x, sliced(new)[:, x]) * rights[x])
+        flipped = _flip_left(left, occ[1], x) if fermionic else left
+        value = jnp.sum(extend(flipped, x, sliced(new)[:, x]) * rights[x + 1])
         state, accept = metropolis(state, new, value, occ[0, x] != occ[1, x], u[0])
-        left, flipped = jnp.where(accept, flipped, left), jnp.where(
-            accept, left, flipped
-        )
+        left = jnp.where(accept, flipped, left)
 
         def horizontal(state, r, uniform):
             occ = state[0]
             new = occ.at[r, x].set(occ[r, y]).at[r, y].set(occ[r, x])
             cols = sliced(new)
             value = jnp.sum(
-                extend(extend(left, x, cols[:, x]), y, cols[:, y]) * rights[x + 1]
+                extend(extend(left, x, cols[:, x]), y, cols[:, y]) * rights[y + 1]
             )
             valid = (x < columns - 1) & (occ[r, x] != occ[r, y])
             return metropolis(state, new, value, valid, uniform)[0]
@@ -329,14 +355,12 @@ def _exchange_band(rows, occupation, bottom, top, uniforms, fermionic, upper):
         state = jax.lax.cond(
             upper, horizontal, lambda state, _, u: state, state, 1, u[2]
         )
-        cols = sliced(state[0])[:, x]
-        left_next = extend(left, x, cols)
-        flipped_next = extend(flipped, x, cols * parity) if fermionic else left_next
-        return (left_next, flipped_next, *state), None
+        return (extend(left, x, sliced(state[0])[:, x]), *state), None
 
     zero = jnp.zeros((), jnp.int32)
-    state = (unit, unit, occupation, whole[0, 0, 0, 0], zero, zero)
-    (_, _, occupation, _, accepted, proposed), _ = jax.lax.scan(
+    unit = _unit(bottom.shape[1], rows.shape[-1], bottom.dtype)
+    state = (unit, occupation, rights[0, 0, 0, 0, 0], zero, zero)
+    (_, occupation, _, accepted, proposed), _ = jax.lax.scan(
         column, state, (jnp.arange(columns), uniforms)
     )
     return occupation, accepted, proposed
@@ -361,7 +385,7 @@ class BoundaryMPS:
     small amplitudes. At finite dimension the band estimators approximate
     ratios and scores of the exact PEPS. They can differ from the quotient and
     derivative of the bottom-up sampling amplitude. The lattice needs at least
-    two rows.
+    two rows and two columns.
     """
 
     def __init__(self, peps: PEPS, dimension: int, sweeps: int = 1):
@@ -486,52 +510,123 @@ class BoundaryMPS:
         )
         return states, accepted.sum() / jnp.maximum(proposed.sum(), 1), key
 
+    def _band_environments(self, theta: jax.Array, occupation: jax.Array):
+        """
+        Sliced rows, boundary MPS, and left and right in-band environments of every
+        band; ``ratios`` and ``scores`` build the same ones so that they are shared
+        when both are evaluated together.
+        """
+        rows, columns = self.peps.rows, self.peps.columns
+        padded = self.padded(theta)
+        occ = occupation.reshape(rows, columns)
+        grid = self.slice(padded, occ)
+        bottom, top = self.environments(grid)
+        fixed = jax.lax.stop_gradient(grid)
+        lefts = jax.vmap(_lefts)(bottom, fixed[:-1], fixed[1:], top)
+        rights = jax.vmap(_rights)(bottom, fixed[:-1], fixed[1:], top)
+        return padded, occ, bottom, top, lefts, rights
+
     def ratios(
         self, theta: jax.Array, occupation: jax.Array, flips: jax.Array
     ) -> jax.Array:
         """
         Estimate ``psi(s ^ flips[g]) / psi(s)`` within the same band for each
-        numerator and denominator. Set sites must lie in at most two adjacent
-        rows, as in nearest-neighbour hopping.
+        numerator and denominator. Each flip sets two nearest-neighbour sites, as in
+        hopping. A ratio contracts only the two columns from the first changed
+        column on between the band's left and right environments, and a vertical
+        exchange reuses the left environment through ``_flip_left``.
         """
-        rows, shape = self.peps.rows, (self.peps.rows, self.peps.columns)
-        padded = self.padded(theta)
-        grid = self.slice(padded, occupation.reshape(shape))
-        bottom, top = self.environments(grid)
-        bands = jnp.arange(rows - 1)
-        base = jax.vmap(lambda b: _band(bottom[b], grid[b], grid[b + 1], top[b]))(bands)
-
-        def ratio(flip):
-            changed = (occupation ^ flip).reshape(shape)
-            b = jnp.minimum(jnp.argmax(flip.reshape(shape).any(axis=1)), rows - 2)
-            pair = self.slice(
-                jax.lax.dynamic_slice_in_dim(padded, b, 2),
-                jax.lax.dynamic_slice_in_dim(changed, b, 2),
-            )
-            return _band(bottom[b], pair[0], pair[1], top[b]) / base[b]
-
-        return jax.vmap(ratio)(flips)
+        return self._ratios(self._band_environments(theta, occupation), flips)
 
     def scores(self, theta: jax.Array, occupation: jax.Array) -> jax.Array:
         """
-        Estimate log-derivatives at fixed environments. Each derivative contracts
-        the band starting at that row. The last band covers both its rows.
+        Estimate log-derivatives at fixed environments. The derivative with respect
+        to a row is that of the band starting at it, normalized by the band; the
+        last band covers both its rows. The site environments come from the left
+        and right in-band environments, shared with ``ratios``.
         """
-        rows, shape = self.peps.rows, (self.peps.rows, self.peps.columns)
-        grid = self.slice(self.padded(theta), occupation.reshape(shape))
-        bottom, top = self.environments(grid)
-        bands = jnp.arange(rows - 1)
+        return self._scores(theta, self._band_environments(theta, occupation))
+
+    def estimators(
+        self, theta: jax.Array, occupation: jax.Array, flips: jax.Array
+    ) -> tuple[jax.Array, jax.Array]:
+        """``scores`` and ``ratios`` from one set of environments."""
+        envs = self._band_environments(theta, occupation)
+        return self._scores(theta, envs), self._ratios(envs, flips)
+
+    def _ratios(self, envs, flips):
+        rows, columns = self.peps.rows, self.peps.columns
+        padded, occ, bottom, top, lefts, rights = envs
+
+        def ratio(flip):
+            mask = flip.reshape(rows, columns)
+            b = jnp.minimum(jnp.argmax(mask.any(axis=1)), rows - 2)
+            x = jnp.minimum(jnp.argmax(mask.any(axis=0)), columns - 2)
+
+            def window(a):
+                return jax.lax.dynamic_slice_in_dim(a, x, 2, axis=1)
+
+            changed = jax.lax.dynamic_slice_in_dim(occ ^ mask, b, 2)
+            pair = window(jax.lax.dynamic_slice_in_dim(padded, b, 2))
+            cols = jnp.take_along_axis(
+                pair, window(changed)[:, :, None, None, None, None, None], axis=2
+            )[:, :, 0]
+            left = lefts[b, x]
+            if self.peps.fermionic:
+                signs = window(_swap_signs(changed, padded.shape[-1]))
+                cols = cols * signs[:, :, None, None, None, :]
+                vertical = mask[b].any() & mask[b + 1].any()
+                left = jnp.where(vertical, _flip_left(left, occ[b + 1], x), left)
+            for k in range(2):
+                left = _column(
+                    left, bottom[b, x + k], cols[0, k], cols[1, k], top[b, x + k]
+                )
+            return jnp.sum(left * rights[b, x + 2]) / lefts[b, -1, 0, 0, 0, 0]
+
+        return jax.vmap(ratio)(flips)
+
+    def _scores(self, theta, envs):
+        padded, occ, bottom, top, lefts, rights = envs
+        grid = jax.lax.stop_gradient(self.slice(padded, occ))
+        value = lefts[:, -1, 0, 0, 0, 0]
+
+        def lower(left, b, up, t, right):
+            return jnp.einsum(
+                "almc,adb,msuv,cve,brse->lrdu",
+                left,
+                b,
+                up,
+                t,
+                right,
+                optimize="optimal",
+            )
+
+        def upper(left, b, lo, t, right):
+            return jnp.einsum(
+                "almc,adb,lrdu,cve,brse->msuv",
+                left,
+                b,
+                lo,
+                t,
+                right,
+                optimize="optimal",
+            )
+
+        sites = (
+            jax.vmap(jax.vmap(lower))(
+                lefts[:, :-1], bottom, grid[1:], top, rights[:, 1:]
+            )
+            / value[:, None, None, None, None, None]
+        )
+        last = (
+            jax.vmap(upper)(
+                lefts[-1, :-1], bottom[-1], grid[-2], top[-1], rights[-1, 1:]
+            )
+            / value[-1]
+        )
+        cotangent = jnp.concatenate([sites, last[None]])
 
         def surrogate(parameters):
-            live = self.slice(self.padded(parameters), occupation.reshape(shape))
-
-            def band(b):
-                upper = jnp.where(
-                    b == rows - 2, live[b + 1], jax.lax.stop_gradient(live[b + 1])
-                )
-                value = _band(bottom[b], live[b], upper, top[b])
-                return value / jax.lax.stop_gradient(value)
-
-            return jax.vmap(band)(bands).sum()
+            return jnp.sum(cotangent * self.slice(self.padded(parameters), occ))
 
         return jax.grad(surrogate, holomorphic=True)(theta)

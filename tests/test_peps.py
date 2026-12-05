@@ -52,9 +52,12 @@ def test_boundary_mps_against_exact_path():
     amplitude = model.amplitude(theta, state)
     np.testing.assert_allclose(boundary.amplitude(theta, state), amplitude, rtol=1e-4)
 
-    # hopping moves within a row, across rows, and over the top band
-    flips = np.zeros((3, 16), np.int32)
-    for g, (i, j) in enumerate(((0, 1), (5, 9), (10, 14))):
+    # every nearest-neighbour hop, including the last column and the top band
+    bonds = [(i, i + 1) for i in range(16) if i % 4 < 3] + [
+        (i, i + 4) for i in range(12)
+    ]
+    flips = np.zeros((len(bonds), 16), np.int32)
+    for g, (i, j) in enumerate(bonds):
         flips[g, [i, j]] = 1
     flips = jnp.asarray(flips)
     exact = jax.vmap(model.amplitude, (None, 0))(theta, state ^ flips) / amplitude
@@ -64,6 +67,11 @@ def test_boundary_mps_against_exact_path():
         scores(model.amplitude, theta, state),
         rtol=1e-3,
         atol=1e-3,
+    )
+    shared_scores, shared_ratios = boundary.estimators(theta, state, flips)
+    np.testing.assert_allclose(shared_ratios, exact, rtol=1e-4)
+    np.testing.assert_allclose(
+        shared_scores, boundary.scores(theta, state), rtol=1e-10, atol=1e-12
     )
     # truncation below the exact bond is an approximation, not a failure
     small = BoundaryMPS(model, 2).amplitude(theta, state)

@@ -113,4 +113,20 @@ The following complex128 sweep timings are historical: they used the fused initi
 | 24 | 8 | 0.367 | 0.23 |
 | 32 | 8 | 0.529 | 0.39 |
 
-With the factorized fit, a batch of eight at χ=16 takes 0.166 s for the sweep and 0.159 s for the estimators, or 0.325 s per sample and RK stage. Four stages with 40,960 samples take about 0.62 single-GPU days per RK4 step before the SR solve, against 0.71 days with the fused fit and 27 days with global exchanges. With the fused fit, a batch of 256 lowered the sweep to 0.075 s per sample. The factorized fit and the estimators were not timed at that batch. The paper reports 399 s per step on a 141 GB GPU with 34 TFLOPS FP64, while the consumer GPU used here has far lower FP64 throughput. The remaining gap is therefore not measured per unit of work on comparable hardware.
+With the factorized fit, a batch of eight at χ=16 on the consumer GPU took 0.166 s for the sweep and 0.159 s for the estimators per sample. FP64 throughput on that card is far below the paper's, so the cost per step is measured below on a 141 GB H200 instead.
+
+## Paper-scale cost
+
+The following complex128 measurements use one H200 (141 GB) at the Figure 2 scale: 12×12, D=4, 28,224 parameters, χ=16, 96 fermions and up to 192 hops per configuration. The state is a random PEPS. Kernels are warm and compiled, timings are synchronized, and each value is the median of two or three repetitions. One velocity call is one RK stage: one sequential sweep, the streamed SR moments at an estimator block of 256 samples, and the dense Cholesky solve. The sweep uses batches of 1,024 chains.
+
+| Unit | Before | Now |
+| --- | ---: | ---: |
+| Velocity, 40,960 samples | 154.8 s, 30.9 GiB | 102.4 s, 26.1 GiB |
+| Velocity, 8,192 samples | 30.5 s, 27.6 GiB | 20.1 s, 19.4 GiB |
+| Local energy per sample, block 256 | 2.37 ms | 1.35 ms |
+| Scores and local energy per sample, block 256 | 2.64 ms | 1.43 ms |
+| Dense 28,224² Cholesky solve | 0.60 s, 17.9 GiB | unchanged |
+
+Before this change, each hopping ratio contracted all 12 columns of its band and the scores differentiated whole band contractions. Now the left and right in-band column environments of every band are built once per configuration. A ratio contracts two columns between them. A vertical exchange flips the swap signs of all sites to its left. For parity-even tensors this is one sign per value of the open up bond of the left environment, so the same left environment serves it. The score of a site is the band's derivative at that site, which the same environments give, and `BoundaryMPS.estimators` shares them between ratios and scores. Ratios and scores agree with the previous implementation to 10⁻¹⁴ in relative terms, and a χ=8 test-scale run reproduces the previous densities to 7 × 10⁻¹⁵. The sweep reuses the same sign identity and drops its second, sign-flipped left environment.
+
+The velocity is linear in the sample count. One RK4 step takes four velocity calls, about 410 s, against the paper's 399 s per step on a 141 GB GPU, or 1.03 times the paper's cost. The 1,200 steps of Figure 2 then take about 5.7 single-GPU days, against the paper's 5.5. The paper itself needs more than the two-day reference budget, so cost per step is the measure here. Of the 2.5 ms per sample and stage, about 1.4 ms are the estimators and most of the rest is the sweep. The environments, at about 1 ms per sample, are now the largest single part of the estimators. At χ=32 and batch 256, before this change, the sweep took 8.5 ms and the estimators 12.9 ms per sample, with a 94.7 GiB peak. Before this change, one RK4 step took about 620 s on the H200, 1.55 times the paper's cost. The earlier consumer-GPU projection of 0.62 GPU-days per step is about 130 times the current H200 measurement.

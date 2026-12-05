@@ -37,16 +37,14 @@ paper_scale: >-
   previous boundary MPS. It uses cached boundaries for hopping ratios and
   fixed-environment log derivatives, and a sequential exchange sweep that reuses
   the boundary MPS above each band and the in-band left and right environments.
-  At 12×12, D=4, χ=16 and a warm complex128 batch of eight on a consumer GPU,
-  one sequential sweep took 0.166 s per sample, and the combined score and
-  hopping-ratio evaluation took 0.159 s, with a device peak of 1.02 GiB for the
-  estimators. Four RK stages and 40,960 samples project to about 0.62
-  single-GPU days per step before the SR solve. The earlier fused initializer
-  measured 0.182 s and 0.175 s on the same basis, 0.075 s per sweep at a batch
-  of 256, and 13.5 s for the 145 global proposals the sweep replaces, or 27
-  days per step. The factorized fit is untimed at larger batches. The
-  streamed parameter-space SR solve separately requires about 12 GiB for the
-  dense metric. Sampling at finite χ does not target |ψ|² exactly: the
+  Hopping ratios contract two columns between in-band left and right column
+  environments built once per configuration, and the fixed-environment scores
+  come from the same environments. On one H200 in complex128 at 12×12, D=4,
+  χ=16 and 40,960 samples, one RK stage (sweep, streamed SR moments over
+  blocks of 256 samples, and the dense 28,224-parameter Cholesky solve) took
+  102.4 s with a 26.1 GiB device peak. One RK4 step therefore takes about
+  410 s, 1.03 times the paper's 399 s, and the 1,200 steps of Figure 2 about
+  5.7 single-GPU days. Before band-local ratios the stage took 154.8 s. Sampling at finite χ does not target |ψ|² exactly: the
   sequential sweep has its own stationary distribution, which depends on its
   update order, and the band estimators differ from the bottom-up amplitude.
   With the fused initializer, on four fixed short-preparation configurations,
