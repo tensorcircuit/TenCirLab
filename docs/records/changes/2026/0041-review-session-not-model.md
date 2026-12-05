@@ -24,6 +24,7 @@ share the author's context. Records already written keep their original wording.
 
 | Finding | Disposition | Note |
 |---|---|---|
+| 1. The decision record overstates the old rule's cost: a different model need not be a different tier | Fixed | It now states the trade-off as the old rule restricting reviewer selection, with a fresh session sufficient for the gate. |
 
 ## Outcome
 
