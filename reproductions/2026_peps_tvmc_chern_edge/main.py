@@ -19,7 +19,7 @@ import numpy as np
 import tencirpauli as tcp
 import tensorcircuit as tc
 
-from figures import plot  # pylint: disable=no-name-in-module
+from figures import plot
 from tencirlab.fermion import slater_amplitude, slater_sample
 from tencirlab.peps import BoundaryMPS, PEPS
 from tencirlab import vmc

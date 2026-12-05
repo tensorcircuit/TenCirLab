@@ -21,7 +21,7 @@ import jax.numpy as jnp
 import numpy as np
 import tensorcircuit as tc
 
-from figures import plot  # pylint: disable=no-name-in-module
+from figures import plot
 from tencirlab import brickwork_mps as bm
 from tencirlab.unitary_lbfgs import unitary_lbfgs
 

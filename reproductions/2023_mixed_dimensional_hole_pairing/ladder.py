@@ -1,6 +1,7 @@
 """Projected t–J ladder, microscope losses and sector-conditioned correlators."""
 
 from functools import partial
+from pathlib import Path
 
 import jax
 import jax.numpy as jnp
@@ -9,6 +10,7 @@ from tencirlab.mps_sampling import sample_mps_block
 
 # Heights of the 2-, 3- and 4-hole bars in Extended Data Figure 4(a).
 HOLE_WEIGHTS = np.array([91, 165, 70]) / 326
+REFERENCE = Path(__file__).resolve().parent / "reference"
 
 
 def ladder_terms(rungs, hopping=(0.0, 0.7), exchange=(1.0, 0.047), mu=0.3):
@@ -102,3 +104,13 @@ def observables(charge, spin):
     occ, za, zb, zz = ((HOLE_WEIGHTS / spin[:, 0]) @ spin[:, 1:]).reshape(4, rungs)
     strength = -np.mean(zz / occ - za * zb / occ**2)
     return np.array([*spatial, strength])
+
+
+def reference(name):
+    return np.genfromtxt(
+        REFERENCE / (name + ".csv"),
+        delimiter=",",
+        names=True,
+        dtype=None,
+        encoding="utf8",
+    )

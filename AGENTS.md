@@ -55,7 +55,7 @@ Stop at the budget in `docs/autonomy.md`. An honestly labelled partial result is
 - Keep comments minimal and useful.
 - Reproductions resolve paths relative to `__file__`, never the current working directory.
 - Keep the computation in a reproduction around 200 counted lines; plotting lives in `figures.py` and is counted separately. Never merge or compress code to save lines. See [Size Budget](docs/architecture.md#size-budget).
-- A reproduced figure matches the paper's published figure in style as well as in numbers: colors, background, axes and ticks, labels, legends, panel layout, and fonts. When the original is not available, say so. See [Figures](docs/architecture.md#figures).
+- A reproduced figure has the paper's panels, each showing what the paper's shows, and looks like the published figure overall: a similar color scheme, axes, legend, and layout. Do not settle for a quick default plot, and do not spend effort on pixel-level matching. When the original is not available, say so. See [Figures](docs/architecture.md#figures).
 - Each `main.py` starts with:
 
   ```python

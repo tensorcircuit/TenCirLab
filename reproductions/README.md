@@ -116,7 +116,7 @@ contributors: ["tensorcircuit-bot"]  # GitHub accounts that wrote the reproducti
 
 ## Size Budget
 
-Target around 200 counted lines, with plotting in `figures.py` counted separately and without a limit. The figures follow the style of the paper's published ones; see [Figures](../docs/architecture.md#figures). Above 400 counted lines, `budget_note` explains why. See [docs/architecture.md](../docs/architecture.md#size-budget).
+Target around 200 counted lines, with plotting in `figures.py` counted separately and without a limit. The figures follow the panels and the overall look of the paper's published ones; see [Figures](../docs/architecture.md#figures). Above 400 counted lines, `budget_note` explains why. See [docs/architecture.md](../docs/architecture.md#size-budget).
 
 ## `verify.py`
 

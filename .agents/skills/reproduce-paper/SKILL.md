@@ -138,14 +138,14 @@ out = args.out or Path(__file__).resolve().parent / "outputs"
 - Compile the outer step, warm it up, and time with `.block_until_ready()`.
 - Save numbers as well as figures (`.npz` or `.json`), so the weekly rerun can compare them.
 - Put all plotting in one module, `figures.py`; it does not count toward the size budget. If the rest grows well past 200 counted lines, look for a missed component. Do not merge or compress code to save lines.
-- Style each figure after the paper's published one ([Figures](../../../docs/architecture.md#figures)): colors and colormaps, background, axis scales, limits and ticks, axis labels, legends, markers and line styles, panel layout, and fonts. Work from the published figure in the PDF or the source's image files, not from the caption.
+- Style each figure after the paper's published one ([Figures](../../../docs/architecture.md#figures)), working from the figure in the PDF or the source's image files, not from the caption. Aim for the same overall look: color scheme, background, axis scales and ranges, legend, markers and line styles, panel layout. Do not chase exact color values, positions, label wording, or fonts.
 
 ## 6. Run and Compare
 
 - Run `--scale test` locally until it passes in about a minute.
 - Run `default` on the machine its size needs. Record the runtime and peak memory of each scale in `meta.yaml`.
 - Compare with the paper figure by figure, quantitatively where the paper gives numbers. For a migration, compare with the stored outputs of the original.
-- Put each output next to the paper's figure and check it against the panel list of step 2: labels, order, what each panel shows. Check the figure and panel descriptions in `meta.yaml` and `README.md` against the paper's captions. Then check the style as well as the values. Fix differences in style; state the ones you keep on purpose. When the published figure is not available, say so in `description`.
+- Put each output next to the paper's figure and check it against the panel list of step 2: labels, order, what each panel shows. Check the figure and panel descriptions in `meta.yaml` and `README.md` against the paper's captions. Then check that the overall look is close; fix what makes it read as a different figure, and state any large departure you keep on purpose. When the published figure is not available, say so in `description`.
 - When the result disagrees, find out why before changing anything. Do not tune parameters until the plot looks right; a disagreement that is understood and stated is an acceptable result.
 - Set `status` honestly and write every simplification and disagreement into `description`. `reproduced` also requires a design that reaches the paper's scale, stated in `paper_scale`.
 - Add `verify.py` when there is an independent check worth keeping.

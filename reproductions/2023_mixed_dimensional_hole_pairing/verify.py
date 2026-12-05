@@ -9,8 +9,14 @@ import numpy as np
 from scipy.linalg import expm
 import tensorcircuit as tc
 
-from ladder import HOLE_WEIGHTS, charge_sums, ladder_terms, observables, spin_sums
-from figures import reference  # pylint: disable=no-name-in-module
+from ladder import (
+    HOLE_WEIGHTS,
+    charge_sums,
+    ladder_terms,
+    observables,
+    reference,
+    spin_sums,
+)
 from tencirlab import thermal_mps
 
 

@@ -1,27 +1,15 @@
 """Draw the published experimental markers and regenerated thermal theory."""
 
-import json
-from pathlib import Path
-
 import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle
 from matplotlib.ticker import AutoMinorLocator
 import numpy as np
 
-REFERENCE = Path(__file__).resolve().parent / "reference"
+from ladder import reference
+
 BLUE, BROWN = "#4d6987", "#a47940"
 FILL = {"mixD": "#a1bce8", "standard": "#e6d5be"}
 LINE = "#d9e4f6"
-
-
-def reference(name):
-    return np.genfromtxt(
-        REFERENCE / (name + ".csv"),
-        delimiter=",",
-        names=True,
-        dtype=None,
-        encoding="utf8",
-    )
 
 
 def measured(ax, records, axis):
@@ -152,25 +140,3 @@ def plot_results(data, out):
     )
     fig.savefig(out / "result.png", dpi=300)
     plt.close(fig)
-    diff = y - theory["g2"]
-    comparison = {
-        "distance": d.tolist(),
-        "calculated": y.tolist(),
-        "paper": theory["g2"].tolist(),
-        "mc_sem": err.tolist(),
-        "paper_sem": theory["error"].tolist(),
-        "rmse": float(np.sqrt(np.mean(diff**2))),
-        "max_abs": float(np.max(np.abs(diff))),
-    }
-    readings = reference("figure3_theory_readings")
-    readings = readings[(readings["spin"] >= x.min()) & (readings["spin"] <= x.max())]
-    calculated = np.interp(readings["spin"], x, rung)
-    comparison["figure3"] = {
-        "spin": readings["spin"].tolist(),
-        "calculated": calculated.tolist(),
-        "paper": readings["rung"].tolist(),
-        "graphical_tolerance": readings["half_linewidth"].tolist(),
-    }
-    (out / "comparison.json").write_text(
-        json.dumps(comparison, indent=2) + "\n", encoding="utf8"
-    )

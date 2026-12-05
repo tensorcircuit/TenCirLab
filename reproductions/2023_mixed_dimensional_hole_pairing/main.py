@@ -8,6 +8,7 @@ This script reproduces the mixed-dimensional theory in Figures 2(a) and 3(a).
 """
 
 import argparse
+import json
 from pathlib import Path
 from time import perf_counter
 
@@ -16,8 +17,8 @@ import jax.numpy as jnp
 import numpy as np
 import tensorcircuit as tc
 
-from ladder import HOLE_WEIGHTS, ladder_terms, observables, sample_block
-from figures import plot_results  # pylint: disable=no-name-in-module
+from ladder import HOLE_WEIGHTS, ladder_terms, observables, reference, sample_block
+from figures import plot_results
 from tencirlab import thermal_mps
 
 HERE = Path(__file__).resolve().parent
@@ -80,6 +81,33 @@ def simulate(scale):
     }
 
 
+def compare(data):
+    """Compare the regenerated curves with the paper's theory data and readings."""
+    i = np.flatnonzero(np.isclose(data["temperature"], 0.8)).item()
+    y, err = data["spatial"][i], data["spatial_error"][i]
+    theory = reference("figure2_theory")
+    diff = y - theory["g2"]
+    comparison = {
+        "distance": theory["distance"].tolist(),
+        "calculated": y.tolist(),
+        "paper": theory["g2"].tolist(),
+        "mc_sem": err.tolist(),
+        "paper_sem": theory["error"].tolist(),
+        "rmse": float(np.sqrt(np.mean(diff**2))),
+        "max_abs": float(np.max(np.abs(diff))),
+    }
+    x, rung = data["spin"], data["spatial"][:, 0]
+    readings = reference("figure3_theory_readings")
+    readings = readings[(readings["spin"] >= x.min()) & (readings["spin"] <= x.max())]
+    comparison["figure3"] = {
+        "spin": readings["spin"].tolist(),
+        "calculated": np.interp(readings["spin"], x, rung).tolist(),
+        "paper": readings["rung"].tolist(),
+        "graphical_tolerance": readings["half_linewidth"].tolist(),
+    }
+    return comparison
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scale", choices=SCALES, default="default")
@@ -95,7 +123,10 @@ def main():
     tc.set_dtype("complex128")
     data = simulate(args.scale)
     np.savez_compressed(out / "summary.npz", **data)
-    plot_results(data, out)  # pylint: disable=no-value-for-parameter
+    (out / "comparison.json").write_text(
+        json.dumps(compare(data), indent=2) + "\n", encoding="utf8"
+    )
+    plot_results(data, out)
 
 
 if __name__ == "__main__":

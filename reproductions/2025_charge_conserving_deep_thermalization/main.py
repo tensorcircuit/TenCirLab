@@ -16,7 +16,7 @@ import jax.numpy as jnp
 import numpy as np
 import tensorcircuit as tc
 
-from figures import plot_dynamics, plot_sweep  # pylint: disable=no-name-in-module
+from figures import plot_dynamics, plot_sweep
 from tencirlab import projected_ensembles as pe
 from tencirlab.random_circuits import brickwork_layer, charge_haar_gates
 
