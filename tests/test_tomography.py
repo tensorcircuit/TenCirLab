@@ -5,21 +5,8 @@ from itertools import product
 import jax
 import jax.numpy as jnp
 import numpy as np
-import tensorcircuit as tc
 
 from tencirlab import tomography
-
-
-def test_mps_samples_match_born_probabilities():
-    tc.set_backend("jax")
-    state = np.array([0, 0.5j, np.sqrt(0.75), 0], dtype=np.complex64)
-    mps = tc.MPSCircuit(2, wavefunction=jnp.asarray(state))
-    counts = np.asarray(
-        tomography.sample_mps(tuple(mps.get_tensors()), jax.random.key(2), 8192)
-    ) @ np.array([2, 1])
-    np.testing.assert_allclose(
-        np.bincount(counts, minlength=4) / len(counts), abs(state) ** 2, atol=0.02
-    )
 
 
 def test_rotated_phase_likelihood_and_natural_gradient():

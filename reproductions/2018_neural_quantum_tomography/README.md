@@ -22,7 +22,7 @@ Each seed draws a positive-W Z stream whose prefixes feed the six shot budgets. 
 
 The phase RBM starts from a direct relative phase estimate. Conditional on zero bits outside the two rotated sites, the measured XX and XY parities estimate the cosine and sine of the adjacent phase difference. With fitted amplitudes frozen, 48 empirical natural-gradient steps use the complete rotated data. Duplicate outcomes are weighted by multiplicity. The Fisher diagonal shift is 0.01 and the trust radius is 0.20. Phase angles are shown relative to site 1 and wrapped into the principal interval.
 
-The direct W-sector initializer and optimizer schedule follow the source migration. The paper estimates overlaps by Gibbs sampling. Here, the exact amplitude partition at 20 qubits uses 8,192-state blocks. The population curves show the unconditioned probabilities of the singleton outcomes, so they sum to the total weight in the single-excitation sector. The 40- and 80-qubit positive-state curves in the paper are outside the migrated scope.
+The direct W-sector initializer and optimizer schedule follow the upstream PR. The paper's Appendix A.3 draws a random minibatch for each phase update and scales the step by the inverse Fisher norm of the mean gradient (Eq. A23). The migrated fit uses the full grouped dataset at each step and caps the Fisher length of the damped solve direction. The paper estimates overlaps by Gibbs sampling. Here, the exact amplitude partition at 20 qubits uses 8,192-state blocks. The population curves show the unconditioned probabilities of the singleton outcomes, so they sum to the total weight in the single-excitation sector. The 40- and 80-qubit positive-state curves in the paper are outside the migrated scope.
 
 ## Results
 
@@ -40,7 +40,7 @@ Every positive-W fit stopped at the final learning rate in 32,000–42,000 updat
 
 These are three-seed means from separate RNG streams. After phase training, overlaps range from 0.98166 to 0.98959, compared with the paper's 0.997. With exact target phases and the same learned amplitudes, the mean overlap would be 0.98739. The rotated training NLL decreases for all three seeds, while absolute overlap increases for two.
 
-The default 20-qubit CPU run took 142 seconds from process launch to exit and peaked at 816 MiB RSS. The 8-qubit test took 8 seconds and 598 MiB. Both include compilation, simulation and plotting.
+The default 20-qubit CPU run took 115 seconds from process launch to exit and peaked at 836 MiB RSS. The 8-qubit test took 7 seconds and 575 MiB. Both include compilation, simulation and plotting.
 
 ## Archive
 

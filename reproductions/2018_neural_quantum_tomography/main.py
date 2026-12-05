@@ -17,7 +17,7 @@ import numpy as np
 import tensorcircuit as tc
 
 from w_figures import plot_results
-from tencirlab import rbm, tomography
+from tencirlab import mps_sampling, rbm, tomography
 
 SCALES = {
     "test": {
@@ -69,15 +69,15 @@ def measure_phased(phases, key, shots):
     sd = tc.gates.sd().tensor  # pylint: disable=no-member
     h_y = h @ sd
     keys = iter(jax.random.split(key, 2 * len(tensors)))
-    train_z = tomography.sample_mps(tensors, next(keys), shots)
-    held_out = tomography.sample_mps(tensors, next(keys), shots)
+    train_z = mps_sampling.sample_mps(tensors, next(keys), shots)
+    held_out = mps_sampling.sample_mps(tensors, next(keys), shots)
     rotated = []
     for i in range(len(tensors) - 1):
         for second in (h, h_y):
             observed = list(tensors)
             observed[i] = jnp.einsum("ab,lbr->lar", h, tensors[i])
             observed[i + 1] = jnp.einsum("ab,lbr->lar", second, tensors[i + 1])
-            samples = tomography.sample_mps(tuple(observed), next(keys), shots)
+            samples = mps_sampling.sample_mps(tuple(observed), next(keys), shots)
             rotated.append(np.asarray(samples))
     return train_z, held_out, np.stack(rotated), (jnp.kron(h, h), jnp.kron(h, h_y))
 
@@ -242,7 +242,7 @@ def run_seed(seed, scale):
     target = jax.random.uniform(
         keys[0], (n,), minval=-jnp.pi, maxval=jnp.pi, dtype=jnp.float32
     )
-    observed = tomography.sample_mps(
+    observed = mps_sampling.sample_mps(
         w_tensors(jnp.zeros_like(target)), keys[1], max(scale["shots"])
     )
     train_z, held_out, rotated, rotations = measure_phased(target, keys[2], shots)

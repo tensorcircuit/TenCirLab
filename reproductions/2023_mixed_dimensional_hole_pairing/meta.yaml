@@ -5,7 +5,7 @@ year: 2023
 authors: ["Sarah Hirthe", "Thomas Chalopin", "Dominik Bourgund", "Petar Bojović", "Annabelle Bohrdt", "Eugene Demler", "Fabian Grusdt", "Immanuel Bloch", "Timon A. Hilker"]
 tags: [many-body-physics, finite-temperature, matrix-product-state]
 features: [mps-circuit, jit]
-components: [tencirlab.thermal_mps]
+components: [tencirlab.mps_sampling, tencirlab.thermal_mps]
 status: partial
 scales:
   test: {device: cpu, runtime: "46 s", memory: "672 MiB peak RSS"}

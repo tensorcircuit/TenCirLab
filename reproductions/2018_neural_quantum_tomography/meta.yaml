@@ -5,11 +5,11 @@ year: 2018
 authors: ["Giacomo Torlai", "Guglielmo Mazzola", "Juan Carrasquilla", "Matthias Troyer", "Roger Melko", "Giuseppe Carleo"]
 tags: ["quantum-machine-learning", "generative-model", "matrix-product-state"]
 features: ["mps-circuit", "sampling"]
-components: ["tencirlab.rbm", "tencirlab.tomography"]
+components: ["tencirlab.mps_sampling", "tencirlab.rbm", "tencirlab.tomography"]
 status: partial
 scales:
-  test: {device: cpu, runtime: "8 s", memory: "598 MiB peak RSS"}
-  default: {device: cpu, runtime: "142 s", memory: "816 MiB peak RSS"}
+  test: {device: cpu, runtime: "7 s", memory: "575 MiB peak RSS"}
+  default: {device: cpu, runtime: "115 s", memory: "836 MiB peak RSS"}
 card_title: "Figure 1 · 20-qubit W-state tomography"
 summary: "A 20-qubit W-state fit reaches 0.994 overlap at 20,000 Z shots. Adjacent XX and XY measurements recover relative phases."
 setup: >-
@@ -23,16 +23,19 @@ description: >-
   At 6,400 shots per basis, the random-phase mean overlap is 0.1639 with Z only,
   0.9852 with the direct initializer, and 0.9853 after 48 phase updates, compared
   with 0.9911 in the source migration and 0.997 in the paper. The default uses the
-  source's CD-1 learning-rate schedules and W-specific initialization, plus exact
-  blocked normalization in place of the paper's Gibbs overlap estimator. It shows
+  source's CD-1 learning-rate schedules and W-specific initialization. Phase
+  fitting uses all grouped observations and caps the Fisher length of the damped
+  solve direction. Appendix A.3 uses random minibatches and sets the learning rate
+  using the Fisher norm of the mean gradient. The overlap uses exact blocked
+  normalization in place of the paper's Gibbs estimator. It shows
   the relative phases in radians and the exact single-excitation probabilities.
   The 40- and 80-qubit overlap curves are outside this migration.
 paper_scale: >-
   The run uses the paper's 20 qubits and 6,400 shots per basis for the phased case.
-  All 21 fits, data generation, scoring and plotting took 142 s cold with 816 MiB
-  of peak CPU process memory. At 8/20 qubits, warmed calls took 0.28/4.54 ms per
-  512/6,400-shot basis, 26.9/195.6 ms per 2,000 CD-1 updates, 0.04/34.0 ms per exact
-  normalization, and 1.44/26.17 ms per eight Fisher steps. At 20 qubits, likelihood
+  All 21 fits, data generation, scoring and plotting took 115 s cold with 836 MiB
+  of peak CPU process memory. At 8/20 qubits, warmed calls took 0.30/3.78 ms per
+  512/6,400-shot basis, 26.7/193.4 ms per 2,000 CD-1 updates, 0.04/33.6 ms per exact
+  normalization, and 1.46/25.74 ms per eight Fisher steps. At 20 qubits, likelihood
   grouping left about 2,880 rows of four terms, a roughly 4.8 MiB float32 score array
   and a 440-by-440 Fisher system. Normalization streams blocks of 8,192 visible
   configurations. The exact scorer is for the 20-qubit target. Extending the positive

@@ -5,7 +5,7 @@ from functools import partial
 import jax
 import jax.numpy as jnp
 import numpy as np
-import tensorcircuit as tc
+from tencirlab.mps_sampling import sample_mps_block
 
 # Heights of the 2-, 3- and 4-hole bars in Extended Data Figure 4(a).
 HOLE_WEIGHTS = np.array([91, 165, 70]) / 326
@@ -69,16 +69,13 @@ def spin_sums(samples):
 @partial(jax.jit, static_argnames=("batches", "batch_size"))
 def sample_block(tensors, key, batches, batch_size):
     """Compress two detector channels into per-sector counts and moments."""
-    mps = tc.MPSCircuit(
-        len(tensors), dim=tensors[0].shape[1], tensors=tensors, center_position=0
-    )
 
     def draw(k):
         state_key, type_key, charge_key, spin_key = jax.random.split(k, 4)
         uniforms = jax.random.uniform(
             state_key, (len(tensors), batch_size), dtype=tensors[0].real.dtype
         ).T
-        atoms = jax.vmap(lambda row: mps.sample(status=row))(uniforms)[:, ::2]
+        atoms = sample_mps_block(tensors, uniforms)[:, ::2]
         fidelity = jnp.where(
             jax.random.uniform(type_key, (batch_size, 1)) < 0.61, 0.987, 0.958
         )

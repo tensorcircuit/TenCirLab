@@ -1,4 +1,4 @@
-"""MPS readout and likelihood fitting for product-basis state tomography."""
+"""Likelihood fitting for product-basis state tomography."""
 
 from functools import partial
 from typing import Callable, TypeVar
@@ -6,33 +6,10 @@ from typing import Callable, TypeVar
 import jax
 import jax.numpy as jnp
 from jax.flatten_util import ravel_pytree
-import tensorcircuit as tc
 
 from .vmc import shifted_solve
 
 Params = TypeVar("Params")
-
-
-@partial(jax.jit, static_argnames=("shots", "block_size"))
-def sample_mps(
-    tensors: tuple[jax.Array, ...],
-    key: jax.Array,
-    shots: int,
-    block_size: int = 1024,
-) -> jax.Array:
-    """
-    Sample an MPS with its center at site zero using TensorCircuit's exact sampler.
-    Return (shots, sites) bits. Vectorize within each block of shots.
-    """
-    n_blocks = (shots + block_size - 1) // block_size
-    circuit = tc.MPSCircuit(len(tensors), tensors=tensors, center_position=0)
-
-    def sample_block(key):
-        status = jax.random.uniform(key, (block_size, len(tensors)), dtype=jnp.float32)
-        return jax.vmap(lambda row: circuit.sample(status=row))(status)
-
-    bits = jax.lax.map(sample_block, jax.random.split(key, n_blocks))
-    return bits.reshape(-1, len(tensors))[:shots].astype(jnp.uint8)
 
 
 def local_basis_terms(
