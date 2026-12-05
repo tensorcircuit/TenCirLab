@@ -159,13 +159,23 @@ def overlap(populations, phase_difference):
     )
 
 
+def sampled_frequencies(model, key, n, draws=20000, steps=100):
+    """Draw states from the fitted RBM and count the single-excitation components."""
+    bits = jax.random.bernoulli(key, 0.5, (draws, n)).astype(model.weights.dtype)
+    visible, _ = rbm.gibbs(model, bits, jax.random.fold_in(key, 1), steps)
+    excited = visible.sum(axis=-1) == 1
+    index = jnp.where(excited, jnp.argmax(visible, axis=-1), n)
+    return np.asarray(jnp.bincount(index, length=n + 1)[:n]) / draws
+
+
 def positive_results(initial, observed, key, singletons, scale):
     records, captures = [], []
     for shots in scale["shots"]:
+        fit_key = jax.random.fold_in(key, shots)
         model, updates, reason = fit_positive(
             initial,
             observed[:shots],
-            jax.random.fold_in(key, shots),
+            fit_key,
             scale["window"],
             scale["max_windows"],
             scale["batch"],
@@ -180,6 +190,7 @@ def positive_results(initial, observed, key, singletons, scale):
                 "stop": reason,
                 "overlap": overlap(population, 0),
                 "populations": population.tolist(),
+                "frequencies": sampled_frequencies(model, fit_key, scale["n"]).tolist(),
             }
         )
         captures.append(model)

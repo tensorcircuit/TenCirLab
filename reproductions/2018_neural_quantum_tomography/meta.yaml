@@ -41,8 +41,8 @@ paper_scale: >-
   configurations. The exact scorer is for the 20-qubit target. Extending the positive
   curve to 40 or 80 qubits would require sampled normalization as in the paper.
 outputs:
-  - {target: "Figure 1(a,b) · Populations and overlaps at 20 qubits", path: outputs/result.png}
-  - {target: "Figure 1(c,d) · Target and learned relative phases", path: outputs/phases.png}
+  - {target: "Figure 1(a-d) · Overlap, state histograms and exact/learned phases at 20 qubits", path: outputs/result.png}
+  - {target: "Random-phase overlap by seed, beyond Figure 1", path: outputs/random_phase.png}
   - {target: "Per-seed tomography metrics", path: outputs/metrics.json}
   - {target: "Measurement streams and fitted RBM parameters", path: outputs/raw_data.npz}
 migrated_from: "TensorCircuit-NG PR #280 (73d8d1d6)"

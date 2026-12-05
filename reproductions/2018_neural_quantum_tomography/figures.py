@@ -1,97 +1,174 @@
-"""Plot the W-state overlap, populations, and learned phases."""
+"""Plot the four panels of Figure 1 on the paper's layout."""
 
 import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.gridspec import GridSpec
+
+matplotlib.use("Agg")
+
+# Panel (a) draws these shot budgets, back to front, in the paper's colors.
+PANEL_SHOTS = (50, 1000, 20000)
+PANEL_COLORS = ("#b03a2e", "#2e6fbf", "#2e8b57")
+FONTSIZE = 9
 
 
-def plot_results(records, scale, out):
-    matplotlib.use("Agg")
-    sites = np.arange(1, scale["n"] + 1)
-    shots = np.asarray(scale["shots"])
+def chosen_shots(shots):
+    """The paper's three budgets when the scale has them, else its own."""
+    present = [shot for shot in PANEL_SHOTS if shot in shots]
+    return present if len(present) == len(PANEL_SHOTS) else list(shots)
+
+
+def population_panel(ax, records, shots, chosen):
+    """(a) Frequency of each superposed state in samples of three trained RBMs."""
+    count = len(records[0]["positive"][0]["frequencies"])
+    sites = np.arange(count)
+    for layer, shot in enumerate(chosen):
+        index = shots.index(shot)
+        frequency = np.mean(
+            [record["positive"][index]["frequencies"] for record in records], axis=0
+        )
+        ax.bar3d(
+            sites - 0.4,
+            np.full(count, -layer - 0.4),
+            np.zeros(count),
+            0.8,
+            0.8,
+            frequency,
+            color=PANEL_COLORS[layer],
+            shade=True,
+            edgecolor="0.15",
+            linewidth=0.25,
+        )
+    ticks = [0, 4, 9, 14, 19] if count >= 20 else list(sites[::2])
+    ax.set(
+        xlim=(count - 0.5, -0.5),
+        xticks=ticks,
+        xticklabels=[str(tick + 1) for tick in ticks],
+        ylim=(-len(chosen) + 0.5, 0.5),
+        yticks=[-layer for layer in range(len(chosen))],
+        yticklabels=[f"{shot}" for shot in chosen],
+        zlim=(0, 0.105),
+        zticks=(0.0, 0.05, 0.10),
+        xlabel="state",
+        ylabel=r"$N_s$",
+        zlabel="",
+    )
+    ax.tick_params(labelsize=FONTSIZE - 1, pad=1)
+    ax.view_init(elev=18, azim=-72)
+    ax.set_box_aspect(None, zoom=0.85)
+
+
+def overlap_panel(ax, records, shots, chosen):
+    """(b) Overlap with the exact W state against the training-set size."""
     overlaps = np.array(
         [[fit["overlap"] for fit in record["positive"]] for record in records]
     )
-    colors = ("#426792", "#ba633e", "#478470")
-
-    fig, axes = plt.subplots(1, 3, figsize=(12, 3.7), layout="constrained")
-    ax = axes[0]
-    for values in overlaps:
-        ax.plot(shots, values, ".", color=colors[0], alpha=0.45)
-    ax.plot(shots, overlaps.mean(axis=0), "o-", color=colors[0], label="Seed mean")
+    mean = overlaps.mean(axis=0)
+    count = len(records[0]["positive"][0]["populations"])
+    ax.plot(shots, mean, "-", color="#2e8b57", lw=1.1)
+    ax.plot(
+        shots,
+        mean,
+        "D",
+        ms=5,
+        color="#2e8b57",
+        label=rf"$\mathrm{{RBM}}_1 - N={count}$",
+    )
+    ax.axhline(1.0, color="0.35", ls=":", lw=0.9)
     ax.set(
         xscale="log",
-        xlabel="Z training shots",
-        ylabel="Absolute overlap",
-        title="(b) Positive W overlap",
+        xlim=(shots[0] / 1.8, shots[-1] * 1.8),
+        ylim=(0.6, 1.02),
+        yticks=(0.6, 0.8, 1.0),
+        xlabel=r"$N_s$",
+        ylabel=r"$O_W$",
+        xticks=chosen,
+        xticklabels=[f"{shot}" for shot in chosen],
     )
-    ax.legend(frameon=False, fontsize=9)
+    ax.tick_params(labelsize=FONTSIZE - 1)
+    ax.legend(loc="lower right", fontsize=FONTSIZE - 1, frameon=True)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
 
-    ax = axes[1]
-    for index, color in zip((0, 1, len(shots) - 1), colors):
-        p = np.mean([r["positive"][index]["populations"] for r in records], axis=0)
-        ax.plot(sites, p, "o-", ms=3, color=color, label=f"{shots[index]:,} shots")
-    ax.axhline(1 / len(sites), color="0.5", linestyle=":", label="Exact")
-    ax.set(
-        xlabel="Excited site",
-        ylabel="Probability",
-        title="(a) Single-excitation populations",
-    )
-    ax.legend(frameon=False, fontsize=9)
 
-    ax = axes[2]
+def phase_panel(ax, angles, title):
+    """(c, d) Phase of each superposed state on a dial read from 0 to 2 pi."""
+    angles = np.asarray(angles, dtype=float)
+    count = len(angles)
+    width = 2 * np.pi / count
+    theta = width * (np.arange(count) + 0.5)
+    radius = np.mod(angles, 2 * np.pi)
+    colors = plt.get_cmap("hsv")(np.linspace(0.0, 1.0, count, endpoint=False))
+    ax.bar(theta, radius, width=width, bottom=0.0, color=colors, edgecolor="none")
+    ax.set_theta_zero_location("E")
+    ax.set_ylim(0, 2 * np.pi)
+    ax.set_yticks([np.pi / 2, np.pi, 1.5 * np.pi, 2 * np.pi])
+    ax.set_yticklabels(["", r"$\pi$", "", r"$2\pi$"], fontsize=FONTSIZE - 1)
+    ax.set_xticks([])
+    ax.grid(color="0.4", ls=":", lw=0.6)
+    ax.spines["polar"].set_linewidth(0.9)
+    ax.set_title(title, fontsize=FONTSIZE + 1, pad=6)
+
+
+def random_phase_panel(ax, records):
+    """Overlap of the phase-augmented W state, outside Figure 1."""
     labels = ("Z only", "Direct XX/XY", "Phase RBM")
     keys = ("z_only_overlap", "direct_overlap", "trained_overlap")
-    for r, color in zip(records, colors):
+    positions = np.arange(len(labels))
+    for record in records:
         ax.plot(
-            labels,
-            [r["phased"][k] for k in keys],
+            positions,
+            [record["phased"][key] for key in keys],
             "o-",
-            color=color,
-            label=f"Seed {r['seed']}",
+            ms=4,
+            lw=0.9,
+            label=f"seed {record['seed']}",
         )
-    ax.set(ylim=(0, 1.05), ylabel="Absolute overlap", title="Random-phase W")
-    ax.legend(frameon=False, fontsize=9, loc="lower right")
-    for ax in axes:
-        ax.spines[["top", "right"]].set_visible(False)
-    fig.savefig(out / "result.png", dpi=160)
+    ax.set(
+        xticks=positions,
+        xticklabels=labels,
+        ylim=(0, 1.02),
+        ylabel=r"$O_W$",
+    )
+    ax.tick_params(labelsize=FONTSIZE - 1)
+    ax.legend(fontsize=FONTSIZE - 1, frameon=False)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+
+
+def plot_results(records, scale, out):
+    shots = list(scale["shots"])
+    chosen = chosen_shots(shots)
+    phased = records[0]["phased"]
+
+    fig = plt.figure(figsize=(7.2, 6.8))
+    grid = GridSpec(2, 2, figure=fig, hspace=0.30, wspace=0.25)
+    ax_a = fig.add_subplot(grid[0, 0])
+    ax_b = fig.add_subplot(grid[0, 1], projection="3d")
+    ax_c = fig.add_subplot(grid[1, 0], projection="polar")
+    ax_d = fig.add_subplot(grid[1, 1], projection="polar")
+
+    overlap_panel(ax_a, records, shots, chosen)
+    population_panel(ax_b, records, shots, chosen)
+    phase_panel(ax_c, phased["target_phase"], r"$\theta(\sigma_k)$ – Exact")
+    phase_panel(ax_d, phased["learned_phase"], r"$\phi_\mu(\sigma_k)$ – RBM")
+
+    for ax, letter in (
+        (ax_a, "a"),
+        (ax_b, "b"),
+        (ax_c, "c"),
+        (ax_d, "d"),
+    ):
+        if hasattr(ax, "text2D"):
+            ax.text2D(0.0, 1.0, letter, transform=ax.transAxes, fontsize=11)
+        else:
+            ax.text(0.0, 1.0, letter, transform=ax.transAxes, fontsize=11)
+
+    fig.savefig(out / "result.png", dpi=300, bbox_inches="tight")
     plt.close(fig)
 
-    fig, axes = plt.subplots(
-        1,
-        len(records),
-        figsize=(4.0 * len(records), 3.6),
-        squeeze=False,
-        sharey=True,
-        layout="constrained",
-    )
-    for ax, r in zip(axes[0], records):
-        phase = r["phased"]
-        ax.plot(
-            sites,
-            phase["target_phase"],
-            "o",
-            ms=5,
-            mfc="none",
-            color=colors[0],
-            label="Target",
-        )
-        ax.plot(
-            sites, phase["learned_phase"], "x", ms=5, color=colors[1], label="Phase RBM"
-        )
-        ax.set(
-            xlabel="Excited site",
-            ylim=(-3.4, 3.4),
-            yticks=(-np.pi, 0, np.pi),
-            yticklabels=(r"$-\pi$", "0", r"$\pi$"),
-            title=f"Seed {r['seed']} · overlap {phase['trained_overlap']:.3f}",
-        )
-        ax.spines[["top", "right"]].set_visible(False)
-    axes[0, 0].set_ylabel("Phase relative to site 1 (rad)")
-    axes[0, 0].legend(frameon=False, fontsize=9)
-    phase_shots = scale["phase_shots"]
-    fig.suptitle(
-        f"(c–d) Target and reconstructed phases · {phase_shots:,} shots per basis"
-    )
-    fig.savefig(out / "phases.png", dpi=160)
+    fig, ax = plt.subplots(figsize=(3.4, 2.7))
+    random_phase_panel(ax, records)
+    fig.savefig(out / "random_phase.png", dpi=300, bbox_inches="tight")
     plt.close(fig)
