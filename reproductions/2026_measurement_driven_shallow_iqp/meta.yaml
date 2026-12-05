@@ -1,0 +1,47 @@
+title: "Measurement-Driven Quantum Advantages in Shallow Circuits"
+arxiv_id: "2505.04705"
+url: "https://arxiv.org/abs/2505.04705"
+year: 2026
+authors: ["Chenfeng Cao", "Jens Eisert"]
+tags: ["quantum-advantage", "random-circuit", "classical-simulation"]
+features: ["circuit", "stabilizer", "jit"]
+components: ["tencirlab.iqp"]
+status: reproduced
+scales:
+  test: {device: cpu, runtime: "13.3 s on two cores", memory: "399 MiB peak process RSS"}
+  default: {device: cpu, runtime: "67 min 41 s with six workers sharing 24 cores", memory: "10.02 GiB sampled peak process-tree PSS"}
+card_title: "Measurement-driven IQP on a square grid"
+summary: "Measured staircases yield a nearly Marchenko–Pastur spectrum and bring the output collision probability close to the Haar value in 2D."
+setup: >-
+  Sample Hamiltonian paths on a checkerboard and build fan-out staircases with
+  X measurement and classical Pauli corrections. TCNG Clifford tableaus propagate
+  the Z supports. Two double-precision Walsh transforms give the exact X readout.
+  Local controls use random CNOT matchings or controlled phases on four square-grid
+  bond colors with swaps that restore the sites.
+description: >-
+  Figures 2(a,b) use a sampled 5 × 5 path and eight 41 × 41 circuits per family.
+  Figure 3(b) uses 1,000 independent circuits at each of 17 paper coordinates.
+  The five-site measured median is 0.1517 against 0.1443. At 25 sites the
+  measured, CNOT and controlled-phase/SWAP medians are 0.004113, 0.08674
+  and 5.84 versus 0.00401, 0.08708 and 6.210 in the paper. Maximum
+  visible CDF differences by family are 0.041, 0.072 and 0.067.
+  The largest residual is the 12-site CNOT control (0.07481 versus 0.09036).
+  The odd-board endpoint class follows the published schematic. The authors'
+  instance generation, local schedules and seeds are unavailable.
+paper_scale: >-
+  The default executes all selected sizes and 1,000 repetitions per collision
+  coordinate. At 25 sites each state contains 33,554,432 amplitudes.
+  Two warmed full circuits per coordinate on four CPU cores give 0.476 s
+  at 18 measured sites and 16.48 / 12.55 / 13.12 s at 25 sites, with 1.67 GiB peak RSS.
+  Across all coordinates the timings project to 12.35 serial four-core hours.
+  The complete parallel run took 67 min 41 s and 10.02 GiB peak aggregate PSS.
+  The paper does not report a runtime for these panels.
+outputs:
+  - {target: "Figures 2(a,b) · Checkerboard and architecture spectrum", path: outputs/result.png}
+  - {target: "Figure 3(b) · Haar collision deviation for measured IQP (blue), CNOT (red) and CZ/SWAP (gray)", path: outputs/figure3b.png}
+  - {target: "Spectra, circuit-level collisions and comparisons with the paper", path: outputs/samples.npz}
+budget_note: >-
+  The paper-specific code implements the split-and-mend path, measured ladders,
+  the local control schedules and finite-size statistical comparisons. Reusable
+  Clifford propagation, phase routing and exact Walsh readout live in tencirlab.iqp.
+contributors: ["QingyunQian"]
