@@ -11,6 +11,8 @@ use the first ``N // 2 - 1`` entries. ``N`` is even. Gate matrices use the order
 Each gate is followed by a truncated SVD that keeps ``bond_dim`` singular values
 without renormalizing the state; the discarded weight enters the logarithm of the
 norm, which is accumulated separately so that the stored tensors stay normalized.
+All gates of a layer are truncated together, so one evolution is a chain of
+``tau`` batched SVDs rather than ``tau (N - 1)`` sequential ones.
 Every function is differentiable through the truncations, as used for variational
 state preparation by R. Cioli and D. A. Korbany, arXiv:2612.04521.
 """
@@ -55,72 +57,73 @@ def compress_mps(tensors: jax.Array, bond_dim: int) -> jax.Array:
     return pad_mps(mps.get_tensors(), bond_dim)
 
 
-def _sweep(tensors: jax.Array, gates: jax.Array) -> tuple[jax.Array, jax.Array]:
-    """Apply gates on every bond from left to right with the center moving along."""
-    bond, dim = tensors.shape[1:3]
-
-    def step(carry, inputs):
-        center, log_norm = carry
-        right, gate = inputs
-        theta = jnp.einsum("asb,btc->astc", center, right)
-        theta = jnp.einsum("uvst,astc->auvc", gate.reshape((dim,) * 4), theta)
-        left, s, vh, _ = tc.backend.svd(
-            theta.reshape(bond * dim, dim * bond), max_singular_values=bond
-        )
-        norm = jnp.linalg.norm(s)
-        center = ((s / norm)[:, None] * vh).reshape(bond, dim, bond)
-        return (center, log_norm + jnp.log(norm)), left.reshape(bond, dim, bond)
-
-    (last, log_norm), lefts = jax.lax.scan(
-        step, (tensors[0], jnp.zeros((), tensors.real.dtype)), (tensors[1:], gates)
+def _pair(
+    weights: jax.Array, left: jax.Array, right: jax.Array, gate: jax.Array
+) -> tuple[jax.Array, jax.Array, jax.Array, jax.Array]:
+    """Gate and truncate one pair of right-canonical sites with left Schmidt values."""
+    bond, dim = left.shape[:2]
+    theta = jnp.einsum("asb,btc->astc", left, right)
+    theta = jnp.einsum("uvst,astc->auvc", gate.reshape((dim,) * 4), theta)
+    _, s, vh, _ = tc.backend.svd(
+        (weights[:, None, None, None] * theta).reshape(bond * dim, dim * bond),
+        max_singular_values=bond,
     )
-    return jnp.concatenate([lefts, last[None]]), log_norm
+    vh = vh.reshape(bond, dim, bond)
+    s = jnp.real(s)
+    norm = jnp.linalg.norm(s)
+    left = jnp.einsum("astc,ktc->ask", theta, vh.conj()) / norm
+    return left, vh, s / norm, jnp.log(norm)
 
 
-def _flip(tensors: jax.Array) -> jax.Array:
-    return tensors[::-1].transpose(0, 3, 2, 1)
-
-
-def _layer_gates(gates: jax.Array, n_sites: int) -> jax.Array:
-    """
-    Gates on all N - 1 bonds of every layer, in the sweep frame of that layer.
-
-    Even layers sweep left to right; odd layers sweep the reversed chain, where a
-    gate on original sites (j, j+1) acts on reversed sites with swapped legs.
-    """
-    tau, half, size = gates.shape[:3]
-    dim = round(size**0.5)
-    swapped = gates.reshape(tau, half, *(dim,) * 4).transpose(0, 1, 3, 2, 5, 4)
-    swapped = swapped.reshape(gates.shape)
-    full = jnp.broadcast_to(
-        jnp.eye(size, dtype=gates.dtype), (tau, n_sites - 1) + (size, size)
+def _layer(
+    tensors: jax.Array, schmidt: jax.Array, gates: jax.Array, offset: int
+) -> tuple[jax.Array, jax.Array, jax.Array]:
+    """All gates of one layer on pairs ``(offset + 2i, offset + 2i + 1)`` at once."""
+    pairs = (tensors.shape[0] - offset) // 2
+    stop = offset + 2 * pairs
+    sites = tensors[offset:stop].reshape(pairs, 2, *tensors.shape[1:])
+    left, right, s, lost = jax.vmap(_pair)(
+        schmidt[offset:stop:2], sites[:, 0], sites[:, 1], gates[:pairs]
     )
-    full = full.at[0::2, 0::2].set(gates[0::2])
-    return full.at[1::2, 1::2].set(swapped[1::2, : half - 1][:, ::-1])
+    pair_sites = jnp.stack([left, right], 1).reshape(2 * pairs, *tensors.shape[1:])
+    tensors = tensors.at[offset:stop].set(pair_sites)
+    return tensors, schmidt.at[offset + 1 : stop : 2].set(s), jnp.sum(lost)
 
 
 def apply_brickwork(
     tensors: jax.Array, gates: jax.Array
 ) -> tuple[jax.Array, jax.Array]:
     """
-    Apply a brickwork to a normalized MPS with its orthogonality center on site 0.
+    Apply a brickwork to a normalized product MPS, truncating each layer at once.
 
-    Returns the normalized tensors and the logarithm of the norm the truncations
-    kept. The center ends on the last site after an odd number of layers and on
-    site 0 after an even number. The bond dimension is that of the input.
+    The state is kept in right-canonical form together with the Schmidt values of
+    every bond (M. B. Hastings, J. Math. Phys. 50, 095207 (2009)). All gates of a
+    layer act on disjoint pairs, so they are applied and truncated as one batched
+    SVD of the Schmidt-weighted pair tensor, and the sequential chain has length
+    ``tau``. After truncations the stored weights are only approximately the Schmidt
+    values, so the kept subspace of each gate is close to, but not exactly, the
+    optimal one of a moving-center sweep. The returned tensors represent the
+    truncated state divided by the exponential of the returned logarithm of the
+    kept norms, exactly, whatever the gauge error. The bond dimension is that of
+    the input.
     """
-    layers = _layer_gates(gates, tensors.shape[0])
+    n_sites, bond = tensors.shape[:2]
+    schmidt = jnp.zeros((n_sites + 1, bond), tensors.real.dtype).at[:, 0].set(1)
+    depth = gates.shape[0]
 
-    def layer(carry, layer_gates):
-        state, log_norm = carry
-        state, lost = _sweep(state, layer_gates)
-        return (_flip(state), log_norm + lost), None
+    def two_layers(carry, pair):
+        state, schmidt, log_norm = carry
+        state, schmidt, even = _layer(state, schmidt, pair[0], 0)
+        state, schmidt, odd = _layer(state, schmidt, pair[1], 1)
+        return (state, schmidt, log_norm + even + odd), None
 
-    (state, log_norm), _ = jax.lax.scan(
-        layer, (tensors, jnp.zeros((), tensors.real.dtype)), layers
+    pairs = gates[: depth - depth % 2].reshape(-1, 2, *gates.shape[1:])
+    (state, schmidt, log_norm), _ = jax.lax.scan(
+        two_layers, (tensors, schmidt, jnp.zeros((), tensors.real.dtype)), pairs
     )
-    if gates.shape[0] % 2:
-        state = _flip(state)
+    if depth % 2:
+        state, _, last = _layer(state, schmidt, gates[-1], 0)
+        log_norm = log_norm + last
     return state, log_norm
 
 

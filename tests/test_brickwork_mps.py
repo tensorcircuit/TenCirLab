@@ -79,3 +79,21 @@ def test_truncated_gradient_and_lbfgs():
         np.testing.assert_allclose(
             u @ u.conj().swapaxes(-1, -2), np.broadcast_to(eye, u.shape), atol=1e-12
         )
+
+
+def test_lbfgs_backtracks_from_nan():
+    with tc.runtime_backend("jax"), tc.runtime_dtype("complex128"):
+        gates, zero, _, target = _setup()
+        start = bm.product_mps(zero, 2)
+
+        def cost(u):
+            value = bm.brickwork_log_fidelity(u, start, target)
+            # Undefined away from the start, as a failed SVD would make it.
+            far = jnp.linalg.norm(u - gates) > 0.5
+            return jnp.where(far, jnp.nan, value)
+
+        init, step = unitary_lbfgs(cost)
+        state = init(gates)
+        for _ in range(5):
+            state = step(state)
+        assert jnp.isfinite(state.value) and state.value < init(gates).value

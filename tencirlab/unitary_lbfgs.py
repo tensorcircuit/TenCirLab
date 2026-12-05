@@ -103,7 +103,8 @@ def unitary_lbfgs(
 
         def rejected(carry):
             t, _, value, _ = carry
-            return (value > state.value + armijo * t * slope) & (
+            # A NaN value is not a sufficient decrease, so it is backtracked too.
+            return ~(value <= state.value + armijo * t * slope) & (
                 t > 0.5**max_backtracks
             )
 

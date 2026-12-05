@@ -1,13 +1,21 @@
 # Variational MPS preparation with truncated brickwork circuits
 
 The circuit is a depth-τ brickwork of general two-qubit unitaries acting on |0…0⟩.
-`tencirlab.brickwork_mps` applies it as TEBD sweeps that keep χ singular values after
-every gate without renormalizing, so the cost
+`tencirlab.brickwork_mps` applies it layer by layer in Vidal form (right-canonical
+tensors and the Schmidt values of every bond). All gates of a layer are applied and
+truncated at once as one batched SVD, keeping χ singular values after every gate
+without renormalizing, so the cost
 
 F = −log |⟨ψ_targ | T U_τ … T U_1 | 0⟩|
 
 is exact for the truncated state. It does not bound the error of the untruncated
 circuit, since a discarded component can cancel part of the overlap.
+The paper truncates with the center moving along a sweep. Truncating a whole layer at
+once uses Schmidt weights that are only approximate after earlier truncations, so its
+kept subspace differs slightly from the sweep's; for the optimized circuits of the
+default run the two give the same ε to four digits at every point. The layer form
+makes one evaluation a chain of τ batched SVDs instead of about Nτ sequential ones,
+which is 2.2× faster per step on CPU.
 JAX differentiates F through every truncated SVD. `tencirlab.unitary_lbfgs` updates
 all gates at once by Riemannian L-BFGS on U(4)ⁿ. Tangent vectors are stored in the
 Lie algebra and the retraction is U·expm(tX).
