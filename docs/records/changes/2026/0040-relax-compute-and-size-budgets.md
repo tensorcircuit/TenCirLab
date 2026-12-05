@@ -18,6 +18,10 @@ Plotting files are recognized by name (`figures.py`, `<name>_figures.py`), which
 
 ## Review
 
+| Finding | Disposition | Note |
+|---|---|---|
+| 1. The plotting exemption also excludes the scaling fit in the deep-thermalization `figures.py` | Declined, rule clarified | The three-line fit only draws the guide line and legend; its exponent is not saved, and `verify.py` refits it from the archived data. `docs/architecture.md` now states that simulation and saved analysis belong in counted code, while a short guide-line fit may stay in a plotting file. |
+
 ## Outcome
 
 `check_meta.py` now prints counted and plotting lines for every reproduction; all five pass.

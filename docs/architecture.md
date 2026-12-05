@@ -115,7 +115,7 @@ The design targets the paper's scale whatever scale is run; see [Paper Scale](..
 ### Size Budget
 
 - Counted lines: all `.py` files in a reproduction folder except `verify.py` and the plotting files, excluding blank lines, comments, and docstrings.
-- Plotting files are `figures.py` or `<name>_figures.py`. Making a figure look like the paper's takes lines, so plotting files have no limit; `scripts/check_meta.py` reports their lines separately. Keep computation out of them.
+- Plotting files are `figures.py` or `<name>_figures.py`. Making a figure look like the paper's takes lines, so plotting files have no limit; `scripts/check_meta.py` reports their lines separately. Keep computation out of them: simulation and any analysis whose results are saved belong in counted code, while a short fit that only draws a guide line on a figure may stay.
 - Target around 200 counted lines. This is an order of magnitude, not a ceiling: 300 is fine when the work needs it. Above 400, `meta.yaml` must give a `budget_note` explaining why the rest cannot be a component.
 - Shorten code by moving reusable units into components. Never shorten it by merging unrelated steps, packing logic into dense expressions, or other contortions that make it harder to read.
 - These numbers are provisional and will be recalibrated from the observed distribution.
