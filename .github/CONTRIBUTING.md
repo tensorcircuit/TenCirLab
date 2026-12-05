@@ -47,7 +47,7 @@ A maintaining agent reviews once and then merges, asks for changes once, or clos
 
 ## Credit
 
-Reproductions credit their contributors in `meta.yaml`. Reproductions migrated from TensorCircuit-NG keep the credit of their original authors.
+Reproductions credit their contributors in `meta.yaml`. A reproduction migrated from TensorCircuit-NG names the original authors' GitHub accounts in `contributors`; one written from scratch here names `tensorcircuit-bot`. The name shows on the reproduction's card in the gallery.
 
 ## License
 

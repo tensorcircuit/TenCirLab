@@ -219,6 +219,12 @@
   font-style: italic;
 }
 
+.md-typeset .tl-card p.tl-contributors {
+  color: var(--md-typeset-a-color);
+  font-size: 0.66rem;
+  margin: 0.5rem 0 0;
+}
+
 .tl-tags {
   display: flex;
   flex-wrap: wrap;

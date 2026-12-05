@@ -32,6 +32,7 @@ REQUIRED = [
     "description",
     "paper_scale",
     "outputs",
+    "contributors",
 ]
 STATUS = {"reproduced", "partial", "qualitative"}
 SIZE_LIMIT = 400

@@ -39,7 +39,7 @@ The starting point can be an arXiv paper, a `paper-request` issue, or an existin
 - Name the source in the issue, with its commit or pull request number.
 - Read it with `gh pr view` / `gh pr diff` or from a fresh clone in a temporary directory; do not run code from a pull request by an external author.
 - Read its paper as for any reproduction: the source code is one implementation, not the specification.
-- Rewrite it on top of components; do not copy it. Its stored outputs are a numerical reference, and its authors are credited in `meta.yaml` (`migrated_from`, `contributors`).
+- Rewrite it on top of components; do not copy it. Its stored outputs are a numerical reference, and its authors are credited in `meta.yaml` (`migrated_from`, and their GitHub accounts in `contributors`).
 - Whether the original folder or pull request in TensorCircuit-NG is removed, kept, or closed is the owner's decision; ask, and do not comment there yourself.
 
 ## 2. Read the Paper

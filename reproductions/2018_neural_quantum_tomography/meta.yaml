@@ -46,4 +46,4 @@ outputs:
   - {target: "Per-seed tomography metrics", path: outputs/metrics.json}
   - {target: "Measurement streams and fitted RBM parameters", path: outputs/raw_data.npz}
 migrated_from: "TensorCircuit-NG PR #280 (73d8d1d6)"
-contributors: ["Junzi (Wow-01)"]
+contributors: ["Wow-01"]

@@ -160,6 +160,7 @@ def card(meta, taxonomy):
         if image
         else ""
     )
+    contributors = html.escape(", ".join(meta["contributors"]))
     return (
         f'<a class="tl-card" href="reproductions/{meta["folder"]}/" {data}>'
         f'<div class="tl-thumb">{thumb}</div><div class="tl-card-body">'
@@ -167,7 +168,9 @@ def card(meta, taxonomy):
         f'<h3>{html.escape(meta["card_title"])}</h3>'
         f'<p class="tl-paper">{html.escape(meta["title"])} · '
         f'{html.escape(first)} ({meta["year"]})</p>'
-        f'<p>{html.escape(meta["summary"])}</p><div class="tl-tags">{tags}</div>'
+        f'<p>{html.escape(meta["summary"])}</p>'
+        f'<p class="tl-contributors">Reproduced by {contributors}</p>'
+        f'<div class="tl-tags">{tags}</div>'
         "</div></a>"
     )
 
@@ -305,8 +308,10 @@ def reproduction(meta, taxonomy, records, mapping):
     )
     if meta.get("migrated_from"):
         out.append(f"- Migrated from: {meta['migrated_from']}")
-    if meta.get("contributors"):
-        out.append(f"- Contributors: {', '.join(meta['contributors'])}")
+    out.append(
+        "- Reproduced by: "
+        + ", ".join(f"[{c}](https://github.com/{c})" for c in meta["contributors"])
+    )
     out.append("")
     readme = ROOT / source / "README.md"
     if readme.exists():

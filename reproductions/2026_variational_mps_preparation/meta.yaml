@@ -66,3 +66,4 @@ outputs:
     path: outputs/fig2a.png
   - target: "Figure 2(a) data"
     path: outputs/depth_vs_error.json
+contributors: ["tensorcircuit-bot"]
