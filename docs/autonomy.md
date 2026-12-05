@@ -47,7 +47,7 @@ Conflict resolutions are part of the change. Resolve mechanically clear conflict
 
 ### One Round
 
-Each change gets one complete review from a different model than its author, in a separate session that does not share the author's context. For the agents' own work the review runs on the branch before the pull request is opened, and its report is posted verbatim on the pull request; external pull requests are reviewed on the pull request. The author then fixes what deserves fixing and merges. There is no second round: the library is experimental, and problems found later are fixed later. Repeated review rounds always find something more, and never converge. A rebase on a newer `main` is not a new change and does not need another review; a conflict resolution that changes behavior is a new change and gets one, as the Merge Gate says.
+Each change gets one complete review in a separate session that does not share the author's context. For the agents' own work the review runs on the branch before the pull request is opened, and its report is posted verbatim on the pull request; external pull requests are reviewed on the pull request. The author then fixes what deserves fixing and merges. There is no second round: the library is experimental, and problems found later are fixed later. Repeated review rounds always find something more, and never converge. A rebase on a newer `main` is not a new change and does not need another review; a conflict resolution that changes behavior is a new change and gets one, as the Merge Gate says.
 
 ### What the Reviewer Looks For
 

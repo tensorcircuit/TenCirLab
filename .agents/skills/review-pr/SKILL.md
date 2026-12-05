@@ -1,6 +1,6 @@
 ---
 name: review-pr
-description: Independent one-round review of a TenCirLab change on a branch, run by a different model than the author's, before or after the pull request is opened.
+description: Independent one-round review of a TenCirLab change on a branch, in a session separate from the author's, before or after the pull request is opened.
 ---
 
 # Review a Change
