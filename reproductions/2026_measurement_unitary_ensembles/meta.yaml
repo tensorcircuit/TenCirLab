@@ -44,12 +44,14 @@ paper_scale: >-
   0.342 and 15.49 s per warmed N=16,20 history with peaks of 424 and 711 MiB.
   The CPU projections model measured costs at r=0.16 in log time versus size.
   For the same sample budgets, warm complex128 benchmarks at r=0.16 on one H200
-  project to about 22 min for Figure 2(a) and 30 min for Figure 4. The grouped
-  N=20 benchmark with batches of 64 peaked at 6.2 GiB on device, and the projected
-  N=24 benchmark with full readout peaked at 2.5 GiB. The projections interpolate
+  put monitored evolution and readout at about 22 min for Figure 2(a) and 30 min
+  for Figure 4. The grouped N=20 benchmark with batches of 64 peaked at 6.2 GiB
+  on device, and the projected N=24 benchmark with full readout peaked at 2.5 GiB.
+  The projections interpolate
   or extrapolate missing costs in log time versus size and exclude the initial
-  N scrambling layers, gate preparation and compilation. The paper does not
-  specify these repeat counts.
+  N scrambling layers, gate preparation and compilation. Figure 4 scrambles
+  once per trajectory, which the benchmark report estimates could bring its
+  runtime to roughly 45 min. The paper does not specify these repeat counts.
 outputs:
   - {target: "Figure 3(a–d) · Clifford trajectory ensemble", path: outputs/result.png}
   - {target: "Figure 2(a,b) · Haar trajectory ensemble", path: outputs/figure2.png}
