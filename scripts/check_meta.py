@@ -1,6 +1,7 @@
 """
 Check every reproductions/*/meta.yaml against taxonomy.yaml, the code, and the
-size budget in docs/architecture.md. Prints the counted lines per reproduction.
+size budget in docs/architecture.md. Prints the counted and plotting lines per
+reproduction.
 """
 
 import ast
@@ -33,12 +34,16 @@ REQUIRED = [
     "outputs",
 ]
 STATUS = {"reproduced", "partial", "qualitative"}
-SIZE_LIMIT = 300
+SIZE_LIMIT = 400
 MAX_OUTPUT_BYTES = 2 * 1024 * 1024
 
 
 def reproduction_dirs():
     return sorted(p.parent for p in REPRO.glob("*/main.py"))
+
+
+def is_plotting(path):
+    return path.name == "figures.py" or path.name.endswith("_figures.py")
 
 
 def tencirlab_imports(path):
@@ -121,6 +126,8 @@ def check(folder, taxonomy):
         errors.append("scales must declare test and default")
 
     py_files = sorted(p for p in folder.rglob("*.py") if p.name != "verify.py")
+    plot_files = [p for p in py_files if is_plotting(p)]
+    code_files = [p for p in py_files if not is_plotting(p)]
     imported = set().union(*(tencirlab_imports(p) for p in folder.rglob("*.py")))
     if set(meta["components"]) != imported:
         errors.append(
@@ -146,8 +153,9 @@ def check(folder, taxonomy):
         if p.stat().st_size > MAX_OUTPUT_BYTES
     ]
 
-    lines = sum(counted_lines(p) for p in py_files)
-    print(f"{folder.name}: {lines} counted lines")
+    lines = sum(counted_lines(p) for p in code_files)
+    plot_lines = sum(counted_lines(p) for p in plot_files)
+    print(f"{folder.name}: {lines} counted lines, {plot_lines} plotting lines")
     if lines > SIZE_LIMIT and not meta.get("budget_note"):
         errors.append(f"{lines} counted lines above {SIZE_LIMIT} without budget_note")
     return errors

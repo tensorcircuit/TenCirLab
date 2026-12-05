@@ -88,7 +88,7 @@ Put this table, with the cost column, in the issue and later in the pull request
 - Follow the interface, performance, and test rules in `docs/architecture.md`. Look at the neighbouring components first and match their conventions: argument order, pytree layout, key handling, dtype handling.
 - Design for the paper's scale, even if you run smaller. Where the inventory shows a gap, build the algorithm the paper's scale needs, as a component, before writing the reproduction. Keep a simple exact path where it is useful as a reference for small sizes and tests.
 - Measure the components at two or more representative sizes, including the largest that fits locally, and extrapolate time and peak device memory to the paper's scale. Use the paper's precision, or say why yours differs and what it costs. Write the estimate into `paper_scale` in `meta.yaml`.
-- If the estimate exceeds the applicable reference budget in [Paper Scale](../../../reproductions/README.md#paper-scale), record the overrun and bottleneck in `paper_scale` and the pull request. Open a separate performance or `component` issue when the improvement is worth pursuing.
+- If the estimate exceeds the applicable reference budget in [Paper Scale](../../../reproductions/README.md#paper-scale), record the overrun and bottleneck in `paper_scale` and the pull request. The reference is a feasibility check, not a target: take simple optimizations, and do not keep pushing when none is left. Open a separate performance or `component` issue when the improvement is worth pursuing.
 - If an algorithm gap is too large to resolve within the project budget in `docs/autonomy.md`, merge what works, open a `component` issue for the missing algorithm with the estimate, and mark the reproduction incomplete.
 - Test each new or changed component in `tests/` against an exact or independent reference on its main path, plus a gradient check if it is differentiated. Small sizes, seconds of runtime.
 - When you change an existing component, find every caller (`grep -rn "<name>" tencirlab reproductions tests`) and update them in the same pull request. Run each affected reproduction at `--scale test` and its `verify.py`.
@@ -136,7 +136,7 @@ out = args.out or Path(__file__).resolve().parent / "outputs"
 - A non-default scale without `--out` must not write into `outputs/`.
 - Compile the outer step, warm it up, and time with `.block_until_ready()`.
 - Save numbers as well as figures (`.npz` or `.json`), so the weekly rerun can compare them.
-- Keep within the size budget. If you approach 150 counted lines, look for a missed component before writing a `budget_note`.
+- Put plotting in `figures.py`; it does not count toward the size budget. If the rest grows well past 200 counted lines, look for a missed component. Do not merge or compress code to save lines.
 
 ## 6. Run and Compare
 

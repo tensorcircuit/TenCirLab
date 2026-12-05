@@ -57,7 +57,7 @@ The paper's sizes and parameters for the target figure are the design target, ev
 
 - **Efficiency.** The method can produce the target figure at the paper's sizes and parameters. Per unit of work (an amplitude, a sweep, a time step, an optimizer step), its cost is comparable to the paper's or better. Use chunking or streaming where the paper's scale requires it.
 - **Estimate.** Before building, estimate time and peak device memory at the paper's scale from the method's scaling. After building, measure at two or more representative sizes and extrapolate. Count the dominant costs, including contractions and their largest intermediates, sample count times cost per sample, and the number of steps.
-- **Reference budget.** Use two days on one GPU, including repetitions and any runs needed for extrapolation, to guide performance work. For papers that require substantially more compute, judge per-unit efficiency without a wall-time target, whether or not hardware and wall time are reported.
+- **Reference budget.** Two days on one GPU, including repetitions and any runs needed for extrapolation, is the reference for whether the paper-scale run is within reach. It is not a target. Take optimizations that are simple and keep the code maintainable; when none is left, record the estimate and stop optimizing. An estimate within a few times the reference is fine as it is; a much larger one is a sign to look for an algorithm gap. Spend the remaining effort on agreement with the paper: its sizes, precision, and statistics. For papers that require substantially more compute, judge per-unit efficiency without a wall-time target, whether or not hardware and wall time are reported.
 - **Algorithm gaps.** Develop what the paper's scale requires, such as an approximate contraction, a streamed or low-memory solver, a symmetry, or a better sampler. The published run may still use smaller sizes with a stated extrapolation, fewer repetitions, or a shorter time window with a stated cost per step.
 - **Exact reference paths stay.** A simple exact method, such as exact contraction or a dense solve, remains useful for small sizes and tests.
 - **Record it.** State the estimate in `paper_scale` in `meta.yaml`. If it exceeds the reference budget, record the size of the overrun and the bottleneck in `paper_scale` and the pull request. Open a separate performance or `component` issue when the improvement is worth pursuing. Reproduction status, merging, and issue closure are independent of the reference budget. A missing algorithm leaves the reproduction incomplete and is tracked in a `component` issue.
@@ -101,7 +101,7 @@ paper_scale: >-
 outputs:
   - target: "Figure 5(a,b)"
     path: outputs/result.png
-# budget_note: "Why the code cannot be shorter."         # needed above the size limit
+# budget_note: "Why the code cannot be shorter."         # needed above 400 counted lines
 # migrated_from: "tensorcircuit-ng examples/reproduce_papers/2026_nqs_tvmc_blurred_sampling"
 # contributors: ["Name"]                                # original authors of migrated or external work
 ```
@@ -113,7 +113,7 @@ outputs:
 
 ## Size Budget
 
-Target 150 counted lines, limit 300 unless `budget_note` explains why; see [docs/architecture.md](../docs/architecture.md#size-budget).
+Target around 200 counted lines, with plotting in `figures.py` counted separately and without a limit. Above 400 counted lines, `budget_note` explains why. See [docs/architecture.md](../docs/architecture.md#size-budget).
 
 ## `verify.py`
 

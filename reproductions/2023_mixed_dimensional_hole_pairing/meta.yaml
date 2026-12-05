@@ -49,9 +49,5 @@ outputs:
   - {target: "Figures 2(a) and 3(a), theory curves and published markers", path: outputs/result.png}
   - {target: "Temperature, spatial and spin correlations, standard errors and counts", path: outputs/summary.npz}
   - {target: "Comparison against the spatial theory data and temperature panel", path: outputs/comparison.json}
-budget_note: >-
-  The microscope postselection, two detector channels and paper-specific
-  plotting with the calibrated temperature axis, error bars and ladder
-  schematic account for the additional lines.
 migrated_from: "Unpublished TensorCircuit-NG example examples/reproduce_papers/2023_hole_pairing, physics.py Git blob 3baeb009af2b9fdd12619843bb01e714e47bfee2"
 contributors: ["QingyunQian"]

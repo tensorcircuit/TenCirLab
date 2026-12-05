@@ -54,6 +54,7 @@ Stop at the budget in `docs/autonomy.md`. An honestly labelled partial result is
 - Docstrings start on the line after the opening `"""` unless the whole docstring fits on one line.
 - Keep comments minimal and useful.
 - Reproductions resolve paths relative to `__file__`, never the current working directory.
+- Keep the computation in a reproduction around 200 counted lines; plotting lives in `figures.py` and is counted separately. Never merge or compress code to save lines. See [Size Budget](docs/architecture.md#size-budget).
 - Each `main.py` starts with:
 
   ```python
@@ -70,7 +71,7 @@ Stop at the budget in `docs/autonomy.md`. An honestly labelled partial result is
 
 - Compile the outer step with `jit`, warm it up with production shapes, and call `.block_until_ready()` before timing.
 - Use `vmap` for batches, and `scan` or chunking when `vmap` would materialize too much.
-- Design for the paper's scale. Use a method that scales to the paper's sizes and parameters with comparable or better efficiency per unit of work. Estimate time and peak device memory from measurements at representative sizes. Two days on one GPU, including repetitions and extrapolation, is a reference budget for performance follow-up. For papers that require substantially more compute, judge efficiency per unit of work regardless of whether hardware or wall time is reported. See [reproductions/README.md](reproductions/README.md#paper-scale).
+- Design for the paper's scale. Use a method that scales to the paper's sizes and parameters with comparable or better efficiency per unit of work. Estimate time and peak device memory from measurements at representative sizes. Two days on one GPU, including repetitions and extrapolation, is a reference for whether the paper-scale run is within reach, not a target to optimize down to: take the simple optimizations, and when none is left, record the estimate and move on. For papers that require substantially more compute, judge efficiency per unit of work regardless of whether hardware or wall time is reported. See [reproductions/README.md](reproductions/README.md#paper-scale).
 - Back performance claims with time and memory measurements at a representative size.
 - Take a performance gain when it does not significantly add to maintenance; skip marginal gains that need complex code.
 
