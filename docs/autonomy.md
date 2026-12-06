@@ -99,7 +99,7 @@ it does is decided by the state on GitHub, not by anything else:
 | A draft pull request | Nothing; stop (see [Roles](#roles)). |
 | An issue not assigned to the bot | Triage only. See Triage and Who Works on It. Label it, decide, and either assign the bot or close it. Do not write code, open a branch, or open a pull request. |
 | An issue assigned to the bot, no open pull request, no live task | Queue: work on it. See Working on an Issue. |
-| A new comment on an issue assigned to the bot | Triage: judge whether the comment changes the work in substance. If not, leave the bot assigned and stop. If it does, unassign and reassign the bot to return the issue to the queue, say in one sentence what changed, and stop. Do not continue the work. |
+| A new comment on an issue assigned to the bot | Triage: judge whether the comment changes the work in substance. If not, leave the bot assigned and stop. If it does, unassign and reassign the bot to return the issue to the queue, say in one sentence what changed, and stop. Do not continue the work; the queue task that takes it reads the comment (see Working on an Issue). |
 
 Assigning the bot is how an issue is handed over: it puts the issue in the queue, and a later task
 takes it. It does not start anything by itself. Unassigning it with a reason takes the issue out of the
@@ -151,6 +151,8 @@ deciding, and when to stop. This list states the rule; the skill is the procedur
 
 ### Working on an Issue
 
+- Read the whole issue first, including comments since it was last worked on. If they withdraw or cancel
+  the request, unassign the bot with the reason in a comment and stop.
 - A task works only on the issue or pull request it was given. Open issues assigned to the bot are the
   agents' queue. Do not take up, triage, or comment on other issues on your own; mention them in your
   report if they matter.

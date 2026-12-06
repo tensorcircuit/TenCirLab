@@ -1,5 +1,5 @@
 ---
-pr: 66
+pr: 67
 date: 2026-12-06
 kind: docs
 reproductions: []
@@ -14,6 +14,11 @@ components: []
 
 | Finding | Disposition | Note |
 |---|---|---|
+| 1. Verify and pin the head that will merge | Fixed | The check diffs against the reviewed commit, sends out-of-scope changes back, and merges with `--match-head-commit`. |
+| 2. Carry reviewer updates through CI | Fixed | After a push or update, review waits for the required check and says what to do when it fails. |
+| 3. Clear a blocking request for changes | Fixed | Review approves the head it checked before merging. |
+| 4. Request the change record in the external review | Deferred | #66: the template exempts external contributors while the gate requires a record. |
+| 5. Tell the queue task how to handle a cancellation | Fixed | Working on an Issue: a queue task reads new comments first and unassigns the bot when the request is withdrawn. |
 
 ## Outcome
 

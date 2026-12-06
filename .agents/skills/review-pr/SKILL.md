@@ -60,12 +60,13 @@ In both modes you do not change a pull request's draft state, and you never edit
    - Mode A: write it to the given path. Stop there; the author posts it, responds, and merges.
    - Mode B: post it on the pull request: `gh pr review <n> --request-changes --body-file <file>` when something must change, `--approve` when nothing must. A finding that is very minor (a typo, formatting, an obvious one-line correction) need not go to the author: fix it yourself in step 7 and say so in the review. Anything larger, such as a textual conflict with `main`, a change in behavior, or missing results, goes to the author as a finding. If nothing remains for the author, go to step 7; otherwise stop.
 
-6. **Mode B: check the author's changes**, in a later task, after the author has pushed or answered. Compare the new commits and replies with your earlier findings only; do not look for new ones. When every finding is addressed, fixed or answered with a reason the documents accept, go to step 7. Otherwise say in one short comment which findings remain, and stop.
+6. **Mode B: check the author's changes**, in a later task, after the author has pushed or answered. Diff the current head against the commit your review named (`git diff <reviewed commit>..HEAD`) and compare it and the replies with your earlier findings; do not look for new findings in what was already reviewed. A substantive change outside the scope of the findings has not been reviewed: ask the author in a comment to remove it or move it to a pull request of its own, and stop. When every finding is addressed, fixed or answered with a reason the documents accept, approve the head you checked (`gh pr review <n> --approve`), which also clears your earlier request for changes, and go to step 7. Otherwise say in one short comment which findings remain, and stop.
 
 7. **Mode B: finish and merge** under the Merge Gate in `docs/autonomy.md`.
    - Very minor fixes from step 5, or from a finding the author left to you: when `maintainerCanModify` is true, commit them in the checkout and push to the pull request's head branch (`git push https://github.com/<head owner>/<head repo>.git HEAD:<head branch>`). When it is false, list them in a comment for the author instead, and stop.
    - When the branch is behind `main` and only a rebase is missing: `gh pr update-branch <n> --rebase`. If that fails because of a conflict, ask the author in a comment to rebase, and stop.
-   - When CI has passed on the current head: `gh pr merge <n> --squash`. Open no follow-up pull request.
+   - A push or an update makes a new head: wait for the required check on it (`gh pr checks <n> --watch`). If it fails, say in a comment what failed and whether the author or your own change caused it, fix it yourself only if it is very minor, and otherwise stop.
+   - When the required check has passed on the head you checked or updated, merge exactly that head: `gh pr merge <n> --squash --match-head-commit <sha>`. Open no follow-up pull request.
 
 Whenever you stop, remove the checkout with `git worktree remove --force <checkout>`.
 
