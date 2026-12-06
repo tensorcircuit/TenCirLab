@@ -10,7 +10,6 @@ on a reduced lattice using TenCirLab components.
 
 import argparse
 from functools import partial
-from pathlib import Path
 from time import perf_counter
 
 import jax
@@ -23,6 +22,7 @@ from figures import plot
 from tencirlab.fermion import slater_amplitude, slater_sample
 from tencirlab.peps import BoundaryMPS, PEPS
 from tencirlab import vmc
+from tencirlab.reproduction_io import add_output_argument, output_directory
 
 SCALES = {
     "test": {
@@ -278,7 +278,7 @@ def simulate(scale, seed, chi=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scale", choices=SCALES, default="default")
-    parser.add_argument("--out", type=Path)
+    add_output_argument(parser)
     parser.add_argument(
         "--chi",
         type=int,
@@ -286,10 +286,16 @@ def main():
     )
     parser.add_argument("--seed", type=int, default=17)
     args = parser.parse_args()
-    default_dir = "outputs" if args.scale == "default" else "test_output"
+    default_name = None
     if args.chi is not None:
-        default_dir = f"{args.scale}_chi{args.chi}"
-    out = args.out or Path(__file__).resolve().parent / default_dir
+        default_name = (
+            f"default_chi{args.chi}"
+            if args.scale == "default"
+            else f"test_output/{args.scale}_chi{args.chi}"
+        )
+    out = output_directory(
+        parser, __file__, args.out, scale=args.scale, default_name=default_name
+    )
     out.mkdir(parents=True, exist_ok=True)
     tc.set_backend("jax")
     tc.set_dtype("complex128")

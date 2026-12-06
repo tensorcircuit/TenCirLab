@@ -22,6 +22,7 @@ import figures
 import grid_paths as grid
 from iqp_models import SEED, collision_terms, local_cx
 from tencirlab.iqp import iqp_probabilities, z_architectures
+from tencirlab.reproduction_io import add_output_argument, output_directory
 
 HERE = Path(__file__).resolve().parent
 SCALES = {
@@ -259,7 +260,7 @@ def save_results(out, path, values, diag, records, reference, binned):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scale", choices=SCALES, default="default")
-    parser.add_argument("--out", type=Path)
+    add_output_argument(parser)
     parser.add_argument(
         "--control-depth",
         type=int,
@@ -283,6 +284,7 @@ def main():
         help="Independent batches (default: six, or one in test).",
     )
     args = parser.parse_args()
+    out = output_directory(parser, __file__, args.out, scale=args.scale)
     workers = (
         args.workers if args.workers is not None else (1 if args.scale == "test" else 6)
     )
@@ -296,7 +298,6 @@ def main():
         parser.error("select --out for a custom depth or circuit count")
     if args.circuits_per_size is not None:
         sizes = tuple(dict.fromkeys(group, args.circuits_per_size) for group in sizes)
-    out = args.out or HERE / ("outputs" if args.scale == "default" else "test-output")
     out.mkdir(parents=True, exist_ok=True)
     start = perf_counter()
     path = grid.hamiltonian_path(5, np.random.default_rng([SEED, 1]), reroutes)

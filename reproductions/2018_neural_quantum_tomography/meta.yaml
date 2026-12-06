@@ -5,7 +5,7 @@ year: 2018
 authors: ["Giacomo Torlai", "Guglielmo Mazzola", "Juan Carrasquilla", "Matthias Troyer", "Roger Melko", "Giuseppe Carleo"]
 tags: ["quantum-machine-learning", "generative-model", "matrix-product-state"]
 features: ["mps-circuit", "sampling"]
-components: ["tencirlab.mps_sampling", "tencirlab.rbm", "tencirlab.tomography"]
+components: ["tencirlab.mps_sampling", "tencirlab.rbm", "tencirlab.tomography", "tencirlab.reproduction_io"]
 status: partial
 scales:
   test: {device: cpu, runtime: "8 s", memory: "634 MiB peak RSS"}

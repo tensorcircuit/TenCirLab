@@ -16,6 +16,7 @@ import figures
 import haar_scan
 import replay_size
 import size_report
+from tencirlab.reproduction_io import add_output_argument, output_directory
 
 HERE = Path(__file__).resolve().parent
 SIZE_CIRCUITS = HERE / "reference" / "figure2b_circuits.csv"
@@ -24,7 +25,7 @@ SIZE_CIRCUITS = HERE / "reference" / "figure2b_circuits.csv"
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scale", choices=("test", "default"), default="default")
-    parser.add_argument("--out", type=Path)
+    add_output_argument(parser)
     parser.add_argument(
         "--workers", type=int, help="Number of independent Clifford workers."
     )
@@ -38,10 +39,13 @@ def main():
     )
     args = parser.parse_args()
     test = args.scale == "test"
-    out = args.out or HERE / ("test-output" if test else "outputs")
+    out = output_directory(parser, __file__, args.out, scale=args.scale)
+    records = args.records
+    if records is not None:
+        records = output_directory(parser, __file__, records, scale=args.scale)
     out.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory() as tmp:
-        records = args.records or Path(tmp)
+        records = records or Path(tmp)
         records.mkdir(parents=True, exist_ok=True)
         small = test and args.size_circuits is None
         circuits = args.size_circuits or SIZE_CIRCUITS

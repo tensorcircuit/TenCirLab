@@ -6,6 +6,8 @@ from pathlib import Path
 import numpy as np
 from scipy.linalg import expm
 
+from tencirlab.reproduction_io import add_output_argument, output_directory
+
 
 def exact_densities(rows, columns, particles, times):
     adjacency = np.eye(columns, k=1) + np.eye(columns, k=-1)
@@ -81,14 +83,12 @@ def check_summary(data, upstream):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--output",
-        type=Path,
-        default=Path(__file__).resolve().parent / "outputs" / "summary.npz",
-    )
+    add_output_argument(parser)
+    parser.add_argument("--output", type=Path, help="Path to a specific summary file.")
     parser.add_argument("--upstream", type=Path)
     args = parser.parse_args()
-    report(args.output, args.upstream)
+    directory = output_directory(parser, __file__, args.out)
+    report(args.output or directory / "summary.npz", args.upstream)
 
 
 if __name__ == "__main__":

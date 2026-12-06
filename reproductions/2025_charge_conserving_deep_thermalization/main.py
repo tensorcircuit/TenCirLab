@@ -8,7 +8,6 @@ This script reproduces Figures 10 and 11 using TenCirLab projected ensembles.
 
 import argparse
 from functools import partial
-from pathlib import Path
 from time import perf_counter
 
 import jax
@@ -19,6 +18,7 @@ import tensorcircuit as tc
 from figures import plot_dynamics, plot_sweep
 from tencirlab import projected_ensembles as pe
 from tencirlab.random_circuits import brickwork_layer, charge_haar_gates
+from tencirlab.reproduction_io import add_output_argument, output_directory
 
 DEPTHS = (1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 112, 128)
 SCALES = {
@@ -104,12 +104,9 @@ def angle_grid(key, n, angles, draws):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scale", choices=SCALES, default="default")
-    parser.add_argument("--out", type=Path)
+    add_output_argument(parser)
     args = parser.parse_args()
-    published = Path(__file__).resolve().parent / "outputs"
-    out = args.out or published
-    if args.scale != "default" and out.resolve().is_relative_to(published):
-        parser.error(f"--scale {args.scale} requires --out DIR outside outputs/")
+    out = output_directory(parser, __file__, args.out, scale=args.scale)
     out.mkdir(parents=True, exist_ok=True)
     jax.config.update("jax_enable_x64", True)
     tc.set_backend("jax")

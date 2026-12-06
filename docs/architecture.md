@@ -104,13 +104,13 @@ python main.py --scale paper   # optional: the paper's full scale when it differ
 The design targets the paper's scale whatever scale is run; see [Paper Scale](../reproductions/README.md#paper-scale).
 
 - The scales are defined in one module-level dictionary `SCALES` at the top of `main.py`; each entry only sets parameters such as system size, sample counts, and steps. The code path is the same at every scale.
-- `default` produces the figures in `outputs/`. Other scales write to a directory given by `--out` (CI uses a temporary directory), so a test run never overwrites the published figures.
+- Use `tencirlab.reproduction_io` for the [shared output directory convention](../reproductions/README.md#scales). `default` writes to `outputs/`, other scales write to the ignored `test_output/`, and `--out DIR` overrides the destination. Non-default scales reject paths that resolve to or inside `outputs/`. CI selects a temporary directory.
 - The `test` scale must exercise the full pipeline, including compilation, and finish in about a minute on a CI CPU.
 - `meta.yaml` declares the runtime and hardware of each scale.
 
 ### Checks
 
-`verify.py` is optional. Add it when there is an independent check worth keeping, such as comparison with exact diagonalization, a conservation law, or a number from the paper. It runs on CPU in about a minute.
+`verify.py` is optional. Add it when there is an independent check worth keeping, such as comparison with exact diagonalization, a conservation law, or a number from the paper. It runs on CPU in about a minute. Use the [shared verifier CLI](../reproductions/README.md#verifypy) so a verifier can read published outputs or a rerun in another directory.
 
 ### Figures
 

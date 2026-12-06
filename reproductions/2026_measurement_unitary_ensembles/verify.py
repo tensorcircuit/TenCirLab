@@ -1,5 +1,6 @@
 """Independent few-qubit checks of conditioning, copy spaces and Clifford pooling."""
 
+import argparse
 from itertools import product
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -20,6 +21,7 @@ from tencirlab.measurement_instruments import (
     measurement_routes,
 )
 from tencirlab.monitored_circuits import evolve, two_qubit_cliffords
+from tencirlab.reproduction_io import add_output_argument
 
 
 def tensor_power(matrix, k):
@@ -341,4 +343,9 @@ def verify():
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(
+        description=__doc__, epilog="These checks use no saved outputs."
+    )
+    add_output_argument(parser)
+    parser.parse_args()
     verify()

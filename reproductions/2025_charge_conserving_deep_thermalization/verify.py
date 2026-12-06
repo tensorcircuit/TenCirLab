@@ -1,7 +1,7 @@
 """Independent six-qubit enumeration, Dirichlet quadrature and figure checks."""
 
+import argparse
 from functools import reduce
-from pathlib import Path
 
 import jax
 import numpy as np
@@ -9,6 +9,7 @@ from scipy.special import roots_jacobi
 import tensorcircuit as tc
 
 from tencirlab import projected_ensembles as pe
+from tencirlab.reproduction_io import add_output_argument, output_directory
 
 
 def verify_moments():
@@ -59,9 +60,9 @@ def verify_moments():
     )
 
 
-def verify_figures():
-    """Use the default archive and the published fits and approximate markers."""
-    with np.load(Path(__file__).resolve().parent / "outputs" / "distances.npz") as data:
+def verify_figures(directory):
+    """Compare default-scale results to the published fits and approximate markers."""
+    with np.load(directory / "distances.npz") as data:
         grid = np.mean(data["sweep"], axis=1)
         dynamics = np.asarray(data["dynamics"])
         plateau = dynamics[:, :, -3:].mean(axis=(1, 2))
@@ -85,8 +86,12 @@ def verify_figures():
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    add_output_argument(parser)
+    args = parser.parse_args()
+    out = output_directory(parser, __file__, args.out)
     jax.config.update("jax_enable_x64", True)
     tc.set_backend("jax")
     tc.set_dtype("complex128")
     verify_moments()
-    verify_figures()
+    verify_figures(out)

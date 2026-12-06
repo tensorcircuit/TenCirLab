@@ -5,7 +5,7 @@ year: 2026
 authors: ["Chenfeng Cao", "Jens Eisert"]
 tags: ["quantum-advantage", "random-circuit", "classical-simulation"]
 features: ["circuit", "stabilizer", "jit"]
-components: ["tencirlab.iqp"]
+components: ["tencirlab.iqp", "tencirlab.reproduction_io"]
 status: reproduced
 scales:
   test: {device: cpu, runtime: "13.3 s on two cores", memory: "399 MiB peak process RSS"}

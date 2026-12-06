@@ -5,7 +5,7 @@ year: 2026
 authors: ["Yantao Wu", "Jannes Nys"]
 tags: [topological-phase, many-body-physics, tensor-network]
 features: [fermionic-gaussian-state]
-components: [tencirlab.fermion, tencirlab.peps, tencirlab.vmc]
+components: [tencirlab.fermion, tencirlab.peps, tencirlab.vmc, tencirlab.reproduction_io]
 status: partial
 scales:
   test: {device: cpu, runtime: "9 s", memory: "620 MiB peak RSS"}

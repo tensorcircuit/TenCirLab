@@ -45,12 +45,13 @@ SCALES = {
 
 ```
 python main.py                          # default scale, writes outputs/
+python main.py --scale test             # small run, writes test_output/
 python main.py --scale test --out DIR   # small run, writes to DIR
 ```
 
 - The code path is identical at every scale; only parameters change.
 - `test` runs the full pipeline, including compilation and plotting, in about a minute on a CI CPU. CI runs it for every reproduction affected by a pull request, and for all reproductions nightly, which is how refactors are checked against every reproduction.
-- Runs at a non-default scale never write into `outputs/`.
+- Add `--out` with `tencirlab.reproduction_io.add_output_argument(parser)` and resolve the directory with `output_directory(parser, __file__, args.out, scale=args.scale)` before running the simulation. The defaults are `outputs/` for the default scale and the ignored `test_output/` for other scales, both next to `main.py`. An explicit relative path is relative to the working directory. Non-default scales reject destinations that resolve to `outputs/` or any directory inside it.
 
 ## Paper Scale
 
@@ -120,4 +121,6 @@ Target around 200 counted lines, with plotting in `figures.py` counted separatel
 
 ## `verify.py`
 
-Optional. Add it when there is an independent check worth keeping: exact diagonalization at small size, a conservation law, a known limit, or a number quoted in the paper. It runs on CPU in about a minute, fails with a plain assertion, and does not write to `outputs/`.
+Optional. Add it when there is an independent check worth keeping: exact diagonalization at small size, a conservation law, a known limit, or a number quoted in the paper. It runs on CPU in about a minute and fails with a plain assertion.
+
+Use the same `add_output_argument(parser)` in `verify.py`. For checks that read numerical results, call `output_directory(parser, __file__, args.out)` to read from `outputs/` by default or from the rerun directory via `python verify.py --out DIR`. Checks based on a published curve may require default-scale data. Checks computed independently of saved results accept the same option and run without reading the directory.

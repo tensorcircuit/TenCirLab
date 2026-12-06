@@ -1,7 +1,7 @@
 """Independent small-ladder Gibbs reference and checks of the archived curves."""
 
+import argparse
 from itertools import product
-from pathlib import Path
 
 import jax
 import jax.numpy as jnp
@@ -18,6 +18,7 @@ from ladder import (
     spin_sums,
 )
 from tencirlab import thermal_mps
+from tencirlab.reproduction_io import add_output_argument, output_directory
 
 
 def fock_hamiltonian(hopping, exchange):
@@ -104,10 +105,8 @@ def verify_estimators():
     )
 
 
-def verify_archive():
-    with np.load(
-        Path(__file__).resolve().parent / "outputs" / "summary.npz"
-    ) as archive:
+def verify_archive(directory):
+    with np.load(directory / "summary.npz") as archive:
         data = {k: np.asarray(archive[k]) for k in archive.files}
         i = np.flatnonzero(data["temperature"] == 0.8).item()
         diff = data["spatial"][i] - reference("figure2_theory")["g2"]
@@ -143,10 +142,14 @@ def verify_archive():
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    add_output_argument(parser)
+    args = parser.parse_args()
+    out = output_directory(parser, __file__, args.out)
     jax.config.update("jax_enable_x64", True)
     tc.set_backend("jax")
     tc.set_dtype("complex128")
     verify_ladder((0.0, 0.7), (1.0, 0.047))
     verify_ladder((3.57, 0.9), (1.0, 0.06))
     verify_estimators()
-    verify_archive()
+    verify_archive(out)

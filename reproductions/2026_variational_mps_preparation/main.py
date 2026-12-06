@@ -14,7 +14,6 @@ import json
 import time
 from concurrent.futures import ProcessPoolExecutor
 from multiprocessing import get_context
-from pathlib import Path
 
 import jax
 import jax.numpy as jnp
@@ -23,6 +22,7 @@ import tensorcircuit as tc
 
 from figures import plot
 from tencirlab import brickwork_mps as bm
+from tencirlab.reproduction_io import add_output_argument, output_directory
 from tencirlab.unitary_lbfgs import unitary_lbfgs
 
 tc.set_backend("jax")
@@ -155,9 +155,9 @@ def prepare(
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--scale", default="default", choices=SCALES)
-    parser.add_argument("--out", type=Path)
+    add_output_argument(parser)
     args = parser.parse_args()
-    out = args.out or Path(__file__).resolve().parent / "outputs"
+    out = output_directory(parser, __file__, args.out, scale=args.scale)
     out.mkdir(parents=True, exist_ok=True)
     p = dict(SCALES[args.scale])
     xis = p.pop("xis")

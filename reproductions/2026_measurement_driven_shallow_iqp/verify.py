@@ -19,6 +19,7 @@ from tencirlab.iqp import (
     routed_phase_terms,
     z_architectures,
 )
+from tencirlab.reproduction_io import add_output_argument
 
 
 def bitstrings(n):
@@ -290,13 +291,17 @@ def sensitivity():
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(
+        description=__doc__, epilog="These checks use no saved outputs."
+    )
+    add_output_argument(parser)
+    parser.add_argument("--sensitivity", action="store_true")
+    args = parser.parse_args()
     tc.set_backend("jax")
     tc.set_dtype("complex128")
     verify_protocol()
     verify_routing()
     verify_synthesis()
     verify_moment()
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--sensitivity", action="store_true")
-    if parser.parse_args().sensitivity:
+    if args.sensitivity:
         sensitivity()

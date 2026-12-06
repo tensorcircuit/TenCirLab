@@ -10,8 +10,8 @@ From the repository root with the project dependencies installed:
 folder=reproductions/2018_neural_quantum_tomography
 PYTHONPATH=. python "$folder/main.py"
 PYTHONPATH=. python "$folder/main.py" --scale test --out /tmp/w-tomography
-python "$folder/verify.py"
-python "$folder/verify.py" --out /tmp/w-tomography
+PYTHONPATH=. python "$folder/verify.py"
+PYTHONPATH=. python "$folder/verify.py" --out /tmp/w-tomography
 ```
 
 The verifier uses NumPy to check the Z support and rotated conditional parity, recompute the final rotated likelihood, and independently check the largest positive-W fit and the random-phase amplitude normalization for each seed.

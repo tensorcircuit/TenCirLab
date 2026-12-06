@@ -5,7 +5,7 @@ year: 2026
 authors: ["Saptarshi Mandal", "Sthitadhi Roy"]
 tags: ["random-circuit", "many-body-physics", "entanglement"]
 features: ["circuit", "stabilizer", "jit", "vmap"]
-components: ["tencirlab.measurement_instruments", "tencirlab.monitored_circuits", "tencirlab.projected_ensembles"]
+components: ["tencirlab.measurement_instruments", "tencirlab.monitored_circuits", "tencirlab.projected_ensembles", "tencirlab.reproduction_io"]
 status: partial
 scales:
   test: {device: cpu, runtime: "30 s on two cores", memory: "489 MiB peak RSS"}

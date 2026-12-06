@@ -9,7 +9,6 @@ This script reproduces the mixed-dimensional theory in Figures 2(a) and 3(a).
 
 import argparse
 import json
-from pathlib import Path
 from time import perf_counter
 
 import jax
@@ -20,8 +19,8 @@ import tensorcircuit as tc
 from ladder import HOLE_WEIGHTS, ladder_terms, observables, reference, sample_block
 from figures import plot_results
 from tencirlab import thermal_mps
+from tencirlab.reproduction_io import add_output_argument, output_directory
 
-HERE = Path(__file__).resolve().parent
 TEMPERATURE = (1.4, 1.2, 1.0, 0.9, 0.8, 0.7, 0.6, 0.55, 0.5)
 # Bond dimension, time step, temperatures, block count, batches per block, batch size.
 SCALES = {
@@ -111,12 +110,9 @@ def compare(data):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scale", choices=SCALES, default="default")
-    parser.add_argument("--out", type=Path)
+    add_output_argument(parser)
     args = parser.parse_args()
-    published = HERE / "outputs"
-    out = args.out or (published if args.scale == "default" else HERE / "test_output")
-    if args.scale != "default" and out.resolve().is_relative_to(published):
-        parser.error("Choose a test destination outside outputs/")
+    out = output_directory(parser, __file__, args.out, scale=args.scale)
     out.mkdir(parents=True, exist_ok=True)
     jax.config.update("jax_enable_x64", True)
     tc.set_backend("jax")

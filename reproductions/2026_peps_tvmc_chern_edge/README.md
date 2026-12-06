@@ -7,12 +7,12 @@ Figure 2(a,b) of Wu and Nys compares exact and fermionic PEPS densities after re
 ```bash
 PYTHONPATH=. python reproductions/2026_peps_tvmc_chern_edge/main.py
 PYTHONPATH=. python reproductions/2026_peps_tvmc_chern_edge/main.py --scale test --out /tmp/peps-test
-python reproductions/2026_peps_tvmc_chern_edge/verify.py
+PYTHONPATH=. python reproductions/2026_peps_tvmc_chern_edge/verify.py
 ```
 
-The default writes `outputs/result.png` and `outputs/summary.npz` relative to the script. Use `--seed` to select the root key for initialization, bond enlargement, training chains, and independent measurement frames. Pass `--output` to `verify.py` to check another numerical summary and `--upstream` to compare to the archived upstream summary.
+The default writes `outputs/result.png` and `outputs/summary.npz` relative to the script. Use `--seed` to select the root key for initialization, bond enlargement, training chains, and independent measurement frames. Pass `--out DIR` to `verify.py` to check `DIR/summary.npz`, or `--output FILE` to check a specific file. Use `--upstream` to compare to the archived upstream summary.
 
-To use variational boundary MPS, pass `--chi 16`. The same χ is used in preparation, evolution and measurement. This applies one right-to-left and one left-to-right fit per absorbed row. The local energy and the fixed-environment log derivatives reuse the boundaries of the sampled configuration. Chains move by sequential sweeps of nearest-neighbour exchanges that reuse boundary environments, as in the paper. The exact path keeps global exchanges. The optional run writes to `<scale>_chi16/` unless given `--out`.
+To use variational boundary MPS, pass `--chi 16`. The same χ is used in preparation, evolution and measurement. This applies one right-to-left and one left-to-right fit per absorbed row. The local energy and the fixed-environment log derivatives reuse the boundaries of the sampled configuration. Chains move by sequential sweeps of nearest-neighbour exchanges that reuse boundary environments, as in the paper. The exact path keeps global exchanges. With `--chi 16`, the default scale writes to `default_chi16/` and the test scale writes to `test_output/test_chi16/`. Use `--out` to choose another directory.
 
 ## Protocol
 

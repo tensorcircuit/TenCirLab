@@ -9,7 +9,6 @@ components.
 
 import argparse
 import json
-from pathlib import Path
 
 import jax
 import jax.numpy as jnp
@@ -18,6 +17,7 @@ import tensorcircuit as tc
 
 from figures import plot_results
 from tencirlab import mps_sampling, rbm, tomography
+from tencirlab.reproduction_io import add_output_argument, output_directory
 
 SCALES = {
     "test": {
@@ -294,14 +294,12 @@ def flatten(model):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scale", choices=SCALES, default="default")
-    parser.add_argument("--out", type=Path)
+    add_output_argument(parser)
     args = parser.parse_args()
+    out = output_directory(parser, __file__, args.out, scale=args.scale)
     tc.set_backend("jax")
     tc.set_dtype("complex64")
     scale = SCALES[args.scale]
-    out = args.out or Path(__file__).resolve().parent / (
-        "outputs" if args.scale == "default" else f"outputs-{args.scale}"
-    )
     records, archives = zip(*(run_seed(seed, scale) for seed in scale["seeds"]))
     out.mkdir(parents=True, exist_ok=True)
     (out / "metrics.json").write_text(

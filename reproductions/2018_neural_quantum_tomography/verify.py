@@ -2,10 +2,11 @@
 
 import argparse
 import json
-from pathlib import Path
 
 import numpy as np
 from scipy.special import logsumexp
+
+from tencirlab.reproduction_io import add_output_argument, output_directory
 
 
 def log_weight(parameters, visible):
@@ -114,10 +115,9 @@ def verify_seed(record, data, n):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--out", type=Path, default=Path(__file__).resolve().parent / "outputs"
-    )
-    directory = parser.parse_args().out
+    add_output_argument(parser)
+    args = parser.parse_args()
+    directory = output_directory(parser, __file__, args.out)
     metrics = json.loads((directory / "metrics.json").read_text(encoding="utf-8"))
     n = metrics["protocol"]["n"]
     with np.load(directory / "raw_data.npz", allow_pickle=False) as archive:
