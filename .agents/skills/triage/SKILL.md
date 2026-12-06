@@ -24,12 +24,11 @@ and why, unless the step's action already is that comment.
    here; it goes through Admission under External Pull Requests. Then look for an open pull request
    that references it, linked or only mentioned (`gh pr list --state open --search "<number>" --json
    number,author,isDraft`), and note whether it is a draft.
-2. If the bot has already assigned anyone or commented on the issue, it is triaged: leave it to the
-   follow-up sweep and stop.
-3. If an open pull request references it, assign the pull request's author, comment that the issue is
-   left to that pull request, and stop. For a draft, say in the comment that it is handled once the
-   pull request is marked ready; do not review it or change its draft state. If someone other than
-   the bot is assigned, leave it with them and stop.
+2. If an open pull request references it, assign the pull request's author unless already assigned,
+   comment that the issue is left to that pull request, and stop. For a draft, say in the comment that
+   it is handled once the pull request is marked ready; do not review it or change its draft state.
+3. If the bot has already assigned anyone or commented on the issue, it is triaged: leave it to the
+   follow-up sweep and stop. If someone other than the bot is assigned, leave it with them and stop.
 4. Give the issue one kind label: `bug`, `paper-request`, `proposal`, `component`, `upstream-tc`,
    `question`, or `invalid`. Spam, advertising, and issues not made in good faith are `invalid`.
 5. `invalid`: close it with one sentence of reason and stop. `question`: answer it, close it, and stop.

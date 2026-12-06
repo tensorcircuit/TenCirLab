@@ -51,13 +51,13 @@ Each change gets one complete review in a separate session that does not share t
 
 ### Roles
 
-A task does one of three jobs, chosen as in [Tasks](#tasks), and stays inside it:
+A task does one of three jobs and stays inside it. Triage and the review of a pull request are chosen as in [Tasks](#tasks); the review of an agent's branch is started by the queue task that wrote it.
 
 - **Triage** sorts issues: labels, comments, assigns, closes. It does not write code, open a branch or pull request, review a pull request, or merge.
-- **Review** reviews a ready pull request. It does not change code, push, or change a pull request's draft state. After the author has addressed the findings, it may check the changes and merge under the [Merge Gate](#merge-gate); this check is not a second round.
+- **Review** reviews an agent's branch before its pull request is opened, or a ready pull request. It does not change code, push, or change a pull request's draft state. For an external pull request, after the author has addressed the findings, it may check the changes and merge under the [Merge Gate](#merge-gate); this check is not a second round.
 - **Queue** works on an issue assigned to the bot: it opens the branch and the pull request and gets the [one review](#one-round) from a separate session. It never reviews its own work.
 
-A draft pull request is not reviewed or merged, and only its author changes its draft state. An issue referenced by an open draft pull request is left to that pull request (Triage step 3 in `.agents/skills/triage/SKILL.md`) and the pull request is reviewed once its author marks it ready.
+A draft pull request is not reviewed or merged, and only its author changes its draft state. An issue referenced by an open draft pull request is left to that pull request (step 2 of `.agents/skills/triage/SKILL.md`, and the [Follow-up Sweep](#follow-up-sweep)) and the pull request is reviewed once its author marks it ready.
 
 ### What the Reviewer Looks For
 
@@ -157,7 +157,9 @@ deciding, and when to stop. This list states the rule; the skill is the procedur
 The agent runtime runs a sweep on a schedule it sets. A sweep only changes the state of issues
 already triaged, that is, assigned or commented on by the bot: it assigns and unassigns, comments,
 labels, and closes. It never works on an issue and never triages a new one. Days count from the
-issue's last activity, so the rules hold at any frequency.
+issue's last activity, so the rules hold at any frequency. Before changing an issue's assignee, it
+checks for an open pull request that references the issue, draft or not; if there is one, step 1 of
+Who Works on It applies instead of the rules below.
 
 - The bot's question about who opens the pull request, unanswered for 7 days: continue with step 4.
 - Assigned to someone else, with no referencing pull request and no activity for 14 days: comment once
