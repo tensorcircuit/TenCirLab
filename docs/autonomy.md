@@ -70,6 +70,7 @@ A draft pull request is not reviewed or merged, and only its author changes its 
 - Code that should reuse an existing component, or that should be a component. The longer a reproduction's counted code, the more of it the reviewer reads looking for reuse and for units that belong in `tencirlab/`; above about 100 lines this is a lead thing to check.
 - Disagreements with the paper that are not stated.
 - Figures that do not correspond to the paper's target figure panel by panel (labels, order, what each panel shows), descriptions that disagree with its caption, or an overall look clearly unlike the published figure without a stated reason; not pixel-level details. See [Figures](architecture.md#figures).
+- Extra Python modules, data from our own runs stored as references or metadata, references without a citable external source, reference reads outside `verify.py` and `figures.py`, and computations that read `outputs/`. Apply these checks independently of `budget_note`. [Folder Contents](architecture.md#folder-contents)
 - Over-engineering: defensive branches, input validation, speculative options or layers, and workarounds for precision issues that 64-bit types would solve.
 
 The reviewer does not ask for corner-case handling, additional input checks, or tests beyond the main path.

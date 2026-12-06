@@ -54,6 +54,7 @@ Stop at the budget in `docs/autonomy.md`. An honestly labelled partial result is
 - Docstrings start on the line after the opening `"""` unless the whole docstring fits on one line.
 - Keep comments minimal and useful.
 - Reproductions resolve paths relative to `__file__`, never the current working directory.
+- The only Python files in a reproduction are `main.py`, `figures.py`, and the optional `verify.py`. Put other code in a component in `tencirlab/` or in `main.py`. The computation never reads `outputs/`. Keep only citable external data in `reference/`, declare its sources in `meta.yaml`, and use it only in `verify.py` and `figures.py` for comparison. `budget_note` applies only to line counts. See [Folder Contents](docs/architecture.md#folder-contents).
 - Keep the computation in a reproduction around 200 counted lines; plotting lives in `figures.py` and is counted separately. Never merge or compress code to save lines. See [Size Budget](docs/architecture.md#size-budget).
 - A reproduced figure has the paper's panels, each showing what the paper's shows, and looks like the published figure overall: a similar color scheme, axes, legend, and layout. Do not settle for a quick default plot, and do not spend effort on pixel-level matching. When the original is not available, say so. See [Figures](docs/architecture.md#figures).
 - Each `main.py` starts with:

@@ -14,11 +14,13 @@ reproductions/
     ├── figures.py             # all plotting, styled after the paper's figures
     ├── verify.py              # optional independent checks, CPU, about a minute
     ├── README.md              # optional: setup and discussion beyond meta.yaml
-    └── outputs/               # figures and numerical results at the default scale
+    ├── outputs/               # figures and numerical results at the default scale
+    └── reference/             # optional: external published data, declared in meta.yaml
 ```
 
-Additional paper-specific modules are fine; if one is reusable, move it into `tencirlab/` as a component
-designed for general use, not as a helper moved out to shorten `main.py`; see [Growth](../docs/architecture.md#growth).
+Track only the files above. Put reusable code in `tencirlab/` as a component designed for general use. Put paper-specific computation in `main.py`. [Folder Contents](../docs/architecture.md#folder-contents) · [Growth](../docs/architecture.md#growth)
+
+The computation never reads `outputs/`. Keep only citable external data in `reference/` for `verify.py` and `figures.py` to use in comparisons.
 
 ## Selecting Papers
 
@@ -51,7 +53,7 @@ python main.py --scale paper            # if supported, writes paper_output/
 ```
 
 - The code path is identical at every scale; only parameters change.
-- `test` runs the full pipeline, including compilation and plotting, in about a minute on a CI CPU. CI runs it for every reproduction affected by a pull request, and for all reproductions nightly, which is how refactors are checked against every reproduction.
+- `test` runs the full pipeline, including compilation and plotting, in about a minute on a CI CPU. CI runs the affected reproductions in isolated copies without `outputs/` or `reference/` by default. The nightly job runs every reproduction. [Folder Contents](../docs/architecture.md#folder-contents)
 - Add `--out` with `tencirlab.reproduction_io.add_output_argument(parser)` and resolve the directory with `output_directory(parser, __file__, args.out, scale=args.scale)` before running the simulation. The defaults are `outputs/` for the default scale, `test_output/` for test, and `paper_output/` for paper. These directories are next to `main.py`, and Git ignores the last two. An explicit relative path is relative to the working directory. Non-default scales reject destinations that resolve to `outputs/` or any directory inside it.
 
 ## Paper Scale
@@ -105,20 +107,23 @@ outputs:
   - target: "Figure 5(a,b)"
     path: outputs/result.png
 contributors: ["tensorcircuit-bot"]  # GitHub accounts that wrote the reproduction
-# budget_note: "Why the code cannot be shorter."         # needed above 400 counted lines
+# references:                                           # external data in reference/, for verify.py and figures.py
+#   - {path: reference/figure3.csv, source: "Digitized from Figure 3(b) of arXiv:2601.01234v2"}
+# cold_run_reference: "Why the test run needs reference/."  # rare; see Folder Contents
+# budget_note: "Why the code cannot be shorter."         # needed above 400 counted lines; never excuses structure
 # migrated_from: "tensorcircuit-ng examples/reproduce_papers/2026_nqs_tvmc_blurred_sampling"
 ```
 
 `contributors` is the GitHub account of whoever wrote the reproduction: the original authors' accounts for a migration (such as `QingyunQian` or `Wow-01`), the authors' own accounts for an external contribution, and `tensorcircuit-bot` for one the maintaining agents wrote from scratch. It is separate from the paper's `authors`, and the website shows it on the reproduction's gallery card.
 
-`scripts/check_meta.py` checks the mechanical parts: vocabulary keys exist in `taxonomy.yaml`, `components` matches the imports, every file in `outputs/` is declared and tracked, and the length limits. Beyond that:
+`scripts/check_meta.py` checks the taxonomy keys, component imports, output declarations, folder contents, reference declarations, and line counts.
 
 - `status` is honest. `reproduced` means quantitative agreement on the targets at the declared scale and a design that meets [Paper Scale](#paper-scale). Use `partial` when a target is missing or disagrees, or when there is an algorithm gap. Use `qualitative` when the result supports only agreement in trends. GPU timing and the reference budget are independent of status.
 - Single output files stay below 2 MB. Prefer PNG or WebP for figures and compressed `.npz` or `.json` for data, so the weekly rerun can compare numbers.
 
 ## Size Budget
 
-Target around 200 counted lines, with plotting in `figures.py` counted separately and without a limit. The figures follow the panels and the overall look of the paper's published ones; see [Figures](../docs/architecture.md#figures). Above 400 counted lines, `budget_note` explains why. See [docs/architecture.md](../docs/architecture.md#size-budget).
+Target around 200 counted lines. Plotting in `figures.py` is counted separately and has no limit. Above 400 counted lines, use `budget_note` to explain the length. [Size Budget](../docs/architecture.md#size-budget) · [Figures](../docs/architecture.md#figures)
 
 ## `verify.py`
 

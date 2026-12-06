@@ -1,7 +1,7 @@
 """
-Check every reproductions/*/meta.yaml against taxonomy.yaml, the code, and the
-size budget in docs/architecture.md. Prints the counted and plotting lines per
-reproduction.
+Check every reproductions/*/meta.yaml against taxonomy.yaml, the code, the
+folder contents, and the size budget in docs/architecture.md. Prints the
+counted and plotting lines per reproduction.
 """
 
 import ast
@@ -37,6 +37,16 @@ REQUIRED = [
 STATUS = {"reproduced", "partial", "qualitative"}
 SIZE_LIMIT = 400
 MAX_OUTPUT_BYTES = 2 * 1024 * 1024
+MODULES = {"main.py", "figures.py", "verify.py"}
+FILES = MODULES | {"meta.yaml", "README.md"}
+# Folders that predate the folder-contents rules of docs/architecture.md. They
+# skip the module and reference checks and keep reference/ in the cold run
+# until each is brought into line. Entries are only ever removed.
+TEMPORARY_EXEMPTIONS = {
+    "2023_mixed_dimensional_hole_pairing",
+    "2026_measurement_driven_shallow_iqp",
+    "2026_measurement_unitary_ensembles",
+}
 
 
 def reproduction_dirs():
@@ -92,13 +102,58 @@ def counted_lines(path):
 
 def tracked_files(folder):
     out = subprocess.run(
-        ["git", "ls-files", "--", str(folder)],
+        ["git", "ls-files", "-z", "--", str(folder)],
         cwd=ROOT,
         capture_output=True,
         text=True,
         check=True,
     ).stdout
-    return {ROOT / line for line in out.splitlines()}
+    return {ROOT / name for name in out.split("\0") if name}
+
+
+def has_cold_run_reference(meta):
+    """Whether the metadata gives a reason to keep its declared references."""
+    reason = meta.get("cold_run_reference")
+    return isinstance(reason, str) and bool(reason.strip() and meta.get("references"))
+
+
+def check_contents(folder, meta, tracked):
+    """Only the allowed files, plus declared external references."""
+    errors = []
+    for path in sorted(tracked | set(folder.rglob("*.py"))):
+        rel = path.relative_to(folder)
+        if rel.suffix == ".py" and rel.as_posix() not in MODULES:
+            errors.append(
+                f"{rel}: the only modules allowed are main.py, figures.py, and "
+                "verify.py; move the code into tencirlab/ or main.py"
+            )
+        elif rel.as_posix() not in FILES and not (
+            len(rel.parts) > 1 and rel.parts[0] in ("outputs", "reference")
+        ):
+            errors.append(f"{rel} not allowed in a reproduction folder")
+    declared = {folder / r["path"]: r for r in meta.get("references", [])}
+    present = {p for p in (folder / "reference").rglob("*") if p.is_file()}
+    errors += [
+        f"reference {p.relative_to(folder)} not declared"
+        for p in present - declared.keys()
+    ]
+    errors += [
+        f"reference {p.relative_to(folder)} missing from reference/"
+        for p in declared.keys() - present
+    ]
+    errors += [
+        f"reference {p.relative_to(folder)} has no source"
+        for p, r in declared.items()
+        if not isinstance(r.get("source"), str) or not r["source"].strip()
+    ]
+    errors += [
+        f"reference {p.relative_to(folder)} not tracked by git"
+        for p in declared.keys() & present
+        if p not in tracked
+    ]
+    if "cold_run_reference" in meta and not has_cold_run_reference(meta):
+        errors.append("cold_run_reference needs a reason and declared references")
+    return errors
 
 
 def check(folder, taxonomy):
@@ -137,6 +192,8 @@ def check(folder, taxonomy):
         )
 
     tracked = tracked_files(folder)
+    if folder.name not in TEMPORARY_EXEMPTIONS:
+        errors += check_contents(folder, meta, tracked)
     declared = {folder / o["path"] for o in meta["outputs"]}
     present = {p for p in (folder / "outputs").rglob("*") if p.is_file()}
     errors += [

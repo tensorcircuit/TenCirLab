@@ -91,6 +91,25 @@ When the layer seems to need a different structure, reorganize it and record the
 
 ## Reproductions
 
+### Folder Contents
+
+A reproduction folder tracks only the files listed below. `scripts/check_meta.py` checks the folder contents independently of `budget_note`.
+
+- The only Python modules are `main.py`, `figures.py`, and the optional `verify.py`. Put other code in a component in `tencirlab/` or in `main.py`.
+- `meta.yaml` and an optional `README.md`.
+- The default scale writes to `outputs/`. The computation never reads these files for resuming, caching, or input to another stage. `figures.py` may read them for plotting, and `verify.py` may check them.
+- The optional `reference/` directory holds citable external data such as a table from the paper, points digitized from a published figure, or public data. Declare every file and its `source` under `references` in `meta.yaml`. Only `verify.py` and `figures.py` may read these files for comparison. Data from our own runs, including a migrated original's outputs, cannot be stored as references or metadata.
+
+```yaml
+references:
+  - path: reference/figure3_markers.csv
+    source: "Digitized from Figure 3(b) of arXiv:2601.01234v2"
+```
+
+CI runs `--scale test` cold, in a copy of the folder without `outputs/` or `reference/` by default. When the test run needs external comparison data, give the reason under `cold_run_reference` in `meta.yaml` and declare the referenced files as above. For example, a figure may need to overlay the paper's published values. The three folders in `TEMPORARY_EXEMPTIONS` in `scripts/check_meta.py` keep their existing references and skip the folder contents check until each is brought into line. Entries can only be removed from the list.
+
+Reviewers check whether each declared source is genuinely external and whether the code uses stored files only in the allowed ways. The cold run detects missing files on the test path. To run the same check locally, use `python scripts/run_reproductions.py`.
+
 ### Scales
 
 Every reproduction can run at several sizes, selected on the command line:
@@ -104,7 +123,7 @@ python main.py --scale paper   # optional: the paper's full scale when it differ
 The design targets the paper's scale whatever scale is run; see [Paper Scale](../reproductions/README.md#paper-scale).
 
 - The scales are defined in one module-level dictionary `SCALES` at the top of `main.py`; each entry only sets parameters such as system size, sample counts, and steps. The code path is the same at every scale.
-- Use `tencirlab.reproduction_io` for the [shared output directory convention](../reproductions/README.md#scales). `default` writes to `outputs/`, `test` and `paper` write to the ignored `test_output/` and `paper_output/` respectively, and `--out DIR` overrides the destination. Non-default scales reject paths that resolve to or inside `outputs/`. CI selects a temporary directory.
+- Use `tencirlab.reproduction_io` for the [shared output directory convention](../reproductions/README.md#scales). `default` writes to `outputs/`, `test` and `paper` write to the ignored `test_output/` and `paper_output/` respectively, and `--out DIR` overrides the destination. Non-default scales reject paths that resolve to or inside `outputs/`. CI runs the test scale [cold](#folder-contents) and writes to a temporary directory.
 - The `test` scale must exercise the full pipeline, including compilation, and finish in about a minute on a CI CPU.
 - `meta.yaml` declares the runtime and hardware of each scale.
 
@@ -125,9 +144,9 @@ The design targets the paper's scale whatever scale is run; see [Paper Scale](..
 
 ### Size Budget
 
-- Counted lines: all `.py` files in a reproduction folder except `verify.py` and the plotting files, excluding blank lines, comments, and docstrings.
+- Count the lines in `main.py`, excluding blank lines, comments, and docstrings. For temporarily exempt folders, count every `.py` file except `verify.py` and `figures.py`. `scripts/check_meta.py` prints the counted and plotting lines of every reproduction.
 - The plotting file is `figures.py`, one per reproduction (see [Figures](#figures)). Making a figure look like the paper's takes lines, so it has no limit; `scripts/check_meta.py` reports its lines separately. Keep computation out of it: simulation and any analysis whose results are saved belong in counted code, while a short fit that only draws a guide line on a figure may stay.
-- Target around 200 counted lines. This is an order of magnitude, not a ceiling: 300 is fine when the work needs it. Above 400, `meta.yaml` must give a `budget_note` explaining why the rest cannot be a component. Reviewers take the counted length as a signal for reuse: the longer it is, the more of it they read asking which parts an existing component already does or should.
+- Target around 200 counted lines. A reproduction that needs 300 lines can use them. Above 400, `meta.yaml` must give a `budget_note` explaining why the rest cannot be a component. The note applies only to length. Reviewers use the counted length to guide how closely they look for code that could be reused.
 - Shorten code by moving reusable units into components. Never shorten it by merging unrelated steps, packing logic into dense expressions, or other contortions that make it harder to read.
 - These numbers are provisional and will be recalibrated from the observed distribution.
 
@@ -141,8 +160,8 @@ The design targets the paper's scale whatever scale is run; see [Paper Scale](..
 
 | Job | Trigger | Runs |
 |---|---|---|
-| `ci` | every pull request and push to `main` | `black --check`, `pylint`, `pytest tests/`, metadata check, size budget, and at `--scale test` every reproduction that imports a changed module (all of them when shared code changes broadly), with its `verify.py` |
-| `nightly` | schedule | every reproduction at `--scale test` and every `verify.py`, against that day's `tensorcircuit-nightly`; opens an issue on failure |
+| `ci` | every pull request and push to `main` | `black --check`, `pylint`, `pytest tests/`, metadata check, size budget, folder contents, and at `--scale test`, cold, every reproduction that imports a changed module (all of them when shared code changes broadly), with its `verify.py` |
+| `nightly` | schedule | every reproduction at `--scale test`, cold, and every `verify.py`, against that day's `tensorcircuit-nightly`; opens an issue on failure |
 | `site` | every pull request (build only) and push to `main` | build the website with `--strict`; publish it on push to `main` |
 | full rerun | weekly, on a maintainer GPU machine, from `main` only | every reproduction at `default` scale, compared against the stored numerical outputs |
 

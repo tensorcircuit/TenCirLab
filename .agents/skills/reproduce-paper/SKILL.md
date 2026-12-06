@@ -17,7 +17,8 @@ Read `AGENTS.md`, `docs/architecture.md`, and `docs/autonomy.md` once if you hav
 | Working notes, exploratory runs | `${TMPDIR:-/tmp}/tencirlab-<folder>/` | Not tracked |
 | Claim, inventory table, progress | the reproduction's GitHub issue | Permanent |
 | Components and their tests | `tencirlab/`, `tests/` | Tracked |
-| Reproduction | `reproductions/<YYYY>_<keywords>/`: `main.py`, `figures.py`, `meta.yaml`, `verify.py`, `README.md` | Tracked |
+| Reproduction | `reproductions/<YYYY>_<keywords>/`: `main.py`, `figures.py`, `verify.py`, `meta.yaml`, `README.md`, and nothing else besides `outputs/` and `reference/` | Tracked |
+| Published data from the paper or public sources, for comparison | `reproductions/<YYYY>_<keywords>/reference/`, each file declared with its `source` in `meta.yaml` | Tracked |
 | Published figures and numbers (default scale) | `reproductions/<YYYY>_<keywords>/outputs/` | Tracked, each file declared in `meta.yaml`, under 2 MB |
 | Runs at other scales | the directory given by `--out` | Not tracked |
 | Decision record | `docs/records/decisions/<NNNN>-<title>.md`, next free number | Tracked |
@@ -38,7 +39,7 @@ The starting point can be an arXiv paper, a `paper-request` issue, or an existin
 - Name the source in the issue, with its commit or pull request number.
 - Read it with `gh pr view` / `gh pr diff` or from a fresh clone in a temporary directory; do not run code from a pull request by an external author.
 - Read its paper as for any reproduction: the source code is one implementation, not the specification.
-- Rewrite it on top of components; do not copy it. Its stored outputs are a numerical reference, and its authors are credited in `meta.yaml` (`migrated_from`, and their GitHub accounts in `contributors`).
+- Rewrite it on top of components. Use its stored outputs for a local comparison and report the comparison on the pull request. Credit its authors in `meta.yaml` with `migrated_from` and their GitHub accounts in `contributors`.
 - Whether the original folder or pull request in TensorCircuit-NG is removed, kept, or closed is the owner's decision; ask, and do not comment there yourself.
 
 ## 2. Read the Paper
@@ -96,7 +97,12 @@ Put this table, with the cost column, in the issue and later in the pull request
 
 ## 5. Write the Reproduction
 
-Folder `reproductions/<YYYY>_<keywords>/` with `main.py`, `meta.yaml`, `outputs/`, and optionally `verify.py` and `README.md`, as specified in `reproductions/README.md`.
+Use `reproductions/<YYYY>_<keywords>/` with `main.py`, `figures.py`, `meta.yaml`, `outputs/`, and optionally `verify.py`, `README.md`, and `reference/`. CI checks the folder structure independently of `budget_note`. [Folder Contents](../../../docs/architecture.md#folder-contents)
+
+- No Python module besides `main.py`, `figures.py`, and `verify.py`. A unit that would need its own module is a component (step 3) or part of `main.py`.
+- The computation never reads `outputs/` to resume, cache, or feed later stages. `figures.py` may read it for plotting.
+- `reference/` holds only data others can cite, such as values the paper published or digitized from its figures, or public data, each file declared under `references` with its `source`. Only `verify.py` and `figures.py` read it. Results of our own runs, including earlier runs and a migrated original's outputs, are never stored as references or metadata.
+- `--scale test` must pass from a copy of the folder without `outputs/` or `reference/` by default. Give a reason in `cold_run_reference` if the test run needs declared external comparison data.
 
 `main.py` is thin: parameters, the composition of components, and the figure. Its skeleton:
 
@@ -141,9 +147,9 @@ out = args.out or Path(__file__).resolve().parent / "outputs"
 
 ## 6. Run and Compare
 
-- Run `--scale test` locally until it passes in about a minute.
+- Run `python scripts/run_reproductions.py --base origin/main` locally to check committed changes under the same conditions as CI. The test scale should pass in about a minute.
 - Run `default` on the machine its size needs. Record the runtime and peak memory of each scale in `meta.yaml`.
-- Compare with the paper figure by figure, quantitatively where the paper gives numbers. For a migration, compare with the stored outputs of the original.
+- Compare with the paper figure by figure, quantitatively where the paper gives numbers.
 - Put each output next to the paper's figure and check it against the panel list of step 2: labels, order, what each panel shows. Check the figure and panel descriptions in `meta.yaml` and `README.md` against the paper's captions. Then check that the overall look is close; fix what makes it read as a different figure, and state any large departure you keep on purpose. When the published figure is not available, say so in `description`.
 - When the result disagrees, find out why before changing anything. Do not tune parameters until the plot looks right; a disagreement that is understood and stated is an acceptable result.
 - Set `status` honestly and write every simplification and disagreement into `description`. `reproduced` also requires a design that reaches the paper's scale, stated in `paper_scale`.
