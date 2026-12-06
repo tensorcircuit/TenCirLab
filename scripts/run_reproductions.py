@@ -1,10 +1,10 @@
 """
 Run reproductions at --scale test, then their verify.py.
 
-The test scale is a cold run: main.py runs in a copy of its folder without
-outputs/ and reference/, so the computation cannot read stored results. A
-folder whose meta.yaml declares cold_run_reference keeps reference/ in the
-copy. verify.py runs in the folder itself, against the published outputs/.
+The test scale runs from a temporary copy of the allowed tracked files.
+Declared comparison data is copied when meta.yaml gives a cold_run_reference
+reason. The legacy paths listed in check_meta.py also carry over. verify.py
+runs in the original folder with access to the published outputs/.
 
     python scripts/run_reproductions.py               # all reproductions
     python scripts/run_reproductions.py --base REF    # those affected since REF
@@ -24,10 +24,16 @@ from pathlib import Path
 
 import yaml
 
-from check_meta import TEMPORARY_EXEMPTIONS, has_cold_run_reference
+from check_meta import (
+    FILES,
+    REPRO,
+    ROOT,
+    TEMPORARY_EXEMPTIONS,
+    has_cold_run_reference,
+    reproduction_dirs,
+    tracked_files,
+)
 
-ROOT = Path(__file__).resolve().parent.parent
-REPRO = ROOT / "reproductions"
 NO_EFFECT = (
     "docs/",
     ".github/",
@@ -36,10 +42,6 @@ NO_EFFECT = (
     "CLAUDE.md",
     "scripts/website.py",
 )
-
-
-def all_reproductions():
-    return sorted(p.parent for p in REPRO.glob("*/main.py"))
 
 
 def affected(base):
@@ -57,24 +59,26 @@ def affected(base):
             if len(parts) > 2:
                 folders.add(REPRO / parts[1])
         elif not name.startswith(NO_EFFECT):
-            return all_reproductions()
-    return [f for f in all_reproductions() if f in folders]
+            return reproduction_dirs()
+    return [f for f in reproduction_dirs() if f in folders]
 
 
 def cold_copy(folder, target):
-    """Copy a reproduction folder without stored results."""
+    """Copy the tracked files needed for a cold run."""
     meta = yaml.safe_load((folder / "meta.yaml").read_text())
-    keep_reference = has_cold_run_reference(meta) or folder.name in TEMPORARY_EXEMPTIONS
-    removed = {"outputs", "test_output", "paper_output", "__pycache__"}
-    if not keep_reference:
-        removed.add("reference")
-    shutil.copytree(
-        folder,
-        target,
-        ignore=lambda directory, names: (
-            removed.intersection(names) if directory == str(folder) else ()
-        ),
-    )
+    allowed = FILES.union(TEMPORARY_EXEMPTIONS.get(folder.name, ()))
+    if has_cold_run_reference(meta):
+        for entry in meta["references"]:
+            path = Path(entry["path"])
+            if path.parts and path.parts[0] == "reference" and path.suffix != ".py":
+                allowed.add(path.as_posix())
+    target.mkdir()
+    for source in tracked_files(folder):
+        rel = source.relative_to(folder)
+        if rel.as_posix() in allowed:
+            dest = target / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, dest, follow_symlinks=False)
     return target
 
 
@@ -89,7 +93,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--base")
     args = parser.parse_args()
-    folders = affected(args.base) if args.base else all_reproductions()
+    folders = affected(args.base) if args.base else reproduction_dirs()
     failed = []
     for folder in folders:
         print(folder.name, flush=True)

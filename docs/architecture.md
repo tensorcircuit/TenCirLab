@@ -106,7 +106,7 @@ references:
     source: "Digitized from Figure 3(b) of arXiv:2601.01234v2"
 ```
 
-CI runs `--scale test` cold, in a copy of the folder without `outputs/` or `reference/` by default. When the test run needs external comparison data, give the reason under `cold_run_reference` in `meta.yaml` and declare the referenced files as above. For example, a figure may need to overlay the paper's published values. The three folders in `TEMPORARY_EXEMPTIONS` in `scripts/check_meta.py` keep their existing references and skip the folder contents check until each is brought into line. Entries can only be removed from the list.
+CI runs `--scale test` cold, in a temporary copy of the allowed tracked files. The copy always excludes `outputs/` and excludes `reference/` by default. When the test run needs external comparison data, give the reason under `cold_run_reference` in `meta.yaml` and declare each file the run needs as above. For example, a figure may need to overlay the paper's published values. The paths listed in `TEMPORARY_EXEMPTIONS` in `scripts/check_meta.py` are exempt from the new folder rules and stay available during a cold run. Every other path in those three folders follows the new rules. Remove paths from the list as they are brought into line.
 
 Reviewers check whether each declared source is genuinely external and whether the code uses stored files only in the allowed ways. The cold run detects missing files on the test path. To run the same check locally, use `python scripts/run_reproductions.py`.
 
