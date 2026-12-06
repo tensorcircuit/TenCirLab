@@ -8,7 +8,8 @@ from tencirlab.reproduction_io import add_output_argument, output_directory
 
 
 @pytest.mark.parametrize(
-    ("scale", "dirname"), [("default", "outputs"), ("test", "test_output")]
+    ("scale", "dirname"),
+    [("default", "outputs"), ("test", "test_output"), ("paper", "paper_output")],
 )
 def test_output_defaults(tmp_path, scale, dirname):
     parser = ArgumentParser()
@@ -38,10 +39,14 @@ def test_out_override(tmp_path, monkeypatch):
         )
 
 
-@pytest.mark.parametrize("target", ["outputs", "outputs/subdir", "alias"])
+@pytest.mark.parametrize(
+    "target", ["outputs", "outputs/subdir", "alias", "Outputs", "Outputs/subdir"]
+)
 def test_test_scale_rejects_published_output(tmp_path, target, capsys):
     published = tmp_path / "outputs"
     published.mkdir()
+    if target.startswith("Outputs") and not (tmp_path / "Outputs").exists():
+        pytest.skip("requires a case-insensitive filesystem")
     (tmp_path / "alias").symlink_to(published, target_is_directory=True)
     parser = ArgumentParser()
     add_output_argument(parser)

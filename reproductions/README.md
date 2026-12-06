@@ -47,11 +47,12 @@ SCALES = {
 python main.py                          # default scale, writes outputs/
 python main.py --scale test             # small run, writes test_output/
 python main.py --scale test --out DIR   # small run, writes to DIR
+python main.py --scale paper            # if supported, writes paper_output/
 ```
 
 - The code path is identical at every scale; only parameters change.
 - `test` runs the full pipeline, including compilation and plotting, in about a minute on a CI CPU. CI runs it for every reproduction affected by a pull request, and for all reproductions nightly, which is how refactors are checked against every reproduction.
-- Add `--out` with `tencirlab.reproduction_io.add_output_argument(parser)` and resolve the directory with `output_directory(parser, __file__, args.out, scale=args.scale)` before running the simulation. The defaults are `outputs/` for the default scale and the ignored `test_output/` for other scales, both next to `main.py`. An explicit relative path is relative to the working directory. Non-default scales reject destinations that resolve to `outputs/` or any directory inside it.
+- Add `--out` with `tencirlab.reproduction_io.add_output_argument(parser)` and resolve the directory with `output_directory(parser, __file__, args.out, scale=args.scale)` before running the simulation. The defaults are `outputs/` for the default scale, `test_output/` for test, and `paper_output/` for paper. These directories are next to `main.py`, and Git ignores the last two. An explicit relative path is relative to the working directory. Non-default scales reject destinations that resolve to `outputs/` or any directory inside it.
 
 ## Paper Scale
 

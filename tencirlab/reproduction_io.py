@@ -9,6 +9,17 @@ def add_output_argument(parser: ArgumentParser) -> None:
     parser.add_argument("--out", type=Path, metavar="DIR", help="Output directory.")
 
 
+def _inside_published(directory: Path, published: Path) -> bool:
+    published = published.resolve()
+    if directory.is_relative_to(published):
+        return True
+    # The filesystem may consider two spellings of an existing path identical.
+    return published.exists() and any(
+        parent.exists() and parent.samefile(published)
+        for parent in (directory, *directory.parents)
+    )
+
+
 def output_directory(
     parser: ArgumentParser,
     script: str,
@@ -26,8 +37,8 @@ def output_directory(
     folder = Path(script).resolve().parent
     published = folder / "outputs"
     if default_name is None:
-        default_name = "outputs" if scale == "default" else "test_output"
+        default_name = "outputs" if scale == "default" else f"{scale}_output"
     directory = (out if out is not None else folder / default_name).resolve()
-    if scale != "default" and directory.is_relative_to(published.resolve()):
+    if scale != "default" and _inside_published(directory, published):
         parser.error(f"--scale {scale} requires an output directory outside outputs/")
     return directory
