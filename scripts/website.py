@@ -206,12 +206,10 @@ def gallery(reproductions, taxonomy):
 
 def home(reproductions, components, records, taxonomy):
     template = (ROOT / "docs/site/home.md").read_text()
-    changes = sum(r["kind"] == "changes" for r in records)
     stats = (
         '<div class="tl-stats">'
         f"<div><strong>{len(reproductions)}</strong>reproductions</div>"
         f"<div><strong>{len(components)}</strong>components</div>"
-        f"<div><strong>{changes}</strong>merged changes</div>"
         f"<div><strong>{sum(r['kind'] == 'decisions' for r in records)}</strong>"
         "decisions</div></div>"
     )
@@ -220,13 +218,15 @@ def home(reproductions, components, records, taxonomy):
     )
 
 
-def history_table(records, page, key, value):
+def history(records, page, key, value, source):
+    out = f"[Commit history]({REPO}/commits/main/{source})"
     rows = [
         r for r in records if r["kind"] == "changes" and value in r["meta"].get(key, [])
     ]
     if not rows:
-        return "No change records yet."
-    lines = ["| Date | Pull request | Kind | Change |", "|---|---|---|---|"]
+        return out
+    lines = [out, "", "Earlier change records:", ""]
+    lines += ["| Date | Pull request | Kind | Change |", "|---|---|---|---|"]
     for r in sorted(rows, key=lambda r: r["meta"]["pr"], reverse=True):
         m = r["meta"]
         lines.append(
@@ -334,7 +334,7 @@ def reproduction(meta, taxonomy, records, mapping):
     out += [
         "## History",
         "",
-        history_table(records, page, "reproductions", folder),
+        history(records, page, "reproductions", folder, source),
         "",
     ]
     return "\n".join(out)
@@ -355,7 +355,7 @@ def component(comp, reproductions, records):
             "",
             "## History",
             "",
-            history_table(records, page, "components", comp["name"]),
+            history(records, page, "components", comp["name"], comp["source"]),
             "",
         ]
     )

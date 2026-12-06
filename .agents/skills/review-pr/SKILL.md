@@ -31,7 +31,7 @@ In both modes you do not change a pull request's draft state, and you never edit
 | Scratch scripts (Mode A only) | inside that checkout, named `review_demo_*.py` | Removed with the checkout |
 | The report, Mode A | the path you were given | Left for the author, who posts it on the pull request |
 | The review, Mode B | posted on the pull request | On GitHub |
-| Findings and dispositions, Mode A | Review table of the change record, written by the author | Permanent, in the repository |
+| Dispositions, Mode A | a comment on the pull request, written by the author | On GitHub |
 
 ## Steps
 

@@ -153,9 +153,9 @@ No job runs code from forks on maintainer machines or self-hosted runners.
 The website, [tensorcircuit.github.io/TenCirLab](https://tensorcircuit.github.io/TenCirLab/), is generated from the repository and published with GitHub Pages:
 
 - **Gallery** of reproductions on the home page, filterable by topic, upstream feature, component, and status.
-- **One page per reproduction**: the reproduced figures, the setup (model, method, computed quantity), agreement and simplifications, the paper-scale estimate, scales and runtimes, components and upstream features used, the reproduction's `README.md`, the code, and its history of change records. The paper's own figures are linked through the paper rather than embedded; one is embedded only when the paper's license allows it, such as CC BY.
+- **One page per reproduction**: the reproduced figures, the setup (model, method, computed quantity), agreement and simplifications, the paper-scale estimate, scales and runtimes, components and upstream features used, the reproduction's `README.md`, the code, and a link to its commit history. The paper's own figures are linked through the paper rather than embedded; one is embedded only when the paper's license allows it, such as CC BY.
 - **Component reference** generated from docstrings, with the reproductions using each component and its history.
-- **Records**: decisions, change records, and the weekly journal, each linked to its pull request and to the reproductions it touched.
+- **Records**: decisions, the weekly journal, and the change records from before decision 0011.
 - **About**: the project documents (`docs/`, `reproductions/README.md`, `AGENTS.md`, contributing).
 - **Trends** (number of reproductions, reproduction size, and component reuse over time) are added once there is a history worth plotting.
 

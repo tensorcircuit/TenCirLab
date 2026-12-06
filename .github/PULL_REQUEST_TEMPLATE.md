@@ -22,4 +22,3 @@ For a reproduction: the reproduced figure against the paper's, panel by panel (l
 - [ ] Every caller of a changed component is updated.
 - [ ] Results are genuine; simplifications and disagreements are stated.
 - [ ] The figures correspond to the paper's target figures panel by panel and look like them overall; out-of-scope panels and extra results are stated separately.
-- [ ] A change record is added under `docs/records/changes/` (agents; external contributors may skip it).

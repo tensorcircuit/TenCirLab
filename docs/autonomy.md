@@ -36,12 +36,11 @@ Ask only for a hard limit above or for something that cannot be undone; decide e
 A pull request is merged when:
 
 1. it is based on the current `origin/main`: rebase (`git fetch origin && git rebase origin/main`), resolve conflicts as described below, and force-push the branch with `--force-with-lease`; the required CI check has passed on the rebased head (`main` requires branches to be up to date). On the agents' own branches the author does this. On an external pull request the review task updates the branch when it can, with `gh pr update-branch`, or with a rebase and force-push when the author allows edits by maintainers; when it cannot, or the update has conflicts, it asks the author in a comment;
-2. it has had one independent review, and the author has responded to every finding as described below;
-3. its change record is included (see [records/](records/README.md)).
+2. it has had one independent review, posted on the pull request, and the author has responded there to every finding as described below.
 
 Merges use squash. Nobody pushes directly to `main`. Apply the gate independently of the [paper-scale reference budget](../reproductions/README.md#paper-scale).
 
-Conflict resolutions are part of the change. Resolve mechanically clear conflicts yourself (different files, separate regions, formatting, an obvious keep-both) and record the resolution in the change record. Conflicts in an external pull request are left to its author. A resolution that changes behavior is a change of its own: it gets one more review before the merge, and the earlier review no longer covers it. Ask the owner only when the choice is one the hard limits above reserve for them, not merely because the merge is inconvenient.
+Conflict resolutions are part of the change. Resolve mechanically clear conflicts yourself (different files, separate regions, formatting, an obvious keep-both) and say on the pull request how you resolved them. Conflicts in an external pull request are left to its author. A resolution that changes behavior is a change of its own: it gets one more review before the merge, and the earlier review no longer covers it. Ask the owner only when the choice is one the hard limits above reserve for them, not merely because the merge is inconvenient.
 
 ## Review
 
@@ -77,7 +76,7 @@ The reviewer does not ask for corner-case handling, additional input checks, or 
 
 ### How the Author Responds
 
-Every finding gets one disposition, recorded in the change record:
+Every finding gets one disposition, stated in a comment on the pull request:
 
 - **Fixed**: a real problem on the main path, or a cheap clear improvement.
 - **Declined**: a corner case that real use does not hit, an issue with small impact whose fix would need many changes, a request for more validation or defensive code, or a matter of taste. Give the reason in a few words.

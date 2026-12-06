@@ -20,9 +20,8 @@ Read `AGENTS.md`, `docs/architecture.md`, and `docs/autonomy.md` once if you hav
 | Reproduction | `reproductions/<YYYY>_<keywords>/`: `main.py`, `figures.py`, `meta.yaml`, `verify.py`, `README.md` | Tracked |
 | Published figures and numbers (default scale) | `reproductions/<YYYY>_<keywords>/outputs/` | Tracked, each file declared in `meta.yaml`, under 2 MB |
 | Runs at other scales | the directory given by `--out` | Not tracked |
-| Change record | `docs/records/changes/<YYYY>/<NNNN>-<title>.md`, `<NNNN>` the pull request number | Tracked |
 | Decision record | `docs/records/decisions/<NNNN>-<title>.md`, next free number | Tracked |
-| Independent review | report file given to the reviewer, then posted verbatim as a pull request comment starting with `## Review by` | Permanent, on GitHub |
+| Independent review and dispositions | report file given to the reviewer, then posted verbatim as a pull request comment starting with `## Review by`, followed by a comment with the dispositions | Permanent, on GitHub |
 | Lessons | `.agents/memory/<topic>.md`, listed in `.agents/memory/index.md` | Tracked |
 
 ## 1. Claim the Paper
@@ -82,7 +81,7 @@ Deciding what becomes a component:
 
 For each unit, also write its cost at the paper's scale: time per call and how often it is called, and the largest array it holds. Judge whether the units together can reach the paper's scale with comparable or better efficiency per unit of work, as described in [Paper Scale](../../../reproductions/README.md#paper-scale). Extend or replace a component that leaves an algorithm gap or is clearly less efficient than what the paper used (step 4). Typical gaps: exact contraction where the paper uses boundary MPS or another approximate contraction, a dense samples-by-parameters or parameters-by-parameters matrix where streaming, minSR, or an iterative solver is needed, full enumeration where the paper samples, and a sampler or integrator that needs many more steps than the paper's.
 
-Put this table, with the cost column, in the issue and later in the pull request; it becomes the Plan section of the change record.
+Put this table, with the cost column, in the issue and later in the pull request.
 
 ## 4. Build the Components
 
@@ -164,15 +163,15 @@ python scripts/run_reproductions.py --base origin/main
 
 The review happens on your committed branch before the pull request is opened; the pull request is the record of the reviewed change and the gate for merging.
 
-1. Commit the work on your branch. Add the change record `docs/records/changes/<YYYY>/<NNNN>-<title>.md` with Plan and Decisions filled in; use the number of the pull request you are about to open (the next free issue or pull request number) and correct it when you open the pull request if it differs.
+1. Commit the work on your branch.
 2. Rebase on the current `main` and push: `git fetch origin && git rebase origin/main`, then `git push --force-with-lease` (or push the branch for the first time). The reviewer works from `origin/<branch>`.
 3. Get the independent review: one review in a separate session that does not share your context, following the `review-pr` skill in Mode A (our own branch) on your branch against `origin/main`. Give it only the branch, the base, and the report path. It writes its report to that path and does nothing on GitHub; posting the report, responding, and merging are yours. Do not review your own work.
-4. Respond to every numbered finding as `docs/autonomy.md` describes, fix what deserves fixing, rerun the checks of step 7, and fill in the Review and Outcome sections of the change record: one row per finding.
-5. Rebase again before opening the pull request: `git fetch origin && git rebase origin/main`; resolve conflicts as `docs/autonomy.md` describes and record the resolutions, and force-push. A resolution that changes behavior needs its own review before the merge.
-6. Open the pull request with the template filled in: the inventory table with costs at the paper's scale, the figure next to the paper's with a panel-by-panel comparison (a table for a migration), runtimes, the paper-scale estimate, simplifications. Link the issue. Post the review report verbatim as a comment, then a short comment with the dispositions. Both are public: if the report contains anything that must not be published (see `AGENTS.md`), replace only that text with `[redacted]` and say so in the dispositions comment; change nothing else.
-7. Merge when the gate in `docs/autonomy.md` passes: the branch is still based on the current `origin/main` (rebase and force-push again if `main` moved while CI ran; `main` requires branches to be up to date), CI has passed on that head, and the review and change record are in place. Squash-merge, delete the branch, and close the issue with a link to the merged pull request.
+4. Respond to every numbered finding as `docs/autonomy.md` describes, fix what deserves fixing, and rerun the checks of step 7.
+5. Rebase again before opening the pull request: `git fetch origin && git rebase origin/main`; resolve conflicts as `docs/autonomy.md` describes, and force-push. A resolution that changes behavior needs its own review before the merge.
+6. Open the pull request with the template filled in: the inventory table with costs at the paper's scale, the figure next to the paper's with a panel-by-panel comparison (a table for a migration), runtimes, the paper-scale estimate, simplifications, and the choices made during development and why. Link the issue. Post the review report verbatim as a comment, then a short comment with one disposition per finding and any conflict resolutions. Both are public: if the report contains anything that must not be published (see `AGENTS.md`), replace only that text with `[redacted]` and say so in the dispositions comment; change nothing else.
+7. Merge when the gate in `docs/autonomy.md` passes: the branch is still based on the current `origin/main` (rebase and force-push again if `main` moved while CI ran; `main` requires branches to be up to date), CI has passed on that head, and the review and dispositions are posted. Squash-merge, delete the branch, and close the issue with a link to the merged pull request.
 
-If a component change is large enough to deserve its own review, split it into a refactor pull request that goes first, with its own review and change record.
+If a component change is large enough to deserve its own review, split it into a refactor pull request that goes first, with its own review.
 
 ## 9. Budget and Stopping
 
