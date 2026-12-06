@@ -6,10 +6,10 @@ description: Triage a TenCirLab issue: read it, give it its kind label, judge it
 # Triage an Issue
 
 Triage decides what an issue is and who works on it. It is the job of a task given an issue that is
-not assigned to the bot (Tasks in `docs/autonomy.md`). It does not work on the issue: no code, no
-branch, no pull request, no reproduction. The rules are in `docs/autonomy.md` (Issues); this skill
-fixes the order in which they are applied, so that two sessions reading the same issue leave it in the
-same state.
+not assigned to the bot (Tasks in `docs/autonomy.md`). It does not work on the issue or on pull
+requests: no code, no branch, no pull request, no review, no merge (Roles in `docs/autonomy.md`).
+The rules are in `docs/autonomy.md` (Issues); this skill fixes the order in which they are applied,
+so that two sessions reading the same issue leave it in the same state.
 
 Judge against the documents, not from memory: `docs/vision.md` for scope, "Selecting Papers" in
 `reproductions/README.md` for `paper-request`, `docs/architecture.md` for `component` and `proposal`.
@@ -22,12 +22,14 @@ and why, unless the step's action already is that comment.
 
 1. Read the issue completely: body, every comment, labels, assignee. A pull request is not triaged
    here; it goes through Admission under External Pull Requests. Then look for an open pull request
-   that references it, linked or only mentioned (`gh pr list --state open --search "<number>"`).
+   that references it, linked or only mentioned (`gh pr list --state open --search "<number>" --json
+   number,author,isDraft`), and note whether it is a draft.
 2. If the bot has already assigned anyone or commented on the issue, it is triaged: leave it to the
    follow-up sweep and stop.
 3. If an open pull request references it, assign the pull request's author, comment that the issue is
-   left to that pull request, and stop. If someone other than the bot is assigned, leave it with them
-   and stop.
+   left to that pull request, and stop. For a draft, say in the comment that it is handled once the
+   pull request is marked ready; do not review it or change its draft state. If someone other than
+   the bot is assigned, leave it with them and stop.
 4. Give the issue one kind label: `bug`, `paper-request`, `proposal`, `component`, `upstream-tc`,
    `question`, or `invalid`. Spam, advertising, and issues not made in good faith are `invalid`.
 5. `invalid`: close it with one sentence of reason and stop. `question`: answer it, close it, and stop.

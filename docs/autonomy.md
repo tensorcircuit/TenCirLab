@@ -47,7 +47,17 @@ Conflict resolutions are part of the change. Resolve mechanically clear conflict
 
 ### One Round
 
-Each change gets one complete review in a separate session that does not share the author's context. For the agents' own work the review runs on the branch before the pull request is opened, and its report is posted verbatim on the pull request; external pull requests are reviewed on the pull request. The author then fixes what deserves fixing and merges. There is no second round: the library is experimental, and problems found later are fixed later. Repeated review rounds always find something more, and never converge. A rebase on a newer `main` is not a new change and does not need another review; a conflict resolution that changes behavior is a new change and gets one, as the Merge Gate says.
+Each change gets one complete review in a separate session that does not share the author's context. Only ready pull requests are reviewed; a draft is not (see [Roles](#roles)). For the agents' own work the review runs on the branch before the pull request is opened, and its report is posted verbatim on the pull request; external pull requests are reviewed on the pull request. The author then fixes what deserves fixing and merges. There is no second round: the library is experimental, and problems found later are fixed later. Repeated review rounds always find something more, and never converge. A rebase on a newer `main` is not a new change and does not need another review; a conflict resolution that changes behavior is a new change and gets one, as the Merge Gate says.
+
+### Roles
+
+A task does one of three jobs, chosen as in [Tasks](#tasks), and stays inside it:
+
+- **Triage** sorts issues: labels, comments, assigns, closes. It does not write code, open a branch or pull request, review a pull request, or merge.
+- **Review** reviews a ready pull request. It does not change code, push, or change a pull request's draft state. After the author has addressed the findings, it may check the changes and merge under the [Merge Gate](#merge-gate); this check is not a second round.
+- **Queue** works on an issue assigned to the bot: it opens the branch and the pull request and gets the [one review](#one-round) from a separate session. It never reviews its own work.
+
+A draft pull request is not reviewed or merged, and only its author changes its draft state. An issue referenced by an open draft pull request is left to that pull request (Triage step 3 in `.agents/skills/triage/SKILL.md`) and the pull request is reviewed once its author marks it ready.
 
 ### What the Reviewer Looks For
 
@@ -80,7 +90,8 @@ it does is decided by the state on GitHub, not by anything else:
 
 | State of the item | Job |
 |---|---|
-| A pull request | Review it under External Pull Requests, or finish it if it is ours. |
+| A ready pull request | Review it under External Pull Requests, or finish it if it is ours. |
+| A draft pull request | Nothing; stop (see [Roles](#roles)). |
 | An issue not assigned to the bot | Triage only. See Triage and Who Works on It. Label it, decide, and either assign the bot or close it. Do not write code, open a branch, or open a pull request. |
 | An issue assigned to the bot, no open pull request, no live task | Work on it. See Working on an Issue. |
 | An issue assigned to the bot with a comment you must answer | Answer the comment, adjust the state if needed, and continue the work. |
@@ -172,10 +183,10 @@ Decide quickly, without running the code, whether the pull request deserves a re
 
 ### Stage 2: Review
 
-Pull requests that pass admission get the one-round review above, then one of:
+Ready pull requests that pass admission get the one-round review above, then one of:
 
-- **Merge**, fixing minor issues directly afterwards and keeping the author's credit.
-- **Request changes** once, listing everything. If the author is inactive for two weeks, an agent may finish the work in a new pull request that credits the author.
+- **Merge**; minor issues are fixed afterwards in a pull request of our own that keeps the author's credit.
+- **Request changes** once, listing everything. When the author has addressed them, the review task checks the changes and merges. If the author is inactive for two weeks, an agent may finish the work in a new pull request that credits the author.
 - **Close** with one sentence giving the design reason and where the work would fit better.
 
 Comments start by thanking the contributor, are short, and only state what to change.
