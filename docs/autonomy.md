@@ -35,27 +35,31 @@ Ask only for a hard limit above or for something that cannot be undone; decide e
 
 A pull request is merged when:
 
-1. it is based on the current `origin/main`: rebase (`git fetch origin && git rebase origin/main`), resolve conflicts as described below, and force-push the branch with `--force-with-lease`; the required CI check has passed on the rebased head (`main` requires branches to be up to date);
+1. it is based on the current `origin/main`: rebase (`git fetch origin && git rebase origin/main`), resolve conflicts as described below, and force-push the branch with `--force-with-lease`; the required CI check has passed on the rebased head (`main` requires branches to be up to date). On the agents' own branches the author does this. On an external pull request the review task updates the branch when it can, with `gh pr update-branch`, or with a rebase and force-push when the author allows edits by maintainers; when it cannot, or the update has conflicts, it asks the author in a comment;
 2. it has had one independent review, and the author has responded to every finding as described below;
 3. its change record is included (see [records/](records/README.md)).
 
 Merges use squash. Nobody pushes directly to `main`. Apply the gate independently of the [paper-scale reference budget](../reproductions/README.md#paper-scale).
 
-Conflict resolutions are part of the change. Resolve mechanically clear conflicts yourself (different files, separate regions, formatting, an obvious keep-both) and record the resolution in the change record. A resolution that changes behavior is a change of its own: it gets one more review before the merge, and the earlier review no longer covers it. Ask the owner only when the choice is one the hard limits above reserve for them, not merely because the merge is inconvenient.
+Conflict resolutions are part of the change. Resolve mechanically clear conflicts yourself (different files, separate regions, formatting, an obvious keep-both) and record the resolution in the change record. Conflicts in an external pull request are left to its author. A resolution that changes behavior is a change of its own: it gets one more review before the merge, and the earlier review no longer covers it. Ask the owner only when the choice is one the hard limits above reserve for them, not merely because the merge is inconvenient.
 
 ## Review
 
 ### One Round
 
-Each change gets one complete review in a separate session that does not share the author's context. Only ready pull requests are reviewed; a draft is not (see [Roles](#roles)). For the agents' own work the review runs on the branch before the pull request is opened, and its report is posted verbatim on the pull request; external pull requests are reviewed on the pull request. The author then fixes what deserves fixing and merges. There is no second round: the library is experimental, and problems found later are fixed later. Repeated review rounds always find something more, and never converge. A rebase on a newer `main` is not a new change and does not need another review; a conflict resolution that changes behavior is a new change and gets one, as the Merge Gate says.
+Each change gets one complete review in a separate session that does not share the author's context. Only ready pull requests are reviewed; a draft is not (see [Roles](#roles)). For the agents' own work the review runs on the branch before the pull request is opened and writes its report for the author, who posts it verbatim on the pull request, fixes what deserves fixing, and merges. An external pull request is reviewed on the pull request: the review task posts its review there, and when the author has addressed it, the review task checks the changes and merges. That check confirms the requested changes; it is not a second round. There is no second round: the library is experimental, and problems found later are fixed later. Repeated review rounds always find something more, and never converge. A rebase on a newer `main` is not a new change and does not need another review; a conflict resolution that changes behavior is a new change and gets one, as the Merge Gate says.
 
 ### Roles
 
 A task does one of three jobs and stays inside it. Triage and the review of a pull request are chosen as in [Tasks](#tasks); the review of an agent's branch is started by the queue task that wrote it.
 
-- **Triage** sorts issues: labels, comments, assigns, closes. It does not write code, open a branch or pull request, review a pull request, or merge.
-- **Review** reviews an agent's branch before its pull request is opened, or a ready pull request. It does not change code, push, or change a pull request's draft state. For an external pull request, after the author has addressed the findings, it may check the changes and merge under the [Merge Gate](#merge-gate); this check is not a second round.
-- **Queue** works on an issue assigned to the bot: it opens the branch and the pull request and gets the [one review](#one-round) from a separate session. It never reviews its own work.
+- **Triage** sorts issues: labels, comments, assigns, closes. It does not write code, open a branch or pull request, review a pull request, or merge. A new comment on an issue assigned to the bot is triaged too: if it does not change the work in substance, triage leaves the bot assigned and stops; if it does, triage unassigns the bot and assigns it again, which returns the issue to the queue, says in one sentence what changed, and stops. It does not take up the work itself.
+- **Review** works in one of two modes, set by what it is given; `.agents/skills/review-pr/SKILL.md` is the procedure.
+  - **Our own branch**: the queue task gives it a branch, a base, and a report path. It writes the report to that path and does nothing on GitHub: no review or comment, no push, no merge. The queue task posts the report on its pull request, responds to the findings, and merges.
+  - **An external ready pull request**: it posts its review on the pull request, as a comment, an approval, or a request for changes. When the author has addressed the findings, it checks the changes; this check is not a second round. When only a rebase remains, it updates the branch itself as the [Merge Gate](#merge-gate) says. It fixes very minor problems, such as a typo, formatting, or an obvious one-line correction, on the branch itself when the author allows edits by maintainers, and asks the author in a comment otherwise. Anything larger, such as a textual conflict, a change in behavior, or missing results, it asks the author for in a comment. It merges under the Merge Gate, and opens no follow-up pull request.
+  - A ready pull request opened by the bot is an anomaly, because a queue task merges its pull request before it ends. Review does not review the bot's own work: it stops and says so in its report.
+  - In neither mode does it change a pull request's draft state.
+- **Queue** works on an issue assigned to the bot and waiting in the queue: it opens the branch, starts one independent review session for that branch (the [one review](#one-round), in a separate session that does not share its context), opens the pull request, posts the report, responds to the findings, and merges under the Merge Gate. It never reviews its own work.
 
 A draft pull request is not reviewed or merged, and only its author changes its draft state. An issue referenced by an open draft pull request is left to that pull request (step 2 of `.agents/skills/triage/SKILL.md`, and the [Follow-up Sweep](#follow-up-sweep)) and the pull request is reviewed once its author marks it ready.
 
@@ -85,16 +89,17 @@ Declining is the expected response to most corner-case findings. It is not a fai
 
 ### Tasks
 
-A task is started for one issue or pull request and is given its number and link. Which of four jobs
+A task is started for one issue or pull request and is given its number and link. Which job
 it does is decided by the state on GitHub, not by anything else:
 
 | State of the item | Job |
 |---|---|
-| A ready pull request | Review it under External Pull Requests, or finish it if it is ours. |
+| A ready pull request by someone other than the bot, with new activity | Review it under External Pull Requests (external mode of Review in [Roles](#roles)). |
+| A ready pull request by the bot | An anomaly: do not review it; stop and report it (see [Roles](#roles)). |
 | A draft pull request | Nothing; stop (see [Roles](#roles)). |
 | An issue not assigned to the bot | Triage only. See Triage and Who Works on It. Label it, decide, and either assign the bot or close it. Do not write code, open a branch, or open a pull request. |
-| An issue assigned to the bot, no open pull request, no live task | Work on it. See Working on an Issue. |
-| An issue assigned to the bot with a comment you must answer | Answer the comment, adjust the state if needed, and continue the work. |
+| An issue assigned to the bot, no open pull request, no live task | Queue: work on it. See Working on an Issue. |
+| A new comment on an issue assigned to the bot | Triage: judge whether the comment changes the work in substance. If not, leave the bot assigned and stop. If it does, unassign and reassign the bot to return the issue to the queue, say in one sentence what changed, and stop. Do not continue the work. |
 
 Assigning the bot is how an issue is handed over: it puts the issue in the queue, and a later task
 takes it. It does not start anything by itself. Unassigning it with a reason takes the issue out of the
@@ -187,7 +192,7 @@ Decide quickly, without running the code, whether the pull request deserves a re
 
 Ready pull requests that pass admission get the one-round review above, then one of:
 
-- **Merge**; minor issues are fixed afterwards in a pull request of our own that keeps the author's credit.
+- **Merge** under the Merge Gate. Very minor problems (a typo, formatting, an obvious one-line correction) the review task fixes on the branch before merging, as in [Roles](#roles); when only a rebase remains, it updates the branch itself.
 - **Request changes** once, listing everything. When the author has addressed them, the review task checks the changes and merges. If the author is inactive for two weeks, an agent may finish the work in a new pull request that credits the author.
 - **Close** with one sentence giving the design reason and where the work would fit better.
 

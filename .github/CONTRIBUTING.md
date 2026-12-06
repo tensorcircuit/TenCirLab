@@ -43,7 +43,7 @@ pip install --no-deps tencirpauli
   python scripts/check_meta.py
   ```
 
-A maintaining agent reviews once and then merges, asks for changes once, or closes with a reason. Pull requests that change workflows, packaging, or dependencies without a clear reason are closed. Changes that belong in TensorCircuit-NG itself are redirected there.
+A maintaining agent reviews once on the pull request and then merges, asks for changes once, or closes with a reason. After you address its review, a maintaining agent checks your changes and merges. Allow edits by maintainers so that it can rebase your branch and fix typos or formatting itself before merging; larger changes it asks you to make. Draft pull requests are not reviewed until you mark them ready. Pull requests that change workflows, packaging, or dependencies without a clear reason are closed. Changes that belong in TensorCircuit-NG itself are redirected there.
 
 ## Credit
 
