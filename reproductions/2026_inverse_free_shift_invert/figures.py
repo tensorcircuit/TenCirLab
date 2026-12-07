@@ -50,9 +50,7 @@ def plot(path, results):
 
         ax = axes[1]
         predicted, measured = np.asarray(results["descent"]).T
-        limits = 0.5 * min(predicted.min(), measured.min()), 2 * max(
-            predicted.max(), measured.max()
-        )
+        limits = min(2e-5, 0.5 * predicted.min()), max(4, 2 * predicted.max())
         ax.loglog(predicted, measured, "o", color=BLUE, ms=2.3, alpha=0.6)
         ax.loglog(limits, limits, color=GRAY, lw=0.7)
         ax.set(

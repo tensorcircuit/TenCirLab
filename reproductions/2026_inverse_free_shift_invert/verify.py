@@ -33,6 +33,7 @@ def main():
             quantiles[index], np.percentile(counts, [25, 50, 75], axis=0)
         )
     if data["dimensions"][-1] == 3432:
+        assert predicted.min() < 1e-4
         # Rounded values reported in the discussion of Fig. 2(c).
         np.testing.assert_allclose(folded[[0, -1]], [1.1e4, 1.5e8], rtol=0.04)
         assert np.all((shift_invert >= 5) & (shift_invert <= 10))

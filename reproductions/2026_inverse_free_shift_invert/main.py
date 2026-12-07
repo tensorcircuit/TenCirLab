@@ -16,9 +16,15 @@ import jax.numpy as jnp
 from jax.experimental.sparse import BCOO
 import numpy as np
 from scipy.optimize import least_squares
+import tencirpauli as tcp
 import tensorcircuit as tc
 
 from figures import plot
+from tencirlab.commutator_circuits import (
+    commutator_layers,
+    compile_rotations,
+    rotate_sector,
+)
 from tencirlab.reproduction_io import add_output_argument, output_directory
 from tencirlab.shift_invert import shift_invert_step
 from tencirlab.spectral import euler_decay_steps, perturbative_basis_state
@@ -35,11 +41,19 @@ SCALES = {
 STEP_SIZES = (0.1, 0.03, 0.01, 0.003, 0.001, 0.0003, 0.0001)
 
 
+def exchange_words(size):
+    return [
+        (0,) * site + (axis, axis) + (0,) * (size - site - 2)
+        for site in range(size - 1)
+        for axis in (1, 2, 3)
+    ]
+
+
 def heisenberg_sector(size):
     basis = tc.quantum.u1_inds(size, size // 2)
-    chain = tc.templates.graphs.Line1D(size, pbc=False)
-    exchange = tc.quantum.heisenberg_hamiltonian(
-        chain, hxx=0.25, hyy=0.25, hzz=0.25, numpy=True
+    words = exchange_words(size)
+    exchange = tc.quantum.PauliStringSum2COO(
+        words, [0.25] * len(words), numpy=True
     ).real.tocsr()[basis][:, basis]
     diagonal = jnp.asarray(exchange.diagonal())
     coords = exchange.tocoo()
@@ -51,17 +65,20 @@ def heisenberg_sector(size):
     return basis, spins, diagonal, hopping, rows, cols
 
 
-def exchange_circuit(size, basis, bonds):
-    def state(theta, bitstring):
-        circuit = tc.Circuit(size, inputs=jax.nn.one_hot(bitstring, 2**size))
-        gate = jnp.eye(4)
-        for (left, right), angle in zip(bonds, theta):
-            c, s = jnp.cos(angle), jnp.sin(angle)
-            rotation = gate.at[1:3, 1:3].set(jnp.array([[c, -s], [s, c]]))
-            circuit.apply_general_gate(tc.gates.any_gate(rotation), left, right)
-        return circuit.state().real[basis]
+def schedule(field, spin, depth):
+    size = len(field)
+    bonds = [(word, 0.25) for word in exchange_words(size)]
+    z_words = ["I" * site + "Z" + "I" * (size - site - 1) for site in range(size)]
+    hamiltonian = tcp.PauliOperator.from_terms(
+        size, bonds + list(zip(z_words, field / 2))
+    )
+    parent = tcp.PauliOperator.from_strings(zip(z_words, -2 * spin))
+    return commutator_layers(hamiltonian, parent, depth, 3)
 
-    return state
+
+def circuit_state(theta, start, partners, rates):
+    initial = jax.nn.one_hot(start, partners.shape[-1], dtype=theta.dtype)
+    return rotate_sector(initial, theta, partners, rates)
 
 
 def tangent_fit(state, theta, bitstring, hopping, diagonal, sign):
@@ -78,23 +95,23 @@ def tangent_fit(state, theta, bitstring, hopping, diagonal, sign):
 
 def step_size_panel(size, depth):
     basis, spins, exchange, hopping, _, _ = heisenberg_sector(size)
-    bitstring = 0b01101001 if size == 8 else 0b010101
+    # The companion numbers sites from the least significant bit.
+    published_bits = "01101001" if size == 8 else "010101"
+    start = int(np.searchsorted(basis, int(published_bits[::-1], 2)))
     field = np.random.default_rng(2).uniform(-4, 4, size)
     diagonal = exchange + spins @ field - 0.1
-    theta = jnp.asarray(np.random.default_rng(5).normal(0, 0.4, depth))
-    occupied = [i for i in range(size) if bitstring & (1 << (size - 1 - i))]
-    empty = sorted(set(range(size)) - set(occupied))
-    # Distinct initial spin exchanges give independent directions at zero angles.
-    bonds = [(left, right) for left in occupied for right in empty][:depth]
-    state = exchange_circuit(size, basis, bonds)
+    layers = schedule(field, np.asarray(spins[start]), depth)
+    theta = jnp.asarray(np.random.default_rng(5).normal(0, 0.4, len(layers)))
+    partners, rates = compile_rotations(layers, basis, len(layers))
+    state = partial(circuit_state, partners=partners, rates=rates)
 
     @jax.jit
     def fit(theta):
-        return tangent_fit(state, theta, bitstring, hopping, diagonal, 1.0)
+        return tangent_fit(state, theta, start, hopping, diagonal, 1.0)
 
     @jax.jit
     def shift(theta):
-        psi = state(theta, bitstring)
+        psi = state(theta, start)
         return hopping @ psi + diagonal * psi
 
     @jax.jit
@@ -113,7 +130,7 @@ def step_size_panel(size, depth):
         discrepancy = (1 - dt * step.multiplier) * shift(linear) - target
         nonlinear = least_squares(
             partial(residual, target=target, dt=dt),
-            np.asarray(linear),
+            np.asarray(theta),
             jac=partial(derivative, target=target, dt=dt),
             gtol=1e-13,
             ftol=1e-13,
@@ -128,42 +145,32 @@ def step_size_panel(size, depth):
     return jnp.asarray(errors)
 
 
-def descent_panel(size, count, max_depth):
+def descent_panel(size, count, max_depth, rng):
     basis, spins, exchange, hopping, _, _ = heisenberg_sector(size)
-    bonds = [(i % (size - 1), 1 + i % (size - 1)) for i in range(max_depth)]
-    state = exchange_circuit(size, basis, bonds)
-    alternating = jnp.asarray(
-        basis[(basis >> (size - 1)) != ((basis >> (size - 2)) & 1)]
-    )
-    key = jax.random.key(size)
-    keys = jax.random.split(key, 7)
-    draw_key, strength_key, start_key, depth_key, angle_key, shift_key, sign_key = keys
-    fields = jnp.stack(
-        [
-            jnp.asarray(np.random.default_rng(seed).uniform(-1, 1, size))
-            for seed in range(100)
-        ]
-    )
-    draw = jax.random.randint(draw_key, (count,), 0, 100)
-    strength = jax.random.choice(strength_key, jnp.array([2.0, 4.0, 8.0]), (count,))
-    disorder = fields[draw] * strength[:, None]
-    starts = jax.random.choice(start_key, alternating, shape=(count,))
-    depths = jax.random.randint(depth_key, (count,), 1, max_depth + 1)
-    angles = jax.random.normal(angle_key, (count, max_depth)) * 0.6
-    shifts = jax.random.uniform(shift_key, (count,), minval=-1.0, maxval=1.0)
-    signs = jnp.where(jax.random.bernoulli(sign_key, shape=(count,)), 1.0, -1.0)
+    host_spins = np.asarray(spins)
+    samples = []
+    for _ in range(count):
+        strength = rng.choice([2.0, 4.0, 8.0])
+        seed = int(rng.integers(100))
+        field = np.random.default_rng(seed).uniform(-strength, strength, size)
+        start = int(rng.integers(len(basis)))
+        layers = schedule(field, host_spins[start], max_depth)
+        depth = int(rng.integers(1, len(layers) + 1))
+        angles = np.zeros(max_depth)
+        angles[:depth] = rng.normal(0, 0.6, depth)
+        shift = rng.uniform(-1, 1)
+        sign = rng.choice([1.0, -1.0])
+        partners, rates = compile_rotations(layers[:depth], basis, max_depth)
+        samples.append((angles, start, field, shift, sign, partners, rates))
 
-    def compare(theta, bitstring, field, shift, sign, depth):
-        active = jnp.arange(max_depth) < depth
-
-        def circuit(params, start):
-            return state(params * active, start)
+    def compare(theta, start, field, shift, sign, partners, rates):
+        circuit = partial(circuit_state, partners=partners, rates=rates)
 
         diagonal = exchange + spins @ field - shift
-        _, _, step = tangent_fit(circuit, theta, bitstring, hopping, diagonal, sign)
+        _, _, step = tangent_fit(circuit, theta, start, hopping, diagonal, sign)
 
         def objective(params):
-            psi = circuit(params, bitstring)
+            psi = circuit(params, start)
             shifted = hopping @ psi + diagonal * psi
             return sign * (psi @ shifted) / (shifted @ shifted)
 
@@ -175,14 +182,19 @@ def descent_panel(size, count, max_depth):
         predicted = 2 * (step.frozen_residual - step.residual) / step.second_moment
         return jnp.array([predicted, measured])
 
-    samples = (angles, starts, disorder, shifts, signs, depths)
     batch = jax.jit(jax.vmap(compare))
     batch_size = 6
-    blocks = (
-        tuple(a[i : i + batch_size] for a in samples)
+    blocks = [
+        tuple(map(np.stack, zip(*samples[i : i + batch_size])))
         for i in range(0, count, batch_size)
+    ]
+    batch(*blocks[0]).block_until_ready()
+    start = perf_counter()
+    result = [batch(*block).block_until_ready() for block in blocks]
+    print(
+        f"Descent circuits at L={size}: {(perf_counter() - start) / count:.4f} s each"
     )
-    return jnp.concatenate([batch(*block).block_until_ready() for block in blocks])
+    return jnp.concatenate(result)
 
 
 def exact_flow_panel(size, seeds):
@@ -233,9 +245,10 @@ def main():
     jax.config.update("jax_enable_x64", True)
     scale = SCALES[args.scale]
     fit = step_size_panel(*scale["fit"])
+    rng = np.random.default_rng(2026)
     descent = jnp.concatenate(
         [
-            descent_panel(n, scale["samples"], scale["depth"])
+            descent_panel(n, scale["samples"], scale["depth"], rng)
             for n, _ in scale["draws"][:2]
         ]
     )
