@@ -50,15 +50,16 @@ Each change gets one complete review in a separate session that does not share t
 
 ### Roles
 
-A task does one of three jobs and stays inside it. Triage and the review of a pull request are chosen as in [Tasks](#tasks); the review of an agent's branch is started by the queue task that wrote it.
+A task does one of four jobs and stays inside it. Triage and the review of a pull request are chosen as in [Tasks](#tasks); the review of an agent's branch is started by the task that wrote it, the queue task or a gardener run; the gardener runs on a schedule.
 
 - **Triage** sorts issues: labels, comments, assigns, closes. It does not write code, open a branch or pull request, review a pull request, or merge. A new comment on an issue assigned to the bot is triaged too: if it does not change the work in substance, triage leaves the bot assigned and stops; if it does, triage unassigns the bot and assigns it again, which returns the issue to the queue, says in one sentence what changed, and stops. It does not take up the work itself.
 - **Review** works in one of two modes, set by what it is given; `.agents/skills/review-pr/SKILL.md` is the procedure.
-  - **Our own branch**: the queue task gives it a branch, a base, and a report path. It writes the report to that path and does nothing on GitHub: no review or comment, no push, no merge. The queue task posts the report on its pull request, responds to the findings, and merges.
+  - **Our own branch**: the task that wrote it gives it a branch, a base, and a report path. It writes the report to that path and does nothing on GitHub: no review or comment, no push, no merge. That task posts the report on its pull request, responds to the findings, and merges.
   - **An external ready pull request**: it posts its review on the pull request, as a comment, an approval, or a request for changes. When the author has addressed the findings, it checks the changes; this check is not a second round. When only a rebase remains, it updates the branch itself as the [Merge Gate](#merge-gate) says. It fixes very minor problems, such as a typo, formatting, or an obvious one-line correction, on the branch itself when the author allows edits by maintainers, and asks the author in a comment otherwise. Anything larger, such as a textual conflict, a change in behavior, or missing results, it asks the author for in a comment. It merges under the Merge Gate, and opens no follow-up pull request.
-  - A ready pull request opened by the bot is an anomaly, because a queue task merges its pull request before it ends. Review does not review the bot's own work: it stops and says so in its report.
+  - A ready pull request opened by the bot is an anomaly, because the task that opened it merges before it ends. Review does not review the bot's own work: it stops and says so in its report.
   - In neither mode does it change a pull request's draft state.
 - **Queue** works on an issue assigned to the bot and waiting in the queue: it opens the branch, starts one independent review session for that branch (the [one review](#one-round), in a separate session that does not share its context), opens the pull request, posts the report, responds to the findings, and merges under the Merge Gate. It never reviews its own work.
+- **Gardener** audits `tencirlab/` as a whole and suggests: it opens at most three issues, assigned to the bot, for the consolidations most worth doing, and writes the weekly journal, which it merges like a queue task's branch. It implements none of what it finds, runs no reproduction, and triages or reviews nothing. `.agents/skills/gardener/SKILL.md` is the procedure.
 
 A draft pull request is not reviewed or merged, and only its author changes its draft state. An issue referenced by an open draft pull request is left to that pull request (step 2 of `.agents/skills/triage/SKILL.md`, and the [Follow-up Sweep](#follow-up-sweep)) and the pull request is reviewed once its author marks it ready.
 
@@ -107,9 +108,9 @@ queue. When a task that works on an issue ends, its issue is closed, has an open
 referencing it, or is unassigned with the reason in a comment; a triage task ends with the issue
 assigned to the bot, assigned to its opener, waiting for the opener's answer, or closed.
 
-Runs that are not started for one item, the daily paper selection and the follow-up sweep, follow
-their own sections. Anyone, human or agent, reads where an issue stands from its labels, assignees,
-and comments, not from memory.
+Runs that are not started for one item, the daily paper selection, the follow-up sweep, and the
+weekly gardener, follow their own sections or skills. Anyone, human or agent, reads where an issue
+stands from its labels, assignees, and comments, not from memory.
 
 ### Triage
 
@@ -177,7 +178,8 @@ Who Works on It applies instead of the rules below.
   it, so an answer that arrives late does not leave the issue waiting.
 - Missing information, unanswered for 14 days: close it and say it can be reopened.
 - Assigned to the bot: leave it; the runtime hands it out. An issue the bot opened is worked on in the
-  task that opened it; it joins the queue only once no task of the project can be on it.
+  task that opened it; it joins the queue only once no task of the project can be on it. The
+  gardener's issues are the exception: it never works on them, so they join the queue when opened.
 
 ## External Pull Requests
 

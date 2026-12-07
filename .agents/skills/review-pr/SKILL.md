@@ -16,7 +16,7 @@ What you are given sets the mode (Roles in `docs/autonomy.md`):
 | | Mode A: our own branch | Mode B: an external ready pull request |
 |---|---|---|
 | Given | a branch, its base (normally `origin/main`), and a report path | a pull request number |
-| Author | the queue task that wrote the branch | a contributor other than the bot |
+| Author | the task that wrote the branch: a queue task, or a gardener run | a contributor other than the bot |
 | Your review goes | to the report path, nowhere else | onto the pull request, as a GitHub review |
 | On GitHub you | do nothing: no review, comment, push, or merge | review, comment, request changes, check the author's fixes, and merge |
 | Who merges | the author, after posting your report | you, under the Merge Gate |

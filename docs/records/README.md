@@ -24,7 +24,7 @@ Write a decision record when a choice has lasting consequences: adding a depende
 
 ## Journal
 
-Each week the gardener run writes one entry: reproductions merged or blocked, component changes, size and reuse trends, CI health, upstream pull requests, usage against the budget, and anything the owner should know. It links to the pull requests and decisions of that week.
+Each week the gardener run writes one entry, `YYYY-Www.md` after the ISO week it falls in: reproductions merged or blocked, component changes, size and reuse trends, CI health, upstream pull requests, usage against the budget, and anything the owner should know. It links to the pull requests and decisions of that week. The run's procedure is `.agents/skills/gardener/SKILL.md`.
 
 ## What Is Not Recorded Here
 
