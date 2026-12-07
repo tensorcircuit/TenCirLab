@@ -76,3 +76,44 @@ def return_probability(
 
     _, values = jax.lax.scan(probability, None, blocks, unroll=2)
     return values.reshape(-1)[: times.size]
+
+
+def euler_decay_steps(
+    rates: jax.Array, weight_ratios: jax.Array, threshold: float
+) -> tuple[jax.Array, jax.Array]:
+    """
+    Return the first step meeting a target weight ratio and the minimax step size.
+
+    Each positive rate describes the decay of a competing amplitude relative to
+    the target. Its initial squared-amplitude ratio is the matching entry in
+    weight_ratios. The target itself is omitted from both arrays.
+    """
+    step = 2 / (rates.min() + rates.max())
+    scaled = step * rates
+    log_multiplier = jnp.log1p(-jnp.minimum(scaled, 2 - scaled))
+    log_ratio = jnp.log(jnp.maximum(weight_ratios / threshold, 1))
+    counts = jnp.ceil(log_ratio / (-2 * log_multiplier))
+    return jnp.max(jnp.where(log_ratio > 0, jnp.maximum(counts, 1), 0)), step
+
+
+def perturbative_basis_state(
+    diagonal: jax.Array,
+    rows: jax.Array,
+    columns: jax.Array,
+    couplings: jax.Array,
+    target: float,
+    resonance_limit: float,
+) -> jax.Array:
+    """
+    Choose the basis index with second-order energy closest to target.
+
+    Supply the diagonal and off-diagonal COO entries of a real Hermitian
+    matrix. Prefer states whose largest first-order mixing magnitude is at most
+    resonance_limit. If the entire basis is resonant, minimize detuning over it.
+    """
+    mixing = couplings / (diagonal[rows] - diagonal[columns])
+    correction = jnp.zeros_like(diagonal).at[rows].add(couplings * mixing)
+    resonance = jnp.zeros_like(diagonal).at[rows].max(jnp.abs(mixing))
+    eligible = resonance <= resonance_limit
+    detuning = jnp.abs(diagonal + correction - target)
+    return jnp.argmin(jnp.where(eligible | ~eligible.any(), detuning, jnp.inf))

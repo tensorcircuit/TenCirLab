@@ -5,7 +5,12 @@ import jax.numpy as jnp
 import numpy as np
 from scipy.linalg import expm
 
-from tencirlab.spectral import CyclicBasis, return_probability
+from tencirlab.spectral import (
+    CyclicBasis,
+    euler_decay_steps,
+    perturbative_basis_state,
+    return_probability,
+)
 
 
 def test_cyclic_projector_short_orbits():
@@ -63,3 +68,33 @@ def test_return_probability_batched_gap_gradient():
     phase = np.asarray(gaps)[:, None] * times
     expected = -2 * 0.25 * 0.75 * np.sum(times * np.sin(phase), axis=1)
     np.testing.assert_allclose(gradient, expected, atol=2e-6, rtol=1e-6)
+
+
+def test_euler_step_count_matches_direct_amplitude_evolution():
+    rates = np.array([0.02, 0.3, 1.0])
+    initial = np.array([0.3, 0.2, 0.1])
+    threshold = 1e-6
+    steps, step_size = jax.jit(euler_decay_steps)(rates, initial, threshold)
+    amplitudes = np.sqrt(initial)
+    count = 0
+    while np.max(amplitudes**2) > threshold:
+        amplitudes *= 1 - float(step_size) * rates
+        count += 1
+    assert int(steps) == count
+
+
+def test_perturbative_basis_state_matches_dense_estimates():
+    hamiltonian = np.array([[0.1, 0.3, 0.0], [0.3, 0.5, 0.2], [0.0, 0.2, -0.25]])
+    diagonal = hamiltonian.diagonal()
+    rows, cols = np.nonzero(hamiltonian - np.diag(diagonal))
+    actual = jax.jit(perturbative_basis_state)(
+        diagonal, rows, cols, hamiltonian[rows, cols], 0.0, 0.5
+    )
+    energies = diagonal.copy()
+    allowed = np.ones(3, dtype=bool)
+    for row, col in zip(rows, cols):
+        coupling = hamiltonian[row, col]
+        mixing = coupling / (diagonal[row] - diagonal[col])
+        energies[row] += coupling * mixing
+        allowed[row] &= abs(mixing) <= 0.5
+    assert int(actual) == np.argmin(np.where(allowed, np.abs(energies), np.inf))
