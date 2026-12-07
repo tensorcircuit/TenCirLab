@@ -79,6 +79,11 @@ def affected(base):
         text=True,
         check=True,
     ).stdout.split()
+    return select(changed)
+
+
+def select(changed):
+    """Reproductions affected by the changed paths, relative to the root."""
     folders = set()
     modules = set()
     for name in changed:
