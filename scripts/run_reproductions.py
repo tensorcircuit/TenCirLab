@@ -9,12 +9,15 @@ runs in the original folder with access to the published outputs/.
     python scripts/run_reproductions.py               # all reproductions
     python scripts/run_reproductions.py --base REF    # those affected since REF
 
-A reproduction is affected when its folder changed. Every reproduction is
-affected when anything outside reproductions/, docs/, and .github/ changed,
-since that covers tencirlab/, scripts/, and the dependencies.
+A reproduction is affected when its folder changed, or when a changed
+tencirlab/ module is one it imports, directly or through other tencirlab/
+modules. Changes to docs/, tests/, .github/, and .agents/ affect none. Any
+other change, such as tencirlab/__init__.py, scripts/, or pyproject.toml,
+affects every reproduction.
 """
 
 import argparse
+import ast
 import shutil
 import subprocess
 import sys
@@ -31,12 +34,15 @@ from check_meta import (
     TEMPORARY_EXEMPTIONS,
     has_cold_run_reference,
     reproduction_dirs,
+    tencirlab_imports,
     tracked_files,
 )
 
 NO_EFFECT = (
     "docs/",
+    "tests/",
     ".github/",
+    ".agents/",
     "README.md",
     "AGENTS.md",
     "CLAUDE.md",
@@ -44,23 +50,57 @@ NO_EFFECT = (
 )
 
 
+def package_imports(path):
+    """tencirlab modules imported by a module of the package."""
+    found = tencirlab_imports(path)
+    for node in ast.walk(ast.parse(path.read_text())):
+        if isinstance(node, ast.ImportFrom) and node.level == 1:
+            names = [node.module] if node.module else [a.name for a in node.names]
+            found.update(f"tencirlab.{name}" for name in names)
+    return found
+
+
+def dependencies(folder, graph):
+    """tencirlab modules a reproduction imports, directly or transitively."""
+    todo = set().union(*(tencirlab_imports(p) for p in folder.rglob("*.py")))
+    seen = set()
+    while todo:
+        name = todo.pop()
+        seen.add(name)
+        todo |= graph.get(name, set()) - seen
+    return seen
+
+
 def affected(base):
     changed = subprocess.run(
-        ["git", "diff", "--name-only", f"{base}...HEAD"],
+        ["git", "diff", "--name-only", "--no-renames", f"{base}...HEAD"],
         cwd=ROOT,
         capture_output=True,
         text=True,
         check=True,
     ).stdout.split()
     folders = set()
+    modules = set()
     for name in changed:
-        parts = Path(name).parts
-        if parts[0] == "reproductions":
-            if len(parts) > 2:
-                folders.add(REPRO / parts[1])
+        path = Path(name)
+        if path.parts[0] == "reproductions":
+            if len(path.parts) > 2:
+                folders.add(REPRO / path.parts[1])
+        elif path.parent == Path("tencirlab") and path.suffix == ".py":
+            if path.stem == "__init__":
+                return reproduction_dirs()
+            modules.add(f"tencirlab.{path.stem}")
         elif not name.startswith(NO_EFFECT):
             return reproduction_dirs()
-    return [f for f in reproduction_dirs() if f in folders]
+    graph = {
+        f"tencirlab.{p.stem}": package_imports(p)
+        for p in (ROOT / "tencirlab").glob("*.py")
+    }
+    return [
+        f
+        for f in reproduction_dirs()
+        if f in folders or modules & dependencies(f, graph)
+    ]
 
 
 def cold_copy(folder, target):

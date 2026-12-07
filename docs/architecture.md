@@ -160,7 +160,7 @@ The design targets the paper's scale whatever scale is run; see [Paper Scale](..
 
 | Job | Trigger | Runs |
 |---|---|---|
-| `ci` | every pull request and push to `main` | `black --check`, `pylint`, `pytest tests/`, metadata check, size budget, folder contents, and at `--scale test`, cold, every reproduction that imports a changed module (all of them when shared code changes broadly), with its `verify.py` |
+| `ci` | every pull request and push to `main` | `black --check`, `pylint`, `pytest tests/`, metadata check, size budget, folder contents, and at `--scale test`, cold, every reproduction whose folder changed or that imports a changed `tencirlab/` module, directly or through other modules (all of them when `tencirlab/__init__.py`, `scripts/`, or the dependencies change), with its `verify.py` |
 | `nightly` | schedule | every reproduction at `--scale test`, cold, and every `verify.py`, against that day's `tensorcircuit-nightly`; opens an issue on failure |
 | `site` | every pull request (build only) and push to `main` | build the website with `--strict`; publish it on push to `main` |
 | full rerun | weekly, on a maintainer GPU machine, from `main` only | every reproduction at `default` scale, compared against the stored numerical outputs |
