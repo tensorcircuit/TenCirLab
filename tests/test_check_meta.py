@@ -14,7 +14,8 @@ def test_import_errors(tmp_path):
     (package / "x.py").write_text('"""Mentions 2020_a in prose."""\nimport main\n')
     (a / "main.py").write_text('import figures\nimport helper\nPATH = "../2021_b"\n')
     (a / "figures.py").write_text("")
-    (b / "main.py").write_text("")
+    # An output name that only starts with another folder's name is fine.
+    (b / "main.py").write_text('OUT = "2020_a_comparison.npz"\n')
     (b / "helper.py").write_text("")
     assert import_errors(package, [a, b]) == [
         "tencirlab/x.py: imports main",

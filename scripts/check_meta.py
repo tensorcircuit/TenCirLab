@@ -93,8 +93,9 @@ def import_errors(package, folders):
     Imports that do not go downward: the package reaching a reproduction, or a
     reproduction reaching another. Folder names start with a digit, so the
     routes are the reproductions package, a module name defined only in
-    another folder, and a string naming another folder, as in a path.
-    Docstrings and other bare string statements are prose and not checked.
+    another folder, and a string with another folder's name as a path or
+    dotted-module component. Docstrings and other bare string statements are
+    prose and not checked.
     """
     modules = {f: {p.stem for p in f.rglob("*.py")} for f in folders}
     errors = []
@@ -105,21 +106,17 @@ def import_errors(package, folders):
         for path in sorted(own.rglob("*.py")):
             nodes = list(ast.walk(ast.parse(path.read_text())))
             prose = {id(n.value) for n in nodes if isinstance(n, ast.Expr)}
-            names, strings = set(), []
+            names, parts = set(), set()
             for node in nodes:
                 if isinstance(node, ast.Import):
                     names.update(a.name.split(".")[0] for a in node.names)
                 elif isinstance(node, ast.ImportFrom) and node.level == 0:
                     names.add(node.module.split(".")[0])
                 elif isinstance(node, ast.Constant) and id(node) not in prose:
-                    strings.append(str(node.value))
+                    parts.update(re.split(r"[/\\.]", str(node.value)))
             rel = path.relative_to(package.parent)
             errors += [f"{rel}: imports {name}" for name in sorted(names & foreign)]
-            errors += [
-                f"{rel}: refers to {f.name}"
-                for f in others
-                if any(f.name in text for text in strings)
-            ]
+            errors += [f"{rel}: refers to {f.name}" for f in others if f.name in parts]
     return errors
 
 
