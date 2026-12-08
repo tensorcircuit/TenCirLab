@@ -88,8 +88,11 @@ def select(changed):
             modules.add(module_name(path))
         elif not name.startswith(NO_EFFECT):
             return reproduction_dirs()
-    # Importing a module also runs the __init__.py of its subpackage.
     package = package_modules()
+    # Imports of a deleted module no longer resolve to it.
+    if modules - package.keys():
+        return reproduction_dirs()
+    # Importing a module also runs the __init__.py of its subpackage.
     graph = {
         name: tencirlab_imports(path) | ({name.rpartition(".")[0]} & package.keys())
         for name, path in package.items()

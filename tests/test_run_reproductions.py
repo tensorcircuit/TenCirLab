@@ -22,3 +22,7 @@ def test_component_change_selects_importers():
 def test_tests_only_and_shared_changes():
     assert not names(["tests/test_vmc.py", "docs/vision.md"])
     assert len(select(["tencirlab/__init__.py"])) == len(reproduction_dirs())
+
+
+def test_deleted_module_selects_all():
+    assert len(select(["tencirlab/vmc/removed.py"])) == len(reproduction_dirs())
