@@ -116,7 +116,7 @@ contributors: ["tensorcircuit-bot"]  # GitHub accounts that wrote the reproducti
 
 `contributors` is the GitHub account of whoever wrote the reproduction: the original authors' accounts for a migration (such as `QingyunQian` or `Wow-01`), the authors' own accounts for an external contribution, and `tensorcircuit-bot` for one the maintaining agents wrote from scratch. It is separate from the paper's `authors`, and the website shows it on the reproduction's gallery card.
 
-`scripts/check_meta.py` checks the taxonomy keys, component imports, output declarations, folder contents, reference declarations, and line counts.
+`scripts/check_meta.py` checks the taxonomy keys, component imports, output declarations, folder contents, reference declarations, and line counts. Across the repository it checks that imports only go downward and that no tracked file contains a local home-directory path.
 
 - `status` is honest. `reproduced` means quantitative agreement on the targets at the declared scale and a design that meets [Paper Scale](#paper-scale). Use `partial` when a target is missing or disagrees, or when there is an algorithm gap. Use `qualitative` when the result supports only agreement in trends. GPU timing and the reference budget are independent of status.
 - Single output files stay below 2 MB. Prefer PNG or WebP for figures and compressed `.npz` or `.json` for data, so the weekly rerun can compare numbers.

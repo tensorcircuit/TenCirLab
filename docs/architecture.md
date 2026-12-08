@@ -12,7 +12,7 @@ tencirlab/                         reusable components
 TensorCircuit-NG (nightly), TensorNetwork-NG, TenCirPauli, JAX, Optax, ...
 ```
 
-- Imports only go downward. A component never imports from `reproductions/`; one reproduction never imports from another.
+- Imports only go downward. A component never imports from `reproductions/`; one reproduction never imports from another or refers to another's folder. `scripts/check_meta.py` checks both.
 - Only public APIs of TensorCircuit-NG, TensorNetwork-NG, and TenCirPauli are used: no private names, monkey-patching, or vendored copies.
 - An upstream bug or gap is worked around in one place in `tencirlab/`, with a link to the upstream issue or pull request, and the workaround is removed once the fix lands in the nightly build.
 
@@ -160,7 +160,7 @@ The design targets the paper's scale whatever scale is run; see [Paper Scale](..
 
 | Job | Trigger | Runs |
 |---|---|---|
-| `ci` | every pull request and push to `main` | `black --check`, `pylint`, `pytest tests/`, metadata check, size budget, folder contents, and at `--scale test`, cold, every reproduction whose folder changed or that imports a changed `tencirlab/` module, directly or through other modules (all of them when `tencirlab/__init__.py`, `scripts/`, or the dependencies change), with its `verify.py` |
+| `ci` | every pull request and push to `main` | `black --check`, `pylint`, `pytest tests/`, metadata check, size budget, folder contents, import direction, local home-directory paths in tracked files, and at `--scale test`, cold, every reproduction whose folder changed or that imports a changed `tencirlab/` module, directly or through other modules (all of them when `tencirlab/__init__.py`, `scripts/`, or the dependencies change), with its `verify.py` |
 | `nightly` | schedule | every reproduction at `--scale test`, cold, and every `verify.py`, against that day's `tensorcircuit-nightly`; opens an issue on failure |
 | `site` | every pull request (build only) and push to `main` | build the website with `--strict`; publish it on push to `main` |
 | full rerun | weekly, on a maintainer GPU machine, from `main` only | every reproduction at `default` scale, compared against the stored numerical outputs |

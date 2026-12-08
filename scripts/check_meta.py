@@ -1,11 +1,13 @@
 """
 Check every reproductions/*/meta.yaml against taxonomy.yaml, the code, the
-folder contents, and the size budget in docs/architecture.md. Prints the
-counted and plotting lines per reproduction.
+folder contents, and the size budget in docs/architecture.md; check that
+imports only go downward and that no tracked file holds a local home-directory
+path. Prints the counted and plotting lines per reproduction.
 """
 
 import ast
 import io
+import re
 import subprocess
 import sys
 import tokenize
@@ -39,6 +41,8 @@ SIZE_LIMIT = 400
 MAX_OUTPUT_BYTES = 2 * 1024 * 1024
 MODULES = {"main.py", "figures.py", "verify.py"}
 FILES = MODULES | {"meta.yaml", "README.md"}
+# A path under a home directory, but not a path segment inside a URL.
+HOME_PATH = re.compile(rb"(?<![\w.-])/(?:Users|home)/")
 # Files that predate the folder rules in docs/architecture.md. These paths
 # also remain available in cold runs. Entries are only ever removed.
 TEMPORARY_EXEMPTIONS = {
@@ -82,6 +86,55 @@ def tencirlab_imports(path):
             if node.module == "tencirlab":
                 found.update(f"tencirlab.{a.name}" for a in node.names)
     return {m for m in found if m.startswith("tencirlab.")}
+
+
+def import_errors(package, folders):
+    """
+    Imports that do not go downward: the package reaching a reproduction, or a
+    reproduction reaching another. Folder names start with a digit, so the
+    routes are the reproductions package, a module name defined only in
+    another folder, and a string naming another folder, as in a path.
+    Docstrings and other bare string statements are prose and not checked.
+    """
+    modules = {f: {p.stem for p in f.rglob("*.py")} for f in folders}
+    errors = []
+    for own in [package, *folders]:
+        others = [f for f in folders if f != own]
+        foreign = {"reproductions"}.union(*(modules[f] for f in others))
+        foreign -= modules.get(own, set())
+        for path in sorted(own.rglob("*.py")):
+            nodes = list(ast.walk(ast.parse(path.read_text())))
+            prose = {id(n.value) for n in nodes if isinstance(n, ast.Expr)}
+            names, strings = set(), []
+            for node in nodes:
+                if isinstance(node, ast.Import):
+                    names.update(a.name.split(".")[0] for a in node.names)
+                elif isinstance(node, ast.ImportFrom) and node.level == 0:
+                    names.add(node.module.split(".")[0])
+                elif isinstance(node, ast.Constant) and id(node) not in prose:
+                    strings.append(str(node.value))
+            rel = path.relative_to(package.parent)
+            errors += [f"{rel}: imports {name}" for name in sorted(names & foreign)]
+            errors += [
+                f"{rel}: refers to {f.name}"
+                for f in others
+                if any(f.name in text for text in strings)
+            ]
+    return errors
+
+
+def home_path_lines(data):
+    return [data.count(b"\n", 0, m.start()) + 1 for m in HOME_PATH.finditer(data)]
+
+
+def home_path_errors():
+    errors = []
+    for path in sorted(tracked_files(ROOT)):
+        errors += [
+            f"{path.relative_to(ROOT)}:{line}: local home-directory path"
+            for line in home_path_lines(path.read_bytes())
+        ]
+    return errors
 
 
 def counted_lines(path):
@@ -245,6 +298,9 @@ def main():
         for error in check(folder, taxonomy):
             print(f"{folder.name}: {error}")
             failed = True
+    for error in import_errors(ROOT / "tencirlab", folders) + home_path_errors():
+        print(error)
+        failed = True
     print(f"checked {len(folders)} reproductions")
     sys.exit(1 if failed else 0)
 
