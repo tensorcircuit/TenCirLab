@@ -17,6 +17,8 @@ from pathlib import Path
 import yaml
 from mkdocs.structure.files import File  # pylint: disable=import-error
 
+from check_meta import package_modules
+
 ROOT = Path(__file__).resolve().parent.parent
 REPO = "https://github.com/tensorcircuit/TenCirLab"
 # repository path -> site path, in navigation order
@@ -93,6 +95,10 @@ def link(target, page):
     return posixpath.relpath(target, posixpath.dirname(page) or ".")
 
 
+def component_page(name):
+    return f"components/{name.removeprefix('tencirlab.').replace('.', '/')}.md"
+
+
 def load():
     taxonomy = yaml.safe_load((ROOT / "reproductions/taxonomy.yaml").read_text())
     taxonomy["components"] = {}
@@ -105,19 +111,14 @@ def load():
         meta["page"] = f"reproductions/{folder.name}/index.md"
         reproductions.append(meta)
     components = []
-    for path in sorted((ROOT / "tencirlab").iterdir()):
-        if path.suffix == ".py" and not path.name.startswith("_"):
-            source = path
-        elif (path / "__init__.py").exists():
-            source = path / "__init__.py"
-        else:
+    for name, source in package_modules().items():
+        if any(part.startswith("_") for part in name.split(".")):
             continue
-        name = f"tencirlab.{path.stem}"
         doc = ast.get_docstring(ast.parse(source.read_text())) or ""
         components.append(
             {
                 "name": name,
-                "page": f"components/{path.stem}.md",
+                "page": component_page(name),
                 "source": source.relative_to(ROOT).as_posix(),
                 "summary": " ".join(doc.split("\n\n")[0].split()),
             }
@@ -291,8 +292,7 @@ def reproduction(meta, taxonomy, records, mapping):
     out.append(
         "- Components: "
         + ", ".join(
-            f"[`{c}`]({link('components/' + c.split('.')[1] + '.md', page)})"
-            for c in meta["components"]
+            f"[`{c}`]({link(component_page(c), page)})" for c in meta["components"]
         )
     )
     if meta["features"]:

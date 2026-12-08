@@ -58,15 +58,38 @@ def is_plotting(path):
     return path.name == "figures.py"
 
 
+def module_name(rel):
+    """Dotted name of a module path relative to the root."""
+    parts = Path(rel).with_suffix("").parts
+    return ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
+
+
+def package_modules():
+    """Source file of every module and subpackage below tencirlab, by dotted name."""
+    paths = (ROOT / "tencirlab").rglob("*.py")
+    modules = {module_name(p.relative_to(ROOT)): p for p in paths}
+    del modules["tencirlab"]
+    return dict(sorted(modules.items()))
+
+
 def tencirlab_imports(path):
+    """
+    tencirlab modules a file under the root imports, by dotted name. `from a
+    import b` names a.b when that is a module and a otherwise. Relative imports
+    are resolved against the file's package.
+    """
+    modules = package_modules()
+    package = path.relative_to(ROOT).parent.parts
     found = set()
     for node in ast.walk(ast.parse(path.read_text())):
         if isinstance(node, ast.Import):
             found.update(a.name for a in node.names)
-        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
-            found.add(node.module)
-            if node.module == "tencirlab":
-                found.update(f"tencirlab.{a.name}" for a in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            base = list(package[: len(package) + 1 - node.level]) if node.level else []
+            module = ".".join(base + ([node.module] if node.module else []))
+            for a in node.names:
+                name = f"{module}.{a.name}"
+                found.add(name if name in modules else module)
     return {m for m in found if m.startswith("tencirlab.")}
 
 

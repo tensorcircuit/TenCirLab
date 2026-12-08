@@ -17,7 +17,6 @@ affects every reproduction.
 """
 
 import argparse
-import ast
 import shutil
 import subprocess
 import sys
@@ -33,6 +32,8 @@ from check_meta import (
     ROOT,
     TEMPORARY_EXEMPTIONS,
     has_cold_run_reference,
+    module_name,
+    package_modules,
     reproduction_dirs,
     tencirlab_imports,
     tracked_files,
@@ -48,16 +49,6 @@ NO_EFFECT = (
     "CLAUDE.md",
     "scripts/website.py",
 )
-
-
-def package_imports(path):
-    """tencirlab modules imported by a module of the package."""
-    found = tencirlab_imports(path)
-    for node in ast.walk(ast.parse(path.read_text())):
-        if isinstance(node, ast.ImportFrom) and node.level == 1:
-            names = [node.module] if node.module else [a.name for a in node.names]
-            found.update(f"tencirlab.{name}" for name in names)
-    return found
 
 
 def dependencies(folder, graph):
@@ -91,15 +82,17 @@ def select(changed):
         if path.parts[0] == "reproductions":
             if len(path.parts) > 2:
                 folders.add(REPRO / path.parts[1])
-        elif path.parent == Path("tencirlab") and path.suffix == ".py":
-            if path.stem == "__init__":
-                return reproduction_dirs()
-            modules.add(f"tencirlab.{path.stem}")
+        elif name == "tencirlab/__init__.py":
+            return reproduction_dirs()
+        elif path.parts[0] == "tencirlab" and path.suffix == ".py":
+            modules.add(module_name(path))
         elif not name.startswith(NO_EFFECT):
             return reproduction_dirs()
+    # Importing a module also runs the __init__.py of its subpackage.
+    package = package_modules()
     graph = {
-        f"tencirlab.{p.stem}": package_imports(p)
-        for p in (ROOT / "tencirlab").glob("*.py")
+        name: tencirlab_imports(path) | ({name.rpartition(".")[0]} & package.keys())
+        for name, path in package.items()
     }
     return [
         f

@@ -84,7 +84,7 @@ tags:                      # 2-4 keys from taxonomy.yaml
   - "many-body-physics"
 features:                  # upstream capabilities used, keys from taxonomy.yaml
   - "jit"
-components:                # tencirlab modules imported by the code; checked by CI
+components:                # tencirlab modules imported by the code, by dotted name; checked by CI
   - "tencirlab.nqs"
 status: "reproduced"       # reproduced | partial | qualitative
 scales:

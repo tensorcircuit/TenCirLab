@@ -72,9 +72,10 @@ tags:
     label: "Quantum Chemistry"
     aliases: ["molecular simulation", "electronic structure"]
 
-# Upstream capabilities the code actually exercises. Claim a feature
-# only if the corresponding API appears in the code; this list doubles as a
-# reverse index from physics problem to TC-NG API.
+# Upstream capabilities the code actually exercises: TensorCircuit-NG APIs and
+# the JAX transformations, which the code calls directly. Claim a feature only
+# if the corresponding API appears in the code; this list doubles as a reverse
+# index from physics problem to upstream API.
 features:
   circuit:
     label: "Circuit Simulation"
@@ -99,16 +100,16 @@ features:
     api: "tc.AnalogCircuit, tc.timeevol"
   jit:
     label: "JIT"
-    api: "tc.backend.jit"
+    api: "jax.jit"
   vmap:
     label: "Vectorization"
-    api: "tc.backend.vmap"
+    api: "jax.vmap"
   scan:
     label: "Scan"
-    api: "tc.backend.scan"
+    api: "jax.lax.scan"
   autodiff:
     label: "Automatic Differentiation"
-    api: "tc.backend.grad, tc.backend.value_and_grad"
+    api: "jax.grad, jax.value_and_grad"
   contractor:
     label: "Custom Contractor"
     api: "tc.set_contractor, tc.contractor"

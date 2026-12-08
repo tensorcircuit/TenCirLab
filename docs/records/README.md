@@ -12,7 +12,7 @@ docs/records/
 └── journal/        YYYY-Www.md           one per week
 ```
 
-Numbers are sequential within each folder and never reused.
+Numbers are sequential within each folder and never reused. A new decision takes the next free number when it is written. Concurrent branches can pick the same one without a Git conflict, so after the rebase before merging, renumber the record and its links if `main` has taken the number meanwhile.
 
 ## Change Records
 
