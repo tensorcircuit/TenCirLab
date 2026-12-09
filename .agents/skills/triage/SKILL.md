@@ -43,7 +43,8 @@ and why, unless the step's action already is that comment.
    TensorCircuit-NG and close it; stop.
 7. `bug`: reproduce it, then take exactly one of these and stop:
    - it affects the main path: assign the opener if they ticked "I plan to open the pull request for
-     this myself", otherwise assign the bot to queue the fix, without asking; do not fix it here;
+     this myself" or said so in the issue; otherwise assign the bot to queue the fix, without asking;
+     do not fix it here;
    - it does not: close it with the reason;
    - it cannot be reproduced from what is given: ask once for what is missing, and leave it unassigned.
 8. `paper-request`, `proposal`, `component`: judge it, a `paper-request` by the selection criteria,

@@ -29,8 +29,8 @@ Read `AGENTS.md`, `docs/architecture.md`, and `docs/autonomy.md` once if you hav
 
 - Check open issues and pull requests so two tasks do not work on the same paper.
 - Take an existing `paper-request` issue only when it is unassigned, no open pull request references it, and the
-  bot's question to the opener ("Do you plan to open a pull request?") is answered no or 7 days old; otherwise
-  leave it. Use that issue, or open one: the target figure or table, the paper's scale and the compute it reports, the planned default scale, and the computational units you expect (step 3).
+  bot's question to the opener ("Do you plan to open a pull request?") is answered no or 7 days old, or the
+  follow-up sweep has released the opener's expired claim; otherwise leave it. Use that issue, or open one: the target figure or table, the paper's scale and the compute it reports, the planned default scale, and the computational units you expect (step 3).
 - Comment on the issue when you start, so anyone reading the issue knows a session is on it; see
   `docs/autonomy.md` for the rest of the issue rules.
 

@@ -133,8 +133,8 @@ deciding, and when to stop. This list states the rule; the skill is the procedur
    the issue to that pull request.
 2. Do not work on an issue assigned to someone else.
 3. `bug`: reproduce it. If it affects the main path, assign the opener if they ticked the template's
-   box saying they will open the pull request, otherwise assign the bot to queue the fix, without
-   asking; do not fix it in a triage task. Otherwise close it with the reason. If it cannot be
+   box saying they will open the pull request or said so in the issue; otherwise assign the bot to
+   queue the fix, without asking; do not fix it in a triage task. Otherwise close it with the reason. If it cannot be
    reproduced from what is given, ask once for what is missing.
 4. `paper-request`, `proposal`, `component`: judge it, a `paper-request` by the selection criteria in
    reproductions/README.md, the others against vision.md and architecture.md.
@@ -174,9 +174,10 @@ Who Works on It applies instead of the rules below.
 
 - The bot's question about who opens the pull request, unanswered for 7 days: continue with step 4.
 - Assigned to someone else, with no referencing pull request and no activity for 14 days: comment once
-  to ask. After 7 more days, remove the assignee and reassign it as in step 4, crediting them in the
-  comment, or unassign it if it is no longer worth doing. A released `paper-request` that is still
-  worth doing goes to the daily paper selection, which needs it unassigned.
+  to ask. After 7 more days, remove the assignee, crediting them in the comment, and do not apply
+  step 4 again, since a ticked box or an earlier yes would assign them back. If it is still worth
+  doing, assign the bot, except a `paper-request`, which stays unassigned and is released to the daily
+  paper selection by that comment; if it is no longer worth doing, leave it unassigned.
 - A reply to the bot's question on an issue, whether or not it is in the sweep's list: apply step 4 to
   it, so an answer that arrives late does not leave the issue waiting.
 - Missing information, unanswered for 14 days: close it and say it can be reopened.
@@ -220,7 +221,7 @@ Open a pull request to TensorCircuit-NG only when the capability belongs to its 
 - One new reproduction is started each working day; at most two are in progress at once.
 - New reproductions start only from the daily paper selection. It takes an open `paper-request` issue
   that is unassigned, has no open pull request referencing it, and is cleared: the opener said they
-  would not open a pull request, the bot's question went 7 days unanswered, or the opener confirmed
-  the bot should do it. An issue still waiting for the opener's answer is not selected.
+  would not open a pull request, the bot's question went 7 days unanswered, the opener confirmed the
+  bot should do it, or the sweep released an expired claim. An issue still waiting for the opener's answer is not selected.
 - A reproduction gets at most three working days of agent time. When the limit is reached, merge any component work that passes the gate, record the blocker in an issue labelled `blocked`, and move on. An honestly labelled partial result is acceptable.
 - Model usage and compute have a monthly budget set by the owner. When usage approaches it, slow down to one new reproduction every other working day and say so in the weekly journal.
