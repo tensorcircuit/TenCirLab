@@ -7,7 +7,6 @@ tags: ["variational-algorithm", "quantum-algorithm", "many-body-physics"]
 features: ["pauli-operator"]
 components:
   - tencirlab.commutator_circuits
-  - tencirlab.reproduction_io
   - tencirlab.shift_invert
   - tencirlab.spectral
 status: "reproduced"

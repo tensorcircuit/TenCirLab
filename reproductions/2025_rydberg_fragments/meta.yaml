@@ -5,7 +5,7 @@ year: 2025
 authors: ["Luheng Zhao", "Prithvi Raj Datla", "Weikun Tian", "Mohammad Mujahid Aliyu", "Huanqian Loh"]
 tags: [many-body-physics, classical-simulation, entanglement]
 features: [analog, jit, scan]
-components: [tencirlab.entanglement, tencirlab.reproduction_io, tencirlab.rydberg]
+components: [tencirlab.entanglement, tencirlab.rydberg]
 contributors: ["QingyunQian"]
 status: partial
 budget_note: >-

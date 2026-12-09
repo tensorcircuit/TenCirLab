@@ -5,7 +5,7 @@ year: 2025
 authors: ["Rui-An Chang", "Harshank Shrotriya", "Wen Wei Ho", "Matteo Ippoliti"]
 tags: [many-body-physics, random-circuit]
 features: [circuit, jit]
-components: [tencirlab.projected_ensembles, tencirlab.random_circuits, tencirlab.reproduction_io]
+components: [tencirlab.projected_ensembles, tencirlab.random_circuits]
 status: reproduced
 scales:
   test: {device: cpu, runtime: "7 s", memory: "922 MiB peak RSS"}

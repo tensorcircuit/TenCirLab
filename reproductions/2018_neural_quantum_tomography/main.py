@@ -17,7 +17,7 @@ import tensorcircuit as tc
 
 from figures import plot_results
 from tencirlab import mps_sampling, rbm, tomography
-from tencirlab.reproduction_io import add_output_argument, output_directory
+from tencirlab._reproduction_io import add_output_argument, output_directory
 
 SCALES = {
     "test": {

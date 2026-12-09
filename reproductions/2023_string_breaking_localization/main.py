@@ -19,7 +19,7 @@ from scipy.optimize import minimize, minimize_scalar
 from scipy.sparse import csr_matrix
 
 from figures import plot_graph, plot_impurity
-from tencirlab.reproduction_io import add_output_argument, output_directory
+from tencirlab._reproduction_io import add_output_argument, output_directory
 from tencirlab.spectral import CyclicBasis, return_probability
 
 SCALES = {

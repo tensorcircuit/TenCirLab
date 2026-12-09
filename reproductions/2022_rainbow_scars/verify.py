@@ -19,7 +19,7 @@ from main import (  # pylint: disable=no-name-in-module
     xyz_hamiltonian,
 )
 from tencirlab.dynamics import pauli_action
-from tencirlab.reproduction_io import add_output_argument, output_directory
+from tencirlab._reproduction_io import add_output_argument, output_directory
 
 ROOT = Path(__file__).resolve().parent
 

@@ -5,7 +5,7 @@ year: 2026
 authors: ["Fabian Ballar Trigueros", "José Antonio Marín Guzmán"]
 tags: [quantum-error-correction, open-quantum-system, random-circuit]
 features: [stabilizer, density-matrix, noise, expectation, jit, vmap]
-components: [tencirlab.magic, tencirlab.reproduction_io, tencirlab.stabilizer_codes]
+components: [tencirlab.magic, tencirlab.stabilizer_codes]
 contributors: ["QingyunQian"]
 status: partial
 scales:

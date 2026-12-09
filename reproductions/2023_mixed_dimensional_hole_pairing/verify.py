@@ -18,7 +18,7 @@ from main import (  # pylint: disable=no-name-in-module
     spin_sums,
 )
 from tencirlab import thermal_mps
-from tencirlab.reproduction_io import add_output_argument, output_directory
+from tencirlab._reproduction_io import add_output_argument, output_directory
 
 REFERENCE = Path(__file__).resolve().parent / "reference"
 

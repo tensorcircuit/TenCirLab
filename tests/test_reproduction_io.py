@@ -4,7 +4,7 @@ from argparse import ArgumentParser
 
 import pytest
 
-from tencirlab.reproduction_io import add_output_argument, output_directory
+from tencirlab._reproduction_io import add_output_argument, output_directory
 
 
 @pytest.mark.parametrize(

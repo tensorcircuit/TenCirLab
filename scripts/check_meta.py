@@ -72,6 +72,11 @@ def package_modules():
     return dict(sorted(modules.items()))
 
 
+def is_component(name):
+    """Whether a tencirlab module is a component rather than internal tooling."""
+    return not any(part.startswith("_") for part in name.split("."))
+
+
 def tencirlab_imports(path):
     """
     tencirlab modules a file under the root imports, by dotted name. `from a
@@ -259,6 +264,7 @@ def check(folder, taxonomy):
     plot_files = [p for p in py_files if is_plotting(p)]
     code_files = [p for p in py_files if not is_plotting(p)]
     imported = set().union(*(tencirlab_imports(p) for p in folder.rglob("*.py")))
+    imported = {m for m in imported if is_component(m)}
     if set(meta["components"]) != imported:
         errors.append(
             f"components {sorted(meta['components'])} do not match imports "

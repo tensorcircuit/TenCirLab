@@ -34,7 +34,7 @@ from tencirlab.measurement_instruments import (
 )
 from tencirlab.monitored_circuits import evolve, two_qubit_cliffords
 from tencirlab.projected_ensembles import projected_moment
-from tencirlab.reproduction_io import add_output_argument, output_directory
+from tencirlab._reproduction_io import add_output_argument, output_directory
 
 HERE = Path(__file__).resolve().parent
 

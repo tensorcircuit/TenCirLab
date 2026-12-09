@@ -1,0 +1,9 @@
+# 0016. Underscore Modules Are Internal, Not Components
+
+Date: 2026-12-09. Status: accepted.
+
+Pull request [#57](https://github.com/tensorcircuit/TenCirLab/pull/57) moved the `--out` option and output-directory resolution of every reproduction into `tencirlab.reproduction_io`. Because `scripts/check_meta.py` required `meta.yaml` `components` to equal a reproduction's `tencirlab.*` imports, and `scripts/website.py` published every non-underscore module as a component, this command-line helper became a component of every reproduction: it appeared in each `components` list, in the gallery's component filter, where it matched every card, and in the component reference beside the physics components ([#60](https://github.com/tensorcircuit/TenCirLab/issues/60)).
+
+The module is renamed `tencirlab._reproduction_io`, and the rule the website already applied becomes the rule for metadata as well: a module or subpackage of `tencirlab` whose dotted name has a part starting with an underscore is internal. `check_meta.py` leaves internal modules out of the imports it compares with `components`, and `website.py` uses the same predicate to leave them out of the component reference and the filters. Dependency tracking is unchanged: `run_reproductions.py` still follows imports of internal modules, so a change to `_reproduction_io` reruns every reproduction in CI. Internal modules keep their tests in `tests/`.
+
+The alternative was an explicit exclusion list shared by the two scripts. It keeps the public name, but it is a second place to update for every new helper, while the underscore already marks private names in Python and already meant "not a component" on the website. Shared helpers inside the package, such as a private layout helper used by several components, fall under the same rule without further changes.

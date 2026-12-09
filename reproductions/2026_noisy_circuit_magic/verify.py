@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import tensorcircuit as tc
 
-from tencirlab.reproduction_io import add_output_argument, output_directory
+from tencirlab._reproduction_io import add_output_argument, output_directory
 
 
 def rms(delta):

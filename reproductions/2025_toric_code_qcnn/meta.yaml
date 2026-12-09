@@ -5,7 +5,7 @@ year: 2025
 authors: ["Leon C. Sander", "Nathan A. McMahon", "Petr Zapletal", "Michael J. Hartmann"]
 tags: [quantum-machine-learning, quantum-error-correction, classification, matrix-product-state]
 features: [mps-circuit, sampling, jit]
-components: [tencirlab.mps_sampling, tencirlab.reproduction_io, tencirlab.toric_code]
+components: [tencirlab.mps_sampling, tencirlab.toric_code]
 contributors: ["QingyunQian"]
 status: partial
 scales:

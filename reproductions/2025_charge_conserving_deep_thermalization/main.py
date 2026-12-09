@@ -18,7 +18,7 @@ import tensorcircuit as tc
 from figures import plot_dynamics, plot_sweep
 from tencirlab import projected_ensembles as pe
 from tencirlab.random_circuits import brickwork_layer, charge_haar_gates
-from tencirlab.reproduction_io import add_output_argument, output_directory
+from tencirlab._reproduction_io import add_output_argument, output_directory
 
 DEPTHS = (1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 112, 128)
 SCALES = {

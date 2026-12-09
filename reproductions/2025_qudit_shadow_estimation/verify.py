@@ -8,7 +8,7 @@ import numpy as np
 import tensorcircuit as tc
 
 from tencirlab import qudit_shadows as qs
-from tencirlab.reproduction_io import add_output_argument, output_directory
+from tencirlab._reproduction_io import add_output_argument, output_directory
 
 jax.config.update("jax_enable_x64", True)
 tc.set_backend("jax")

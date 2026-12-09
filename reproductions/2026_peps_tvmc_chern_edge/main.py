@@ -22,7 +22,7 @@ from figures import plot
 from tencirlab.fermion import slater_amplitude, slater_sample
 from tencirlab.peps import BoundaryMPS, PEPS
 from tencirlab import vmc
-from tencirlab.reproduction_io import add_output_argument, output_directory
+from tencirlab._reproduction_io import add_output_argument, output_directory
 
 SCALES = {
     "test": {

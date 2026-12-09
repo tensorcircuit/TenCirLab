@@ -36,6 +36,8 @@ The root stays small. Documents go under `docs/`, grouped by purpose; working no
 
 The internal structure of `tencirlab/` is not fixed in advance. It grows with the reproductions and is reorganized whenever a better structure becomes clear; topics overlap, and the layout should follow how the code is actually reused rather than a predefined taxonomy. Agents decide the structure and record significant reorganizations as decisions in [records/](records/README.md).
 
+A module or subpackage whose name starts with an underscore is internal, not a component: shared tooling such as `tencirlab._reproduction_io`, the command-line output convention of every reproduction, or a helper that components share. It is tested like a component and CI still follows it as a dependency when choosing which reproductions to rerun, but `meta.yaml` `components`, the component reference, and the gallery's component filter leave it out ([decision 0016](records/decisions/0016-internal-modules.md)).
+
 ## Components
 
 ### Interface
@@ -123,7 +125,7 @@ python main.py --scale paper   # optional: the paper's full scale when it differ
 The design targets the paper's scale whatever scale is run; see [Paper Scale](../reproductions/README.md#paper-scale).
 
 - The scales are defined in one module-level dictionary `SCALES` at the top of `main.py`; each entry only sets parameters such as system size, sample counts, and steps. The code path is the same at every scale.
-- Use `tencirlab.reproduction_io` for the [shared output directory convention](../reproductions/README.md#scales). `default` writes to `outputs/`, `test` and `paper` write to the ignored `test_output/` and `paper_output/` respectively, and `--out DIR` overrides the destination. Non-default scales reject paths that resolve to or inside `outputs/`. CI runs the test scale [cold](#folder-contents) and writes to a temporary directory.
+- Use `tencirlab._reproduction_io` for the [shared output directory convention](../reproductions/README.md#scales). `default` writes to `outputs/`, `test` and `paper` write to the ignored `test_output/` and `paper_output/` respectively, and `--out DIR` overrides the destination. Non-default scales reject paths that resolve to or inside `outputs/`. CI runs the test scale [cold](#folder-contents) and writes to a temporary directory.
 - The `test` scale must exercise the full pipeline, including compilation, and finish in about a minute on a CI CPU.
 - `meta.yaml` declares the runtime and hardware of each scale.
 

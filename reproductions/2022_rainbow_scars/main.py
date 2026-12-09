@@ -22,7 +22,7 @@ import tensorcircuit as tc
 from figures import draw
 from tencirlab.dynamics import krylov_observations, pauli_action
 from tencirlab.entanglement import sector_renyi_entropies
-from tencirlab.reproduction_io import add_output_argument, output_directory
+from tencirlab._reproduction_io import add_output_argument, output_directory
 
 # Figure 3(d) uses steps of 0.025 through 0.2, then 0.05 through 0.5.
 DELTAS = np.concatenate((np.arange(9) / 40, np.arange(5, 11) / 20))

@@ -21,7 +21,7 @@ import tensorcircuit as tc
 
 from figures import draw
 from tencirlab.magic import RobustnessSolver
-from tencirlab.reproduction_io import add_output_argument, output_directory
+from tencirlab._reproduction_io import add_output_argument, output_directory
 from tencirlab.stabilizer_codes import (
     channel_paths,
     logical_pauli_sums,

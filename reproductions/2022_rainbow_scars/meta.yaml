@@ -5,7 +5,7 @@ year: 2022
 authors: ["Christopher M. Langlett", "Zhi-Cheng Yang", "Julia Wildeboer", "Alexey V. Gorshkov", "Thomas Iadecola", "Shenglong Xu"]
 tags: ["many-body-physics", "entanglement", "classical-simulation"]
 features: ["circuit", "analog", "jit", "vmap"]
-components: ["tencirlab.dynamics", "tencirlab.entanglement", "tencirlab.reproduction_io"]
+components: ["tencirlab.dynamics", "tencirlab.entanglement"]
 contributors: ["QingyunQian"]
 status: reproduced
 scales:

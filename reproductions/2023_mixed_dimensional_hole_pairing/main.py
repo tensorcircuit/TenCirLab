@@ -19,7 +19,7 @@ import tensorcircuit as tc
 from figures import plot_results
 from tencirlab import thermal_mps
 from tencirlab.mps_sampling import sample_mps_block
-from tencirlab.reproduction_io import add_output_argument, output_directory
+from tencirlab._reproduction_io import add_output_argument, output_directory
 
 # Heights of the 2-, 3- and 4-hole bars in Extended Data Figure 4(a).
 HOLE_WEIGHTS = np.array([91, 165, 70]) / 326

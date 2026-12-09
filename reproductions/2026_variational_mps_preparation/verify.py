@@ -13,7 +13,7 @@ import tensorcircuit as tc
 
 from main import tunable_mps  # pylint: disable=no-name-in-module
 from tencirlab import brickwork_mps as bm
-from tencirlab.reproduction_io import add_output_argument
+from tencirlab._reproduction_io import add_output_argument
 from tencirlab.unitary_lbfgs import unitary_lbfgs
 
 

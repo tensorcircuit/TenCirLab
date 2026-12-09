@@ -38,7 +38,7 @@ from tencirlab.monitored_circuits import (
 )
 from tencirlab.projected_ensembles import projected_moment
 from tencirlab.random_circuits import haar_gates
-from tencirlab.reproduction_io import add_output_argument, output_directory
+from tencirlab._reproduction_io import add_output_argument, output_directory
 
 SEED = 261117322
 CLIFFORD_RATES = (

@@ -1,8 +1,8 @@
 """
-Import-direction and local-path checks in scripts/check_meta.py.
+Import-direction, component, and local-path checks in scripts/check_meta.py.
 """
 
-from check_meta import home_path_lines, import_errors, tencirlab_imports
+from check_meta import home_path_lines, import_errors, is_component, tencirlab_imports
 
 
 def test_import_errors(tmp_path):
@@ -52,3 +52,10 @@ def test_tencirlab_imports_subpackages(tmp_path, monkeypatch):
         "tencirlab.vmc",
     }
     assert tencirlab_imports(samplers) == {"tencirlab.peps", "tencirlab.vmc"}
+
+
+def test_is_component():
+    assert is_component("tencirlab.peps")
+    assert is_component("tencirlab.vmc.samplers")
+    assert not is_component("tencirlab._reproduction_io")
+    assert not is_component("tencirlab.vmc._layout")

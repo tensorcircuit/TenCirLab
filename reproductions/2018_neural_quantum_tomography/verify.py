@@ -6,7 +6,7 @@ import json
 import numpy as np
 from scipy.special import logsumexp
 
-from tencirlab.reproduction_io import add_output_argument, output_directory
+from tencirlab._reproduction_io import add_output_argument, output_directory
 
 
 def log_weight(parameters, visible):

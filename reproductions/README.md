@@ -54,7 +54,7 @@ python main.py --scale paper            # if supported, writes paper_output/
 
 - The code path is identical at every scale; only parameters change.
 - `test` runs the full pipeline, including compilation and plotting, in about a minute on a CI CPU. CI runs the affected reproductions in temporary copies of allowed tracked files, with `outputs/` always excluded and `reference/` excluded by default. The nightly job runs every reproduction. [Folder Contents](../docs/architecture.md#folder-contents)
-- Add `--out` with `tencirlab.reproduction_io.add_output_argument(parser)` and resolve the directory with `output_directory(parser, __file__, args.out, scale=args.scale)` before running the simulation. The defaults are `outputs/` for the default scale, `test_output/` for test, and `paper_output/` for paper. These directories are next to `main.py`, and Git ignores the last two. An explicit relative path is relative to the working directory. Non-default scales reject destinations that resolve to `outputs/` or any directory inside it.
+- Add `--out` with `tencirlab._reproduction_io.add_output_argument(parser)` and resolve the directory with `output_directory(parser, __file__, args.out, scale=args.scale)` before running the simulation. The defaults are `outputs/` for the default scale, `test_output/` for test, and `paper_output/` for paper. These directories are next to `main.py`, and Git ignores the last two. An explicit relative path is relative to the working directory. Non-default scales reject destinations that resolve to `outputs/` or any directory inside it.
 
 ## Paper Scale
 
@@ -84,7 +84,7 @@ tags:                      # 2-4 keys from taxonomy.yaml
   - "many-body-physics"
 features:                  # upstream capabilities used, keys from taxonomy.yaml
   - "jit"
-components:                # tencirlab modules imported by the code, by dotted name; checked by CI
+components:                # tencirlab components imported by the code, by dotted name; checked by CI
   - "tencirlab.nqs"
 status: "reproduced"       # reproduced | partial | qualitative
 scales:

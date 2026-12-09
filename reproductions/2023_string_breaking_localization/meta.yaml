@@ -5,7 +5,7 @@ year: 2023
 authors: ["Roberto Verdel", "Guo-Yi Zhu", "Markus Heyl"]
 tags: [many-body-physics, classical-simulation]
 features: [pauli-operator]
-components: [tencirlab.reproduction_io, tencirlab.spectral]
+components: [tencirlab.spectral]
 status: reproduced
 scales:
   test: {device: cpu, runtime: "5.9 s", memory: "397 MiB peak RSS"}

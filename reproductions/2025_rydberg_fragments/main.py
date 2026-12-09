@@ -24,7 +24,7 @@ from scipy.sparse.csgraph import connected_components
 
 from figures import draw
 from tencirlab.entanglement import sector_renyi_entropies
-from tencirlab.reproduction_io import add_output_argument, output_directory
+from tencirlab._reproduction_io import add_output_argument, output_directory
 from tencirlab.rydberg import (
     basis_occupations,
     blockaded_basis,

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from tencirlab.reproduction_io import add_output_argument
+from tencirlab._reproduction_io import add_output_argument
 
 
 def main():

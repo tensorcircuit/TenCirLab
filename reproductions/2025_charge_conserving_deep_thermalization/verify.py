@@ -9,7 +9,7 @@ from scipy.special import roots_jacobi
 import tensorcircuit as tc
 
 from tencirlab import projected_ensembles as pe
-from tencirlab.reproduction_io import add_output_argument, output_directory
+from tencirlab._reproduction_io import add_output_argument, output_directory
 
 
 def verify_moments():

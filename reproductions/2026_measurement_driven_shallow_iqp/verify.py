@@ -29,7 +29,7 @@ from tencirlab.iqp import (
     routed_phase_terms,
     z_architectures,
 )
-from tencirlab.reproduction_io import add_output_argument, output_directory
+from tencirlab._reproduction_io import add_output_argument, output_directory
 
 HERE = Path(__file__).resolve().parent
 

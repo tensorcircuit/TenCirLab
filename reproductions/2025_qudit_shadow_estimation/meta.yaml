@@ -8,7 +8,6 @@ features: ["qudit-circuit", "mps-circuit", "expectation"]
 components:
   - tencirlab.brickwork_mps
   - tencirlab.qudit_shadows
-  - tencirlab.reproduction_io
 status: "partial"
 scales:
   test: {device: cpu, runtime: "51 s", memory: "932 MiB peak RSS"}

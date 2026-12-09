@@ -21,7 +21,7 @@ from tensorcircuit import tnalg
 
 from figures import draw
 from tencirlab.mps_sampling import sample_mps
-from tencirlab.reproduction_io import add_output_argument, output_directory
+from tencirlab._reproduction_io import add_output_argument, output_directory
 from tencirlab.toric_code import (
     sample_toric_edge_errors,
     toric_qcnn_readouts,

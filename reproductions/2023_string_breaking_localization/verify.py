@@ -11,7 +11,7 @@ from scipy.linalg import eigh, expm
 # The recursive Pylint check can resolve a different module named main.
 # pylint: disable-next=no-name-in-module
 from main import HX, VELOCITY, autocorrelation, graph_spectrum, ising_spectrum, mode_ipr
-from tencirlab.reproduction_io import add_output_argument, output_directory
+from tencirlab._reproduction_io import add_output_argument, output_directory
 from tencirlab.spectral import return_probability
 
 REFERENCE = Path(__file__).with_name("reference") / "paper_readings.npz"

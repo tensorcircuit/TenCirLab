@@ -17,7 +17,7 @@ from pathlib import Path
 import yaml
 from mkdocs.structure.files import File  # pylint: disable=import-error
 
-from check_meta import package_modules
+from check_meta import is_component, package_modules
 
 ROOT = Path(__file__).resolve().parent.parent
 REPO = "https://github.com/tensorcircuit/TenCirLab"
@@ -112,7 +112,7 @@ def load():
         reproductions.append(meta)
     components = []
     for name, source in package_modules().items():
-        if any(part.startswith("_") for part in name.split(".")):
+        if not is_component(name):
             continue
         doc = ast.get_docstring(ast.parse(source.read_text())) or ""
         components.append(

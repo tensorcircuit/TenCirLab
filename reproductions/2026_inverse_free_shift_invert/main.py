@@ -25,7 +25,7 @@ from tencirlab.commutator_circuits import (
     compile_rotations,
     rotate_sector,
 )
-from tencirlab.reproduction_io import add_output_argument, output_directory
+from tencirlab._reproduction_io import add_output_argument, output_directory
 from tencirlab.shift_invert import shift_invert_step
 from tencirlab.spectral import euler_decay_steps, perturbative_basis_state
 

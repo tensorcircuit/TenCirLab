@@ -22,7 +22,7 @@ import tensorcircuit as tc
 
 from figures import plot
 from tencirlab import brickwork_mps as bm
-from tencirlab.reproduction_io import add_output_argument, output_directory
+from tencirlab._reproduction_io import add_output_argument, output_directory
 from tencirlab.unitary_lbfgs import unitary_lbfgs
 
 tc.set_backend("jax")
