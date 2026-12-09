@@ -1,4 +1,4 @@
-# 0018. Where `jit` Sits in a Component
+# 0019. Where `jit` Sits in a Component
 
 Date: 2026-12-09. Status: accepted.
 
