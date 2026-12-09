@@ -70,9 +70,11 @@ Components are written to be fast, since mature ones should be able to graduate 
   per call. A builder that prebuilds static structure from Python values returns a jitted step,
   compiled once per builder call, as `thermal_mps.thermal_step` and `unitary_lbfgs.unitary_lbfgs` do.
 - A function meant as one step inside a caller's compiled loop may leave compilation to the caller.
-  A `jit` on it does no harm: inside an outer `jit`, `scan`, `vmap`, or `grad` it is inlined, and
-  the composed code compiles and runs the same with or without it. Neither form is drift, and an
-  existing decorator is not removed for this reason.
+  A `jit` on it stays a nested `jit` in the caller's jaxpr under `scan`, `vmap`, and `grad`, but the
+  outer compilation inlines it; on the composed workload of [decision 0019](records/decisions/0019-where-jit-sits.md)
+  compile time and runtime agreed within measurement noise. Neither form is drift, and an existing
+  decorator is not removed for this reason. A suspected cost of a nested `jit` is measured on the
+  workload in question.
 - Static arguments, not `jit`, limit composition. Make an argument a Python value only when the
   function needs that value: a size, a loop count, a callable, or a tolerance the solver fixes at
   compile time. Such an argument cannot be traced, with or without `jit`, so a value that callers
