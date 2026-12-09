@@ -89,7 +89,7 @@ Put this table, with the cost column, in the issue and later in the pull request
 
 ## 4. Build the Components
 
-- Follow the interface, performance, and test rules in `docs/architecture.md`. Look at the neighbouring components first and match their conventions: argument order, pytree layout, key handling, dtype handling.
+- Follow the interface, performance, and test rules in `docs/architecture.md`, including [Where `jit` Sits](../../../docs/architecture.md#where-jit-sits). Look at the neighbouring components first and match their conventions: argument order, pytree layout, key handling, dtype handling.
 - Design for the paper's scale, even if you run smaller. Where the inventory shows a gap, build the algorithm the paper's scale needs, as a component, before writing the reproduction. Keep a simple exact path where it is useful as a reference for small sizes and tests.
 - Measure the components at two or more representative sizes, including the largest that fits locally, and extrapolate time and peak device memory to the paper's scale. Use the paper's precision, or say why yours differs and what it costs. Write the estimate into `paper_scale` in `meta.yaml`.
 - If the estimate exceeds the applicable reference budget in [Paper Scale](../../../reproductions/README.md#paper-scale), record the overrun and bottleneck in `paper_scale` and the pull request. The reference is a feasibility check, not a target: take simple optimizations, and do not keep pushing when none is left. Open a separate performance or `component` issue when the improvement is worth pursuing.

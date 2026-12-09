@@ -62,6 +62,23 @@ Components are written to be fast, since mature ones should be able to graduate 
 - Device-agnostic code with no device branches. Follow TensorCircuit-NG's known GPU practice, for example the QR-based SVD for complex matrices on GPU and disabling TF32 when complex64 results matter.
 - Optimize where it pays: a clear gain on a common path is worth some complexity; a marginal gain or a rare path is not.
 
+### Where `jit` Sits
+
+- A component that reproductions call from eager Python, for example once per parameter value or
+  in a Python loop over steps, carries `@jax.jit` at module level with its Python-valued arguments
+  in `static_argnames`. Without it each operation is dispatched on its own, several times slower
+  per call. A builder that prebuilds static structure from Python values returns a jitted step,
+  compiled once per builder call, as `thermal_mps.thermal_step` and `unitary_lbfgs.unitary_lbfgs` do.
+- A function meant as one step inside a caller's compiled loop may leave compilation to the caller.
+  A `jit` on it does no harm: inside an outer `jit`, `scan`, `vmap`, or `grad` it is inlined, and
+  the composed code compiles and runs the same with or without it. Neither form is drift, and an
+  existing decorator is not removed for this reason.
+- Static arguments, not `jit`, limit composition. Make an argument a Python value only when the
+  function needs that value: a size, a loop count, a callable, or a tolerance the solver fixes at
+  compile time. Such an argument cannot be traced, with or without `jit`, so a value that callers
+  sweep under `vmap` or `scan`, or differentiate, stays an array. Pass module-level functions as
+  static callables; a new closure or `partial` on each call compiles again.
+
 ### Tests
 
 A component comes with a small correctness test against an exact or independent reference on its main path, plus a gradient check if it is meant to be differentiated. No tests for corner cases the main path does not hit.

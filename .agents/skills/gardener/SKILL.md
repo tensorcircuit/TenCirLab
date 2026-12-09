@@ -76,7 +76,8 @@ journals of earlier weeks hold the trends.
   two fits, two contractions over the same structure, one estimator computed twice. Say which one
   survives and the interface it takes, and move the other's callers onto it.
 - **Convention drift.** Array layouts, parameter pytrees (a flat complex vector against a real
-  `ravel_pytree` of a named tuple), where `jit` sits, key and dtype handling. A convention two
+  `ravel_pytree` of a named tuple), static arguments and eager entry points that break
+  [Where `jit` Sits](../../../docs/architecture.md#where-jit-sits), key and dtype handling. A convention two
   modules share and a third breaks is one issue, not three. A defensible local choice whose docstring
   gives the reason is not drift.
 - **Boundaries.** Paper-specific values, plotting, or one paper's sequence of steps inside `tencirlab/`;
