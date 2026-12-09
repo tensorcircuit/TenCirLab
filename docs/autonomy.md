@@ -132,18 +132,21 @@ deciding, and when to stop. This list states the rule; the skill is the procedur
 1. If an open pull request references the issue, linked or only mentioned, assign its author and leave
    the issue to that pull request.
 2. Do not work on an issue assigned to someone else.
-3. `bug`: reproduce it. If it affects the main path, assign the bot to queue the fix, without asking;
-   do not fix it in a triage task. Otherwise close it with the reason. If it cannot be reproduced from
-   what is given, ask once for what is missing.
+3. `bug`: reproduce it. If it affects the main path, assign the opener if they ticked the template's
+   box saying they will open the pull request, otherwise assign the bot to queue the fix, without
+   asking; do not fix it in a triage task. Otherwise close it with the reason. If it cannot be
+   reproduced from what is given, ask once for what is missing.
 4. `paper-request`, `proposal`, `component`: judge it, a `paper-request` by the selection criteria in
    reproductions/README.md, the others against vision.md and architecture.md.
    - Not worth doing: close it with the reason.
    - It would change the scope in vision.md: ask the owner (Asking the Owner).
    - A large proposal worth discussing but not worth doing unasked: post the assessment and leave it
      unassigned.
-   - Worth doing: unless the opener has already said, ask once: "Thank you! Do you plan to open a pull
-     request for this?" Assign them if yes. If no, or after 7 days without a reply, assign the bot,
-     which queues it, except a `paper-request`, which stays unassigned for the daily paper selection.
+   - Worth doing: if the opener ticked the template's box saying they will open the pull request, or
+     said so in the issue, assign them. Unless they have already said no, ask once: "Thank you! Do you
+     plan to open a pull request for this?" An unticked or missing box is not an answer. Assign them
+     if yes. If no, or after 7 days without a reply, assign the bot, which queues it, except a
+     `paper-request`, which stays unassigned for the daily paper selection.
    - A reply to that question arriving after triage ended is handled by the next sweep under this same
      step: yes, the opener is assigned; no, the bot is assigned, or the request is cleared for the
      daily selection.

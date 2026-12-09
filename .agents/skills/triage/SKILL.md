@@ -42,7 +42,8 @@ and why, unless the step's action already is that comment.
    `upstream-tc`: handle it under Upstream Pull Requests in `docs/autonomy.md`, or point the opener to
    TensorCircuit-NG and close it; stop.
 7. `bug`: reproduce it, then take exactly one of these and stop:
-   - it affects the main path: assign the bot to queue the fix, without asking; do not fix it here;
+   - it affects the main path: assign the opener if they ticked "I plan to open the pull request for
+     this myself", otherwise assign the bot to queue the fix, without asking; do not fix it here;
    - it does not: close it with the reason;
    - it cannot be reproduced from what is given: ask once for what is missing, and leave it unassigned.
 8. `paper-request`, `proposal`, `component`: judge it, a `paper-request` by the selection criteria,
@@ -51,9 +52,11 @@ and why, unless the step's action already is that comment.
    - it would change the scope in vision.md: ask the owner (Asking the Owner), and stop;
    - worth discussing but not worth doing unasked: post the assessment, leave it unassigned, and stop;
    - worth doing: go on to step 9.
-9. Unless the opener has already said, ask once: "Thank you! Do you plan to open a pull request for
-   this?" A yes assigns them; a no assigns the bot, which queues it, except a `paper-request`, which
-   stays unassigned for the daily paper selection. With no answer yet, leave it unassigned; the sweep
+9. If the opener ticked "I plan to open the pull request for this myself" in the issue template, or
+   said so in the issue, assign them and stop. Unless they have already said no, ask once: "Thank you!
+   Do you plan to open a pull request for this?" An unticked or missing box is not an answer. A yes
+   assigns them; a no assigns the bot, which queues it, except a `paper-request`, which stays
+   unassigned for the daily paper selection. With no answer yet, leave it unassigned; the sweep
    continues after 7 days. Stop.
 
 ## No Assignee Means No Work
