@@ -1,4 +1,4 @@
-# 0014. Pull Request Intent in Issue Templates
+# 0015. Pull Request Intent in Issue Templates
 
 Date: 2026-12-09. Status: accepted.
 
