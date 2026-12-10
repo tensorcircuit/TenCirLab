@@ -18,7 +18,7 @@ For a reproduction: the reproduced figure against the paper's, panel by panel (l
 
 ## Checklist
 
-- [ ] `black`, `pylint`, `pytest tests`, affected reproductions at `--scale test`, and `scripts/check_meta.py` pass.
+- [ ] `black`, `scripts/lint.py`, `pytest tests`, affected reproductions at `--scale test`, and `scripts/check_meta.py` pass.
 - [ ] Every caller of a changed component is updated.
 - [ ] Results are genuine; simplifications and disagreements are stated.
 - [ ] The figures correspond to the paper's target figures panel by panel and look like them overall; out-of-scope panels and extra results are stated separately.

@@ -8,8 +8,6 @@ import numpy as np
 import tensorcircuit as tc
 from scipy.linalg import eigh, expm
 
-# The recursive Pylint check can resolve a different module named main.
-# pylint: disable-next=no-name-in-module
 from main import HX, VELOCITY, autocorrelation, graph_spectrum, ising_spectrum, mode_ipr
 from tencirlab._reproduction_io import add_output_argument, output_directory
 from tencirlab.spectral import return_probability

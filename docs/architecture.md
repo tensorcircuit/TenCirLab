@@ -23,7 +23,7 @@ README.md  AGENTS.md  CLAUDE.md  LICENSE  NOTICE  pyproject.toml
 tencirlab/            the package
 reproductions/        one folder per paper, plus README.md and taxonomy.yaml
 tests/                component tests
-scripts/              metadata check, reproduction runner, website generator
+scripts/              metadata check, lint and reproduction runners, website generator
 docs/                 vision, autonomy, architecture, records/, and site/ (website configuration)
 .agents/skills/       agent workflows
 .agents/memory/       durable lessons, indexed by .agents/memory/index.md
@@ -204,7 +204,7 @@ and output-path utilities. The existing 400-line check still uses the reproducti
 
 | Job | Trigger | Runs |
 |---|---|---|
-| `ci` | every pull request and push to `main` | `black --check`, `pylint`, `pytest tests/`, metadata check, size budget, folder contents, import direction, local home-directory paths in tracked files, and at `--scale test`, cold, every reproduction whose folder changed or that imports a changed `tencirlab/` module, directly or through other modules (all of them when `tencirlab/__init__.py`, `scripts/`, or the dependencies change), with its `verify.py` |
+| `ci` | every pull request and push to `main` | `black --check`, `pylint` (`scripts/lint.py`: one run for `tencirlab/`, `tests/`, and `scripts/`, and one per reproduction), `pytest tests/`, metadata check, size budget, folder contents, import direction, local home-directory paths in tracked files, and at `--scale test`, cold, every reproduction whose folder changed or that imports a changed `tencirlab/` module, directly or through other modules (all of them when `tencirlab/__init__.py`, `scripts/`, or the dependencies change), with its `verify.py` |
 | `nightly` | schedule | every reproduction at `--scale test`, cold, and every `verify.py`, against that day's `tensorcircuit-nightly`; opens an issue on failure |
 | `site` | every pull request (build only) and push to `main` | build the website with `--strict`; publish it on push to `main` |
 | full rerun | weekly, on a maintainer GPU machine, from `main` only | every reproduction at `default` scale, compared against the stored numerical outputs |

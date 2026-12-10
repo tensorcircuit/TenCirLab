@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import tensorcircuit as tc
 
-from main import heisenberg_sector  # pylint: disable=no-name-in-module
+from main import heisenberg_sector
 from tencirlab._reproduction_io import add_output_argument
 
 

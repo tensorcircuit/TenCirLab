@@ -8,7 +8,7 @@ import jax.numpy as jnp
 import numpy as np
 import tensorcircuit as tc
 
-from main import bootstrap_curves, collapse  # pylint: disable=no-name-in-module
+from main import bootstrap_curves, collapse
 from tencirlab.ising import ising_boundary_correlation, stripe_edges
 from tencirlab._reproduction_io import add_output_argument, output_directory
 

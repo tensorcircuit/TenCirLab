@@ -37,7 +37,7 @@ pip install --no-deps tencirpauli
 
   ```bash
   black .
-  pylint tencirlab reproductions
+  python scripts/lint.py
   pytest tests
   python reproductions/<folder>/main.py --scale test --out /tmp/out
   python scripts/check_meta.py

@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import tensorcircuit as tc
 
-from main import (  # pylint: disable=no-name-in-module
+from main import (
     SCALES,
     SEED,
     SIZE_RATES,

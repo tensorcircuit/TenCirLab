@@ -11,7 +11,7 @@ import jax.numpy as jnp
 import numpy as np
 import tensorcircuit as tc
 
-from main import tunable_mps  # pylint: disable=no-name-in-module
+from main import tunable_mps
 from tencirlab import brickwork_mps as bm
 from tencirlab._reproduction_io import add_output_argument
 from tencirlab.unitary_lbfgs import unitary_lbfgs

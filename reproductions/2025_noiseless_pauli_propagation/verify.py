@@ -8,7 +8,7 @@ import jax.numpy as jnp
 import numpy as np
 import tensorcircuit as tc
 
-from main import (  # pylint: disable=no-name-in-module
+from main import (
     compose,
     gate_blocks,
     kak_rotations,

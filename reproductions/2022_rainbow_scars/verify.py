@@ -10,7 +10,7 @@ import numpy as np
 import tensorcircuit as tc
 from scipy.linalg import eigh
 
-from main import (  # pylint: disable=no-name-in-module
+from main import (
     cut_average,
     rainbow,
     real_sparse,

@@ -9,7 +9,7 @@ import numpy as np
 import tensorcircuit as tc
 
 from figures import figure2
-from main import (  # pylint: disable=no-name-in-module
+from main import (
     connectivity,
     detection,
     fragment_states,

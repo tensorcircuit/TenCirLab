@@ -162,7 +162,7 @@ out = args.out or Path(__file__).resolve().parent / "outputs"
 
 ```bash
 black .
-pylint tencirlab tests scripts reproductions
+python scripts/lint.py
 pytest tests
 python scripts/check_meta.py
 python scripts/run_reproductions.py --base origin/main

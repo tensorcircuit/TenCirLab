@@ -45,10 +45,6 @@ target-version = ["py312"]
 [tool.pylint.main]
 recursive = true
 
-[tool.pylint.typecheck]
-# Every reproduction has its own figures.py; do not resolve one against another.
-ignored-modules = ["figures"]
-
 [tool.pylint.format]
 max-line-length = 88
 

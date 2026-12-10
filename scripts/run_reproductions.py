@@ -47,6 +47,7 @@ NO_EFFECT = (
     "README.md",
     "AGENTS.md",
     "CLAUDE.md",
+    "scripts/lint.py",
     "scripts/website.py",
 )
 

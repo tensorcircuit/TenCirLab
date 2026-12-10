@@ -81,7 +81,7 @@ Stop at the budget in `docs/autonomy.md`. An honestly labelled partial result is
 
 - Component tests live in `tests/`. Add cases to the existing module for the component; create a new module only for a new component.
 - Use `np.testing.assert_allclose` for numerical comparisons.
-- Before opening a pull request, run `black`, `pylint`, `pytest tests/`, every affected reproduction at `--scale test`, the affected `verify.py` files, and `python scripts/check_meta.py`.
+- Before opening a pull request, run `black`, `python scripts/lint.py`, `pytest tests/`, every affected reproduction at `--scale test`, the affected `verify.py` files, and `python scripts/check_meta.py`.
 
 ## Environment
 

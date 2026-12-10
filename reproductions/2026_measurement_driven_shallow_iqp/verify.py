@@ -12,7 +12,7 @@ import tensorcircuit as tc
 from scipy.linalg import hadamard
 from scipy.stats import ks_2samp
 
-from main import (  # pylint: disable=no-name-in-module
+from main import (
     MODELS,
     SEED,
     geometry,

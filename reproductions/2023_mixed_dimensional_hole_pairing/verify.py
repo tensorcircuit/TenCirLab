@@ -10,7 +10,7 @@ import numpy as np
 from scipy.linalg import expm
 import tensorcircuit as tc
 
-from main import (  # pylint: disable=no-name-in-module
+from main import (
     HOLE_WEIGHTS,
     charge_sums,
     ladder_terms,
