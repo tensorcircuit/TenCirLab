@@ -34,7 +34,7 @@ jobs:
           python -m pip install --no-deps tencirpauli
           python -c "import tensorcircuit as tc; print('tensorcircuit', tc.__version__)"
       - run: black --check .
-      - run: pylint tencirlab tests scripts reproductions
+      - run: python scripts/lint.py
       - run: pytest tests
       - run: python scripts/check_meta.py
       - name: Reproductions at test scale
