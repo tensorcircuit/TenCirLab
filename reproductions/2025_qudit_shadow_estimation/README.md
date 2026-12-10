@@ -106,12 +106,12 @@ needs the left bond vector. Exact energies and correlations are checked with
 
 | State / Protocol | $d=2$ | $d=3$ | $d=5$ | $d=7$ | $d=11$ | $d=13$ | $d=17$ | $d=19$ |
 | ---------------- | ----- | ----- | ----- | ----- | ------ | ------ | ------ | ------ |
-| $|\mathrm{GHZ}\rangle$, $k=0$ | 4094 | 2384 | 1152 | 917 | 560 | 311 | 312 | 255 |
-| $|\mathrm{GHZ}\rangle$, $k=1$ | 5239 | 2569 | 2524 | 1414 | 1774 | 2071 | 1898 | 2014 |
-| $|\mathrm{GHZ}\rangle$, $k=2$ | 4831 | 3322 | 3959 | 2349 | 4235 | 3852 | 4567 | 3155 |
-| $T|\mathrm{GHZ}\rangle$, $k=0$ | 5552 | 2802 | 1614 | 1736 | 1969 | 2459 | 2063 | 1616 |
-| $T|\mathrm{GHZ}\rangle$, $k=1$ | 5485 | 3195 | 3182 | 2750 | 3788 | 4767 | 4309 | 3244 |
-| $T|\mathrm{GHZ}\rangle$, $k=2$ | 5885 | 3798 | 5212 | 3348 | 4098 | 4193 | 4892 | 5078 |
+| $\lvert\mathrm{GHZ}\rangle$, $k=0$ | 4094 | 2384 | 1152 | 917 | 560 | 311 | 312 | 255 |
+| $\lvert\mathrm{GHZ}\rangle$, $k=1$ | 5239 | 2569 | 2524 | 1414 | 1774 | 2071 | 1898 | 2014 |
+| $\lvert\mathrm{GHZ}\rangle$, $k=2$ | 4831 | 3322 | 3959 | 2349 | 4235 | 3852 | 4567 | 3155 |
+| $T\lvert\mathrm{GHZ}\rangle$, $k=0$ | 5552 | 2802 | 1614 | 1736 | 1969 | 2459 | 2063 | 1616 |
+| $T\lvert\mathrm{GHZ}\rangle$, $k=1$ | 5485 | 3195 | 3182 | 2750 | 3788 | 4767 | 4309 | 3244 |
+| $T\lvert\mathrm{GHZ}\rangle$, $k=2$ | 5885 | 3798 | 5212 | 3348 | 4098 | 4193 | 4892 | 5078 |
 
 ### Figure 5: Two-Qudit Shadow-Norm Distributions ($2{,}000$ draws per $d$)
 

@@ -6,6 +6,7 @@ __pycache__/
 build/
 dist/
 /site/
+.cache/
 *.egg-info/
 .DS_Store
 test_output/

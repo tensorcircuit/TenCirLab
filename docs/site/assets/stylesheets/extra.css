@@ -274,6 +274,12 @@
   margin: 0;
 }
 
+/* Material caps every svg at 100%, which shrinks a wide MathJax formula to
+   nothing; its display block scrolls instead. */
+.md-typeset mjx-container svg {
+  max-width: none;
+}
+
 @media screen and (max-width: 44.9375em) {
   .md-typeset .tl-hero h1 {
     font-size: 2rem;

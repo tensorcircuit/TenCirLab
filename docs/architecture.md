@@ -222,7 +222,7 @@ The website, [tensorcircuit.github.io/TenCirLab](https://tensorcircuit.github.io
 - **About**: the project documents (`docs/`, `reproductions/README.md`, `AGENTS.md`, contributing).
 - **Trends** (number of reproductions, reproduction size, and component reuse over time) are added once there is a history worth plotting.
 
-It uses MkDocs Material, as TenCirPauli does, with mkdocstrings for the component reference and a little JavaScript for the gallery filters. Every page is generated at build time by the MkDocs hook `scripts/website.py` from `meta.yaml`, `taxonomy.yaml`, the reproduction folders, `tencirlab/`, and `docs/`; the configuration, home-page text, and styles are in `docs/site/`. Nothing generated is stored in Git, so a merged reproduction appears on the site without further work. The text fields of `meta.yaml` are rendered as Markdown. To preview:
+It uses MkDocs Material, as TenCirPauli does, with mkdocstrings for the component reference and a little JavaScript for the gallery filters. Every page is generated at build time by the MkDocs hook `scripts/website.py` from `meta.yaml`, `taxonomy.yaml`, the reproduction folders, `tencirlab/`, and `docs/`; the configuration, home-page text, and styles are in `docs/site/`. Nothing generated is stored in Git, so a merged reproduction appears on the site without further work. The text fields of `meta.yaml` are rendered as Markdown. Formulas in `$...$` and `$$...$$` are typeset with MathJax, served from the site ([decision 0022](records/decisions/0022-math-on-the-website.md)); inside a table row, write a vertical bar as `\lvert` or `\rvert`. To preview:
 
 ```bash
 pip install -r docs/site/requirements.txt
