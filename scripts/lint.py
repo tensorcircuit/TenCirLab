@@ -18,7 +18,7 @@ from check_meta import ROOT, reproduction_dirs
 
 def pylint(targets):
     return subprocess.run(
-        [sys.executable, "-m", "pylint", "--score=n", *targets],
+        [sys.executable, "-m", "pylint", "--score=n", "--persistent=n", *targets],
         cwd=ROOT,
         capture_output=True,
         text=True,
