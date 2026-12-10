@@ -17,6 +17,7 @@ validation:
 
 theme:
   name: material
+  custom_dir: overrides
   font: false
   icon:
     logo: material/atom
@@ -48,8 +49,8 @@ theme:
 
 plugins:
   - search
-  # Serves MathJax from the site: downloaded at build time, so readers make no
-  # third-party requests.
+  # Serves MathJax (overrides/main.html) from the site: downloaded at build
+  # time, so readers make no third-party requests.
   - privacy:
       assets_include: ["cdn.jsdelivr.net/*"]
   - mkdocstrings:
@@ -84,6 +85,3 @@ extra_css:
   - stylesheets/extra.css
 extra_javascript:
   - javascripts/gallery.js
-  - javascripts/mathjax.js
-  - path: https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg-full.js
-    async: true

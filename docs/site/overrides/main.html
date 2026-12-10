@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{#- MathJax only on pages with formulas (decision 0022). The privacy plugin
+    downloads the bundle at build time and points the script at the site's copy.
+    The menu stays off: its options load MathJax components the site does not
+    serve. Assistive MathML for screen readers is independent of it. -#}
+{% block scripts %}
+  {{ super() }}
+  {% if page and 'class="arithmatex"' in page.content %}
+    <!-- MathJax 3.2.2, Apache License 2.0: {{ 'licenses/mathjax.txt' | url }} -->
+    <script>
+      window.MathJax = {
+        options: {
+          ignoreHtmlClass: ".*|",
+          processHtmlClass: "arithmatex|md-ellipsis",
+          enableMenu: false,
+        },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg-full.js" async></script>
+  {% endif %}
+{% endblock %}

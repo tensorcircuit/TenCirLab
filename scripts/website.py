@@ -43,6 +43,20 @@ FACETS = {
 }
 IMAGES = {".png", ".jpg", ".jpeg", ".svg", ".webp", ".gif"}
 LINK = re.compile(r"(\]\()([^)\s]+)(\))")
+LICENSES = [
+    (
+        "MathJax 3.2.2",
+        "https://github.com/mathjax/MathJax",
+        "Apache License 2.0",
+        "licenses/mathjax.txt",
+    ),
+    (
+        "wicked-good-xpath 1.3.0",
+        "https://github.com/google/wicked-good-xpath",
+        "MIT License",
+        "licenses/wicked-good-xpath.txt",
+    ),
+]
 
 
 def front_matter(text):
@@ -424,6 +438,23 @@ def records_index(records, mapping):
     return "\n".join(out)
 
 
+def licenses(page):
+    """Licenses of the third-party files the site serves from its own copy."""
+    lines = [
+        "# Third-party licenses",
+        "",
+        "The site serves these files from its own copy, downloaded and published "
+        "during the build. Everything else on the site is the repository's own "
+        f"work, under the [Apache License 2.0]({REPO}/blob/main/LICENSE).",
+        "",
+        "| Component | License | Text |",
+        "|---|---|---|",
+    ]
+    for name, url, kind, text in LICENSES:
+        lines.append(f"| [{name}]({url}) | {kind} | [{kind}]({link(text, page)}) |")
+    return "\n".join(lines) + "\n"
+
+
 def on_files(files, config):
     taxonomy, reproductions, components, records = load()
     mapping = {src: dst for src, (_, dst) in DOCUMENTS.items()}
@@ -451,6 +482,7 @@ def on_files(files, config):
         pages[rec["page"]] = record(rec, reproductions, mapping)
     for src, (_, dst) in DOCUMENTS.items():
         pages[dst] = relink((ROOT / src).read_text(), src, dst, mapping)
+    pages["about/licenses.md"] = licenses("about/licenses.md")
     for uri, content in pages.items():
         files.append(File.generated(config, uri, content=content))
 
@@ -480,6 +512,9 @@ def on_files(files, config):
                 if records_nav(kind)
             ]
         },
-        {"About": [{title: dst} for title, dst in DOCUMENTS.values()]},
+        {
+            "About": [{title: dst} for title, dst in DOCUMENTS.values()]
+            + [{"Third-party licenses": "about/licenses.md"}]
+        },
     ]
     return files
