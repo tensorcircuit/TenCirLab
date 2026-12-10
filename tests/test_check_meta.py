@@ -1,12 +1,15 @@
 """
-Import-direction, component, and local-path checks in scripts/check_meta.py.
+Import-direction, component, local-path, and file-size checks in
+scripts/check_meta.py.
 """
 
 from check_meta import (
+    MAX_FILE_BYTES,
     counted_code_lines,
     home_path_lines,
     import_errors,
     is_component,
+    large_files,
     tencirlab_imports,
 )
 from component_reuse import reuse_report
@@ -35,6 +38,24 @@ def test_home_path_lines():
     # Split so that this file does not trip the check itself.
     data = b"https://example.org/home/a\nsee /" b"Users/a/b\nfile:///" b"home/u\n"
     assert home_path_lines(data) == [2, 3]
+
+
+def test_large_files(tmp_path):
+    for name in ("outputs", "reference/raw"):
+        (tmp_path / name).mkdir(parents=True)
+    sizes = {
+        "outputs/result.npz": MAX_FILE_BYTES + 1,
+        "outputs/figure.png": MAX_FILE_BYTES,
+        "reference/raw/archive.zip": MAX_FILE_BYTES + 1,
+        "reference/paper.csv": 10,
+    }
+    for name, size in sizes.items():
+        with open(tmp_path / name, "wb") as f:
+            f.truncate(size)
+    assert large_files(tmp_path) == [
+        tmp_path / "outputs/result.npz",
+        tmp_path / "reference/raw/archive.zip",
+    ]
 
 
 def test_tencirlab_imports_subpackages(tmp_path, monkeypatch):

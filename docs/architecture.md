@@ -134,6 +134,7 @@ A reproduction folder tracks only the files listed below. `scripts/check_meta.py
 - `meta.yaml` and an optional `README.md`.
 - The default scale writes to `outputs/`. The computation never reads these files for resuming, caching, or input to another stage. `figures.py` may read them for plotting, and `verify.py` may check them.
 - The optional `reference/` directory holds citable external data such as a table from the paper, points digitized from a published figure, or public data. Declare every file and its `source` under `references` in `meta.yaml`. Only `verify.py` and `figures.py` may read these files for comparison. Data from our own runs, including a migrated original's outputs, cannot be stored as references or metadata.
+- Each file in `outputs/` and `reference/` stays below 2 MB.
 
 ```yaml
 references:
@@ -179,7 +180,7 @@ The design targets the paper's scale whatever scale is run; see [Paper Scale](..
 
 ### Size Budget
 
-- Count the lines in `main.py`, excluding blank lines, comments, and docstrings. For temporarily exempt folders, count every `.py` file except `verify.py` and `figures.py`. `scripts/check_meta.py` prints the counted and plotting lines of every reproduction.
+- Count the lines in `main.py`, excluding blank lines, comments, and docstrings. For temporarily exempt folders, count every `.py` file except `verify.py` and `figures.py`. `scripts/check_meta.py` prints the counted, plotting, and verification lines of every reproduction. The `verify.py` count has no limit; reviewers use it to notice analysis drifting there.
 - The plotting file is `figures.py`, one per reproduction (see [Figures](#figures)). Making a figure look like the paper's takes lines, so it has no limit; `scripts/check_meta.py` reports its lines separately. Keep computation out of it: simulation and any analysis whose results are saved belong in counted code, while a short fit that only draws a guide line on a figure may stay.
 - Target around 200 counted lines. A reproduction that needs 300 lines can use them. Above 400, `meta.yaml` must give a `budget_note` explaining why the rest cannot be a component. The note applies only to length. Reviewers use the counted length to guide how closely they look for code that could be reused.
 - Shorten code by moving reusable units into components. Never shorten it by merging unrelated steps, packing logic into dense expressions, or other contortions that make it harder to read.

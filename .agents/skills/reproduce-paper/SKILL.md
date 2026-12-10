@@ -18,7 +18,7 @@ Read `AGENTS.md`, `docs/architecture.md`, and `docs/autonomy.md` once if you hav
 | Claim, inventory table, progress | the reproduction's GitHub issue | Permanent |
 | Components and their tests | `tencirlab/`, `tests/` | Tracked |
 | Reproduction | `reproductions/<YYYY>_<keywords>/`: `main.py`, `figures.py`, `verify.py`, `meta.yaml`, `README.md`, and nothing else besides `outputs/` and `reference/` | Tracked |
-| Published data from the paper or public sources, for comparison | `reproductions/<YYYY>_<keywords>/reference/`, each file declared with its `source` in `meta.yaml` | Tracked |
+| Published data from the paper or public sources, for comparison | `reproductions/<YYYY>_<keywords>/reference/`, each file declared with its `source` in `meta.yaml` | Tracked, under 2 MB |
 | Published figures and numbers (default scale) | `reproductions/<YYYY>_<keywords>/outputs/` | Tracked, each file declared in `meta.yaml`, under 2 MB |
 | Runs at other scales | the directory given by `--out` | Not tracked |
 | Decision record | `docs/records/decisions/<NNNN>-<title>.md`, next free number | Tracked |

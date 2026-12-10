@@ -1,8 +1,9 @@
 """
 Check every reproductions/*/meta.yaml against taxonomy.yaml, the code, the
-folder contents, and the size budget in docs/architecture.md; check that
-imports only go downward and that no tracked file holds a local home-directory
-path. Prints the counted and plotting lines per reproduction.
+folder contents, the per-file size limit, and the size budget in
+docs/architecture.md; check that imports only go downward and that no tracked
+file holds a local home-directory path. Prints the counted, plotting, and
+verification lines per reproduction.
 """
 
 import ast
@@ -39,7 +40,7 @@ REQUIRED = [
 ]
 STATUS = {"reproduced", "partial", "qualitative"}
 SIZE_LIMIT = 400
-MAX_OUTPUT_BYTES = 2 * 1024 * 1024
+MAX_FILE_BYTES = 2 * 1024 * 1024
 MODULES = {"main.py", "figures.py", "verify.py"}
 FILES = MODULES | {"meta.yaml", "README.md"}
 # A path under a home directory, but not a path segment inside a URL.
@@ -174,6 +175,16 @@ def counted_lines(path):
     return len(counted_code_lines(path))
 
 
+def large_files(folder):
+    """Files under outputs/ and reference/ larger than the per-file limit."""
+    return [
+        p
+        for name in ("outputs", "reference")
+        for p in sorted((folder / name).rglob("*"))
+        if p.is_file() and p.stat().st_size > MAX_FILE_BYTES
+    ]
+
+
 def tracked_files(folder):
     out = subprocess.run(
         ["git", "ls-files", "-z", "--", str(folder)],
@@ -283,15 +294,16 @@ def check(folder, taxonomy):
         for p in declared & present
         if p not in tracked
     ]
-    errors += [
-        f"output {p.relative_to(folder)} larger than 2 MB"
-        for p in present
-        if p.stat().st_size > MAX_OUTPUT_BYTES
-    ]
+    errors += [f"{p.relative_to(folder)} larger than 2 MB" for p in large_files(folder)]
 
     lines = sum(counted_lines(p) for p in code_files)
     plot_lines = sum(counted_lines(p) for p in plot_files)
-    print(f"{folder.name}: {lines} counted lines, {plot_lines} plotting lines")
+    verify = folder / "verify.py"
+    verify_lines = counted_lines(verify) if verify.is_file() else 0
+    print(
+        f"{folder.name}: {lines} counted lines, {plot_lines} plotting lines, "
+        f"{verify_lines} verification lines"
+    )
     if lines > SIZE_LIMIT and not meta.get("budget_note"):
         errors.append(f"{lines} counted lines above {SIZE_LIMIT} without budget_note")
     return errors
