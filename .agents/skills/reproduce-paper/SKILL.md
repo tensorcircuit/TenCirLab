@@ -18,8 +18,8 @@ Read `AGENTS.md`, `docs/architecture.md`, and `docs/autonomy.md` once if you hav
 | Claim, inventory table, progress | the reproduction's GitHub issue | Permanent |
 | Components and their tests | `tencirlab/`, `tests/` | Tracked |
 | Reproduction | `reproductions/<YYYY>_<keywords>/`: `main.py`, `figures.py`, `verify.py`, `meta.yaml`, `README.md`, and nothing else besides `outputs/` and `reference/` | Tracked |
-| Published data from the paper or public sources, for comparison | `reproductions/<YYYY>_<keywords>/reference/`, each file declared with its `source` in `meta.yaml` | Tracked, under 2 MB |
-| Published figures and numbers (default scale) | `reproductions/<YYYY>_<keywords>/outputs/` | Tracked, each file declared in `meta.yaml`, under 2 MB |
+| Published data from the paper or public sources, for comparison | `reproductions/<YYYY>_<keywords>/reference/`, each file declared with its `source` in `meta.yaml` | Tracked, at most 2 MiB |
+| Published figures and numbers (default scale) | `reproductions/<YYYY>_<keywords>/outputs/` | Tracked, each file declared in `meta.yaml`, at most 2 MiB |
 | Runs at other scales | the directory given by `--out` | Not tracked |
 | Decision record | `docs/records/decisions/<NNNN>-<title>.md`, next free number | Tracked |
 | Independent review and dispositions | report file given to the reviewer, then posted verbatim as a pull request comment starting with `## Review by`, followed by a comment with the dispositions | Permanent, on GitHub |

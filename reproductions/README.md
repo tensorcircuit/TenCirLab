@@ -119,7 +119,7 @@ contributors: ["tensorcircuit-bot"]  # GitHub accounts that wrote the reproducti
 `scripts/check_meta.py` checks the taxonomy keys, component imports, output declarations, folder contents, reference declarations, file sizes, and line counts. Across the repository it checks that imports only go downward and that no tracked file contains a local home-directory path.
 
 - `status` is honest. `reproduced` means quantitative agreement on the targets at the declared scale and a design that meets [Paper Scale](#paper-scale). Use `partial` when a target is missing or disagrees, or when there is an algorithm gap. Use `qualitative` when the result supports only agreement in trends. GPU timing and the reference budget are independent of status.
-- Single files in `outputs/` and `reference/` stay below 2 MB. Prefer PNG or WebP for figures and compressed `.npz` or `.json` for data, so the weekly rerun can compare numbers.
+- Single files in `outputs/` and `reference/` are at most 2 MiB (2,097,152 bytes). Prefer PNG or WebP for figures and compressed `.npz` or `.json` for data, so the weekly rerun can compare numbers.
 
 ## Size Budget
 

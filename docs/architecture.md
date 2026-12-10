@@ -134,7 +134,7 @@ A reproduction folder tracks only the files listed below. `scripts/check_meta.py
 - `meta.yaml` and an optional `README.md`.
 - The default scale writes to `outputs/`. The computation never reads these files for resuming, caching, or input to another stage. `figures.py` may read them for plotting, and `verify.py` may check them.
 - The optional `reference/` directory holds citable external data such as a table from the paper, points digitized from a published figure, or public data. Declare every file and its `source` under `references` in `meta.yaml`. Only `verify.py` and `figures.py` may read these files for comparison. Data from our own runs, including a migrated original's outputs, cannot be stored as references or metadata.
-- Each file in `outputs/` and `reference/` stays below 2 MB.
+- Each file in `outputs/` and `reference/` is at most 2 MiB (2,097,152 bytes) ([decision 0020](records/decisions/0020-reference-file-size.md)).
 
 ```yaml
 references:

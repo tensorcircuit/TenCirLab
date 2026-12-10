@@ -294,7 +294,9 @@ def check(folder, taxonomy):
         for p in declared & present
         if p not in tracked
     ]
-    errors += [f"{p.relative_to(folder)} larger than 2 MB" for p in large_files(folder)]
+    errors += [
+        f"{p.relative_to(folder)} larger than 2 MiB" for p in large_files(folder)
+    ]
 
     lines = sum(counted_lines(p) for p in code_files)
     plot_lines = sum(counted_lines(p) for p in plot_files)
