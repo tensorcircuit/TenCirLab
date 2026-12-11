@@ -57,11 +57,12 @@ Break the computation into units, such as a Hamiltonian on a lattice, a variatio
 ```bash
 grep -rniE "<stem>" tencirlab/ tests/
 python -c "import tensorcircuit as tc; print([n for n in dir(tc.<module>) if not n.startswith('_')])"
+python -c "import tencirpauli; print([n for n in dir(tencirpauli.<Class>) if not n.startswith('_')])"
 python -c "import tensorcircuit as tc; help(tc.<module>.<name>)"
 grep -rniE "<stem>" "$(python -c 'import tensorcircuit, os; print(os.path.dirname(tensorcircuit.__file__))')"
 ```
 
-Search for a short stem that tolerates separators, not the paper's spelling: `anti.?flat` finds `tc.quantum.anti_flatness`, which `antiflatness` misses. Read the export list of each module relevant to the unit (`tc.quantum`, `tc.quditgates`, `tc.channels`, `tc.gates`, `tencirpauli`), since an upstream name can differ from the paper's in ways no keyword catches. When an upstream function exists and you keep an inline formula, say why in the inventory, for example a probability vector where the upstream function needs a density matrix.
+Search for a short stem that tolerates separators, not the paper's spelling: `anti.?flat` finds `tc.quantum.anti_flatness`, which `antiflatness` misses. Read the public names of each module and class relevant to the unit, across TensorCircuit-NG, TenCirPauli, and TensorNetwork-NG (`tc.quantum`, `tc.quditgates`, `tc.channels`, `tc.gates`, `tencirpauli`, and classes such as `tencirpauli.ChargeSector`, whose `basis_states` a module listing does not show), since an upstream name can differ from the paper's in ways no keyword catches. A listing also holds names the module only imports, such as `Any`, so confirm each candidate in its docstring or source. When an upstream function exists and you keep an inline formula, say why in the inventory, for example a probability vector where the upstream function needs a density matrix.
 
 For each relevant unit, record the upstream public API inspected. Check `tencirpauli.charge`
 and the operator methods for charge sectors, `tc.quantum` for quantum operations and
