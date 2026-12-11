@@ -14,3 +14,4 @@ TensorCircuit-NG's own `.agents/memory/` covers backend, contraction, autodiff, 
 
 - `environment_and_ci.md`: installation, the nightly build, and CI behaviour.
 - `truncated_mps_autodiff.md`: gradients through truncated SVDs, padded MPS layouts, and unitary L-BFGS.
+- `upstream_api.md`: TensorCircuit-NG functions whose names or defaults are easy to miss or misuse.

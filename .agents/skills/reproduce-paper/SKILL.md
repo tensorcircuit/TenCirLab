@@ -52,13 +52,16 @@ The starting point can be an arXiv paper, a `paper-request` issue, or an existin
 
 ## 3. Inventory the Computational Units
 
-Break the computation into units, such as a Hamiltonian on a lattice, a variational state, a sampler, an estimator of the energy and its gradient, an update rule, a time integrator, a contraction scheme, or an observable. For each unit, search before deciding:
+Break the computation into units, such as a Hamiltonian on a lattice, a variational state, a sampler, an estimator of the energy and its gradient, an update rule, a time integrator, a contraction scheme, or an observable. Give each observable and diagnostic its own unit, even one that fits in two lines of `jax.numpy`, such as a moment of a density matrix, a distance between states, an entropy, or the basis states of a charge sector; do not fold them into a coarse unit such as "trajectories and uncertainties". For each unit, search before deciding:
 
 ```bash
-grep -rn "<keyword>" tencirlab/ tests/
-python -c "import tensorcircuit as tc; help(tc.<module>)"
-grep -rn "<keyword>" "$(python -c 'import tensorcircuit, os; print(os.path.dirname(tensorcircuit.__file__))')"
+grep -rniE "<stem>" tencirlab/ tests/
+python -c "import tensorcircuit as tc; print([n for n in dir(tc.<module>) if not n.startswith('_')])"
+python -c "import tensorcircuit as tc; help(tc.<module>.<name>)"
+grep -rniE "<stem>" "$(python -c 'import tensorcircuit, os; print(os.path.dirname(tensorcircuit.__file__))')"
 ```
+
+Search for a short stem that tolerates separators, not the paper's spelling: `anti.?flat` finds `tc.quantum.anti_flatness`, which `antiflatness` misses. Read the export list of each module relevant to the unit (`tc.quantum`, `tc.quditgates`, `tc.channels`, `tc.gates`, `tencirpauli`), since an upstream name can differ from the paper's in ways no keyword catches. When an upstream function exists and you keep an inline formula, say why in the inventory, for example a probability vector where the upstream function needs a density matrix.
 
 For each relevant unit, record the upstream public API inspected. Check `tencirpauli.charge`
 and the operator methods for charge sectors, `tc.quantum` for quantum operations and
