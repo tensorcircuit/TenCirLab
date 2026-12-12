@@ -1,0 +1,65 @@
+title: "Simulating Quantum Circuits with Arbitrary Local Noise Using Pauli Propagation"
+arxiv_id: "2501.13101"
+journal: "PRX Quantum 7, 020313 (2026)"
+url: "https://doi.org/10.1103/fb28-wlv2"
+year: 2026
+authors: ["Armando Angrisani", "Antonio A. Mele", "Manuel S. Rudolph", "M. Cerezo", "Zoë Holmes"]
+tags: [classical-simulation, open-quantum-system, random-circuit]
+features: [pauli-propagation, noise, jit, scan]
+components: [tencirlab.pauli_propagation]
+status: reproduced
+scales:
+  test: {device: cpu, runtime: "21.6 s on four CPU cores", memory: "532 MiB peak RSS"}
+  default: {device: cpu, runtime: "74.9 s on four CPU cores", memory: "554 MiB peak RSS"}
+card_title: "Figure 3 · Pauli paths under amplitude damping"
+summary: "On 36 qubits, stronger damping reduces the error from discarding Pauli paths of large cumulative weight."
+setup: >-
+  Propagate a central Z through local noise and independent full-period
+  RX, RZ and nearest-neighbor RZZ rotations in Heisenberg order. TenCirPauli
+  supplies both adjoint channel matrices. TCNG two-site Pauli transfers
+  average the final block exactly for each readout. Sample paths from squared
+  transfers, accumulating the Pauli weight before each noise step. Sum discarded mass for
+  the squared Frobenius error and its diagonal part for zero-input MSE.
+  Use a periodic 6 × 6 lattice and a 60-site chain.
+description: >-
+  Figures 3(a,b), 4(a,b) and 6 are the targets. Four square-lattice blocks
+  and the gate order are inferred from the published curves. We keep weights
+  up to and including k. RMS errors against 113 visible markers in Figures
+  3(a,b) and 4(a,b) are 3.27e-4, 6.62e-5, 1.07e-3 and 2.08e-4, respectively.
+  Median relative errors are below 0.8% on each panel. The largest relative
+  difference is 13.3% at p=0.02, k=15 in Figure 4(b) near the plot floor
+  (1.011e-4 vs 1.166e-4). An independent deterministic path sum gives
+  1.01155e-4 for this circuit. The paper's own noiseless curves (gamma=0 in
+  Figure 3 and p=0 in Figure 4) differ by 4.8% at k=25 Frobenius and 4.3% at
+  k=15 MSE (7.3% below the exact sum 1.576e-4), consistent with finite-sample
+  scatter in the source plots, though the source sample count is unreported.
+  Figure 6 matches all 120 second-moment readings with RMS 2.06e-4.
+  Its axis says Variance. We save the centered variance
+  separately because the final amplitude damping gives a nonzero mean.
+  Figure 5 is a separate three-step diagnostic with interchanged coupling
+  and field relative to the text. The norm markers match the unsquared norm
+  and string counts differ by up to 8%. Its long-time traces are outside the claim.
+paper_scale: >-
+  The default covers all six cutoffs and all six rates per channel on 36
+  qubits with four million paths per curve (the paper omits the sample count).
+  Figure 6 uses the published one million paths per rate for all four rates
+  and depths 1 through 30 on 60 sites. Two uint64 masks encode a Pauli.
+  Float64 accumulation streams batches of 10,000 over 312 million path
+  layers. The full CPU run took 74.9 s and 554 MiB peak RSS including
+  compilation and plotting, with 18.5 s for amplitude damping, 13.4 s for
+  dephasing and 25.6 s for the chain. At 16,384 and 8,192 paths per curve
+  in batches of 4,096 the test took 21.6 s and 532 MiB on the same four cores.
+outputs:
+  - {target: "Figure 3(a,b) · Amplitude damping", path: outputs/figure3.png}
+  - {target: "Figure 4(a,b) · Dephasing", path: outputs/figure4.png}
+  - {target: "Figure 6 · Second moment of the central Z expectation", path: outputs/figure6.png}
+  - {target: "Path errors, bounds, standard errors, second moments and centered variances", path: outputs/observables.npz}
+references:
+  - path: reference/readings.npz
+    source: >-
+      Vector marker centers from Angrisani et al., PRX Quantum 7, 020313
+      (2026), https://doi.org/10.1103/fb28-wlv2, pages 9, 10 and 43.
+      Figures 3 and 4 use NaN for missing markers below the plot floor.
+      Figure 5 uses the first four markers of the noisy solid curves only.
+      Figure 6 includes all four series.
+contributors: ["QingyunQian"]

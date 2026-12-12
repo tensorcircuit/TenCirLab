@@ -2,12 +2,19 @@
 
 from itertools import product
 
+import jax
 import jax.numpy as jnp
 import numpy as np
+import tencirpauli as tp
 import tensorcircuit as tc
 from scipy.stats import unitary_group
 
-from tencirlab.pauli_propagation import low_weight_evolution, two_site_transfers
+from tencirlab.pauli_propagation import (
+    local_transfer,
+    low_weight_evolution,
+    sample_damping,
+    two_site_transfers,
+)
 
 
 def test_transfer_columns():
@@ -57,3 +64,32 @@ def test_all_packed_coefficients_against_global_propagation():
         )
         np.testing.assert_allclose(packed, np.asarray(direct)[indices], atol=3e-6)
         np.testing.assert_allclose(z, reference.expectation(direct), atol=4e-6)
+
+
+def test_damping_path_second_moments():
+    """Follow both branches of Z and simultaneous attenuation on X and Y."""
+    circuit = tp.PropagationCircuit(1)
+    circuit.amplitudedamping(0, gamma=0.4, p=1.0)
+    matrix = local_transfer(circuit)
+    expected = np.diag([1.0, np.sqrt(0.6), np.sqrt(0.6), 0.6])
+    expected[0, 3] = 0.4
+    np.testing.assert_allclose(matrix, expected, atol=1e-7)
+    # XYZZ has two independent opportunities to shed a Z.
+    x = jnp.full(32768, 3, dtype=jnp.uint32)
+    z = jnp.full_like(x, 14)
+    result, factors = sample_damping(jax.random.key(47), x, z, matrix)
+    np.testing.assert_allclose(factors, 0.6**2 * 0.52**2, rtol=1e-6)
+    hist = (
+        np.bincount(np.asarray(result), weights=np.asarray(factors), minlength=16)
+        / x.size
+    )
+    np.testing.assert_allclose(
+        hist[[2, 6, 10, 14]],
+        0.6**2 * np.array([0.16**2, 0.16 * 0.36, 0.16 * 0.36, 0.36**2]),
+        atol=0.0012,
+    )
+    phase = tp.PropagationCircuit(1)
+    phase.phasedamping(0, gamma=0.36)
+    result, factors = sample_damping(jax.random.key(48), x, z, local_transfer(phase))
+    np.testing.assert_array_equal(result, z)
+    np.testing.assert_allclose(factors, 0.8**4, rtol=1e-6)

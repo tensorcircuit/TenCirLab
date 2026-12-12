@@ -1,4 +1,4 @@
-"""Weight-truncated Heisenberg evolution with two-site Pauli transfer blocks."""
+"""Pauli transfer blocks, truncated Heisenberg evolution and noisy path sampling."""
 
 from collections.abc import Callable
 from itertools import combinations
@@ -6,6 +6,7 @@ from math import comb
 
 import jax
 import jax.numpy as jnp
+import tencirpauli as tp
 import tensorcircuit as tc
 
 # Lexicographic codes 4*a + b in the packed basis, ordered by Pauli weight.
@@ -109,3 +110,46 @@ def low_weight_evolution(n_sites: int, cutoff: int) -> tuple[int, Callable]:
         return state, value
 
     return offsets[-1], jax.jit(evolve, donate_argnums=(0,))
+
+
+def local_transfer(circuit: tp.PropagationCircuit) -> jax.Array:
+    """
+    Heisenberg transfer of a single-site channel in I, X, Y, Z order.
+
+    Column j expands the image of Pauli j. Keep the identity row, including
+    the displacement of a non-unital channel. Build once outside JAX traces.
+    """
+    labels = "IXYZ"
+    basis = [tp.PauliOperator.from_strings([(p, 1)]) for p in labels]
+    columns = [circuit.propagate_operator(op).to_dict() for op in basis]
+    return jnp.asarray([[col.get(p, 0).real for col in columns] for p in labels])
+
+
+def sample_damping(
+    key: jax.Array, x: jax.Array, z: jax.Array, transfer: jax.Array
+) -> tuple[jax.Array, jax.Array]:
+    """
+    Sample the squared Heisenberg transfer on bit-packed Pauli strings.
+
+    The local channel maps X and Y to a common multiple of themselves and
+    Z to a combination of I and Z. The X support is unchanged. Return the
+    new Z mask and the product of squared column norms for path sampling.
+    """
+    longitudinal = transfer[0, 3] ** 2 + transfer[3, 3] ** 2
+    diagonal = z & ~x
+    factor = (transfer[1, 1] ** 2) ** jax.lax.population_count(x)
+    factor *= longitudinal ** jax.lax.population_count(diagonal)
+    probability = transfer[0, 3] ** 2 / longitudinal
+
+    def drop_one(carry):
+        remaining, current, rng = carry
+        rng, draw = jax.random.split(rng)
+        low = remaining & -remaining
+        drop = jax.random.bernoulli(draw, probability, z.shape)
+        return remaining ^ low, current ^ jnp.where(drop, low, 0), rng
+
+    active = jnp.where(probability > 0, diagonal, 0)
+    _, updated, _ = jax.lax.while_loop(
+        lambda carry: jnp.any(carry[0]), drop_one, (active, z, key)
+    )
+    return updated, factor
