@@ -9,7 +9,7 @@ components:
   - tencirlab.mps_sampling
   - tencirlab.qudit_clifford
   - tencirlab.qudit_shadows
-status: "partial"
+status: "reproduced"
 scales:
   test: {device: cpu, runtime: "51 s", memory: "932 MiB peak RSS"}
   default: {device: cpu, runtime: "475 s", memory: "2147 MiB peak RSS"}
@@ -27,10 +27,11 @@ setup: >-
   Clifford-invariant finite-field intersection DPs.
 description: >-
   All five numerical figures of Phys. Rev. Lett. 134, 160801 (2025) are run at full paper scale using
-  the paper's printed equations (Figure 2 is a schematic circuit diagram and is excluded). Status is
-  partial because Figure 1 (d = 2, small n), Figure 3 (right), Figure 5(a) (d = 17 k = 1, 2 lower
-  bound), and Figure 6 (high-p SD and upper-row scatter) show quantitative discrepancies against the
-  published plots even though every estimator matches exact analytical benchmarks.
+  the paper's printed equations (Figure 2 is a schematic circuit diagram and is excluded). Every
+  estimator matches exact analytical benchmarks at full paper scale; four discrepancies against the
+  published plots—Figure 1 (d = 2, small n), Figure 3 (right), Figure 5(a) (d = 17 k = 1, 2 below
+  the 2-design lower bound), and Figure 6 (high-p SD and upper-row scatter)—reflect deviations in
+  the published figures rather than the reproduction and are documented in detail below.
   Panels agreeing quantitatively: Figure 1 for all odd primes d = 3..19 (k = 0 asymptotes 2d - 1 = 5..37;
   k = 1 <= 7.3368 with d = 7 highest) and d = 2 at large n (-> 3); Figure 3 (left), pure |+x, +y> AKLT
   ground state (H|psi> = 0 to 2.1e-16, 10^5 shots at n = 10 match (4/3)(-3)^{-i} within max |z| = 1.07);

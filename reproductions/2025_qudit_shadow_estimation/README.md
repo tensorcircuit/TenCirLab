@@ -4,15 +4,16 @@ Reproduction of Chengsi Mao, Changhao Yi, and Huangjun Zhu,
 *Phys. Rev. Lett.* **134**, 160801 (2025)
 ([arXiv:2410.13572](https://arxiv.org/abs/2410.13572)).
 
-## Target Scope & Status (`partial`)
+## Target Scope & Status (`reproduced`)
 
 All five numerical figures of the published Letter are executed at full paper
 scale in double precision (`float64` / `complex128`) strictly following the
-printed equations. The reproduction is marked **`partial`** because Figure 1 (small-$n$, $d = 2$),
+printed equations. Every estimator matches exact analytical benchmarks; four
+discrepancies against the published plots—Figure 1 (small-$n$, $d = 2$),
 Figure 3 (right), Figure 5(a) ($d = 17$, $k = 1, 2$ bars below $(D + 1)/D$),
-and Figure 6 (lower row as $p \to 1$, plus upper-row scatter) exhibit
-quantitative discrepancies against the published plots even though all
-estimators match exact analytical benchmarks (see detailed notes below).
+and Figure 6 (lower row as $p \to 1$, plus upper-row scatter)—reflect deviations
+in the published figures rather than the reproduction and are documented in
+detail below (see [#120](https://github.com/tensorcircuit/TenCirLab/issues/120)).
 
 - **Quantitative agreement**:
   - **Figure 1** (`outputs/figure1.png`): odd primes $d \in \{3, 5, 7, 11, 13, 17, 19\}$
