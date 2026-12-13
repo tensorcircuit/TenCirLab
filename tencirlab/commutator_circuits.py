@@ -1,4 +1,4 @@
-"""Commutator layers and exact real rotations in a fixed charge sector."""
+"""Commutator layers and exact real rotations in a fixed U(1) sector."""
 
 from collections import defaultdict
 from collections.abc import Sequence
@@ -21,11 +21,7 @@ def commutator_layers(
     Assume that H and its diagonal parent conserve total Z and have no shared
     spatial symmetries. Group odd-Y Pauli words by support and Z positions.
     Order new groups by commutator level, support size, and largest absolute
-    coefficient. Each layer has unit maximum absolute Pauli coefficient and is
-    averaged with its quarter turn about Z, X → Y and Y → −X on every site.
-    The average removes the charge changes of ±2 that floating-point round-off
-    leaves between X and Y words, since sector restriction needs exact
-    conservation.
+    coefficient. Each layer has unit maximum absolute Pauli coefficient.
     """
     layers = []
     seen = set()
@@ -47,13 +43,12 @@ def commutator_layers(
             if words in seen:
                 continue
             seen.add(words)
-            magnitude = 2 * max(abs(t.coefficient) for t in group)
-            terms = [(t.word.to_codes(), t.coefficient.real / magnitude) for t in group]
-            turned = [
-                (tuple(3 - c if c in (1, 2) else c for c in w), -v) for w, v in terms
-            ]
+            magnitude = max(abs(t.coefficient) for t in group)
             layers.append(
-                tcp.PauliOperator.from_terms(hamiltonian.nqubits, terms + turned)
+                tcp.PauliOperator.from_terms(
+                    hamiltonian.nqubits,
+                    [(t.word, t.coefficient.real / magnitude) for t in group],
+                )
             )
             if len(layers) == max_depth:
                 return layers
@@ -63,26 +58,35 @@ def commutator_layers(
 
 
 def compile_rotations(
-    layers: Sequence[tcp.PauliOperator],
-    sector: tcp.U1Sector | tcp.ChargeSector,
-    depth: int,
+    layers: Sequence[tcp.PauliOperator], sector: tcp.U1Sector, depth: int
 ) -> tuple[np.ndarray, np.ndarray]:
     """
-    Compile real commutator layers into pair rotations in a charge sector.
+    Compile real commutator layers into pair rotations in a U(1) sector.
 
-    Indices follow the sector's restricted basis order. Each generator has one
-    common bit-flip mask, so −iG is a set of antisymmetric two-state blocks.
-    States with vanishing coupling and layers beyond the schedule act as
-    identities.
+    Indices follow the sector's ascending basis, with site zero as the most
+    significant bit. Each generator has one common bit-flip mask, so −iG is a
+    set of antisymmetric two-state blocks. Couplings between sector states are
+    evaluated from the mask, which drops the charge leakage that round-off
+    leaves in nested commutators. States with vanishing coupling and layers
+    beyond the schedule act as identities.
     """
-    dimension = sector.dimension
-    partners = np.broadcast_to(np.arange(dimension, dtype=np.int32), (depth, dimension))
+    basis = sector.basis_words_packed()[:, 0]
+    bits = np.uint64(1) << np.arange(sector.nqubits - 1, -1, -1, dtype=np.uint64)
+    partners = np.broadcast_to(
+        np.arange(len(basis), dtype=np.int32), (depth, len(basis))
+    )
     partners = partners.copy()
-    rates = np.zeros((depth, dimension))
+    rates = np.zeros((depth, len(basis)))
     for index, generator in enumerate(layers):
-        coo = generator.restrict_charge(sector).coo()
-        partners[index, coo.row] = coo.column
-        rates[index, coo.row] = coo.data.imag
+        codes = np.array([term.word.to_codes() for term in generator.terms])
+        values = np.array([term.coefficient.real for term in generator.terms])
+        targets = basis ^ bits[np.isin(codes[0], (1, 2))].sum()
+        rows = np.flatnonzero(np.bitwise_count(targets) == sector.particle_number)
+        partners[index, rows] = np.searchsorted(basis, targets[rows])
+        # Im <b|P|t> = (-1)^((nY - 1) / 2) (-1)^(t on the Y and Z sites of P).
+        phases = values * (-1.0) ** (((codes == 2).sum(1) - 1) // 2)
+        parity = np.bitwise_count(targets[rows, None] & ((codes >= 2) @ bits)) % 2
+        rates[index, rows] = (1 - 2.0 * parity) @ phases
     return partners, rates
 
 
