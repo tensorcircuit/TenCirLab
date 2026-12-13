@@ -64,7 +64,7 @@ def heisenberg_sector(size):
     hopping = BCOO((couplings, jnp.column_stack((rows, cols))), shape=exchange.shape)
     shifts = jnp.arange(size, dtype=basis.dtype)[::-1]
     spins = 0.5 - ((jnp.asarray(basis)[:, None] >> shifts) & 1)
-    return basis, spins, diagonal, hopping, rows, cols
+    return sector, basis, spins, diagonal, hopping, rows, cols
 
 
 def schedule(field, spin, depth):
@@ -96,7 +96,7 @@ def tangent_fit(state, theta, bitstring, hopping, diagonal, sign):
 
 
 def step_size_panel(size, depth):
-    basis, spins, exchange, hopping, _, _ = heisenberg_sector(size)
+    sector, basis, spins, exchange, hopping, _, _ = heisenberg_sector(size)
     # The companion numbers sites from the least significant bit.
     published_bits = "01101001" if size == 8 else "010101"
     start = int(np.searchsorted(basis, int(published_bits[::-1], 2)))
@@ -104,7 +104,7 @@ def step_size_panel(size, depth):
     diagonal = exchange + spins @ field - 0.1
     layers = schedule(field, np.asarray(spins[start]), depth)
     theta = jnp.asarray(np.random.default_rng(5).normal(0, 0.4, len(layers)))
-    partners, rates = compile_rotations(layers, basis, len(layers))
+    partners, rates = compile_rotations(layers, sector, len(layers))
     state = partial(circuit_state, partners=partners, rates=rates)
 
     @jax.jit
@@ -148,7 +148,7 @@ def step_size_panel(size, depth):
 
 
 def descent_panel(size, count, max_depth, rng):
-    basis, spins, exchange, hopping, _, _ = heisenberg_sector(size)
+    sector, basis, spins, exchange, hopping, _, _ = heisenberg_sector(size)
     host_spins = np.asarray(spins)
     samples = []
     for _ in range(count):
@@ -162,7 +162,7 @@ def descent_panel(size, count, max_depth, rng):
         angles[:depth] = rng.normal(0, 0.6, depth)
         shift = rng.uniform(-1, 1)
         sign = rng.choice([1.0, -1.0])
-        partners, rates = compile_rotations(layers[:depth], basis, max_depth)
+        partners, rates = compile_rotations(layers[:depth], sector, max_depth)
         samples.append((angles, start, field, shift, sign, partners, rates))
 
     def compare(theta, start, field, shift, sign, partners, rates):
@@ -200,7 +200,7 @@ def descent_panel(size, count, max_depth, rng):
 
 
 def exact_flow_panel(size, seeds):
-    _, spins, exchange, hopping, rows, cols = heisenberg_sector(size)
+    _, _, spins, exchange, hopping, rows, cols = heisenberg_sector(size)
     dimension = len(exchange)
 
     @jax.jit

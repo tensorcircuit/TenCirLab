@@ -21,7 +21,7 @@ def check_sector():
         partners = expected[rows] ^ (3 << (size - 2 - site))
         matrix[rows, np.searchsorted(expected, partners)] = 0.5
     with tc.runtime_backend("jax"), tc.runtime_dtype("complex128"):
-        basis, spins, diagonal, hopping, _, _ = heisenberg_sector(size)
+        _, basis, spins, diagonal, hopping, _, _ = heisenberg_sector(size)
         np.testing.assert_array_equal(basis, expected)
         np.testing.assert_array_equal(spins, sz)
         np.testing.assert_allclose(np.diag(diagonal) + hopping.todense(), matrix)

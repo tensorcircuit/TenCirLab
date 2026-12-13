@@ -25,7 +25,7 @@ def test_real_charge_preserving_layers_and_tangents():
         layers[0].dense() + layers[1].dense(), commutator, atol=1e-14
     )
     basis = np.array([1, 2, 4])
-    partners, rates = compile_rotations(layers, basis, len(layers))
+    partners, rates = compile_rotations(layers, tcp.U1Sector(3, 1), len(layers))
     angles = jnp.linspace(-0.24, 0.31, len(layers))
     psi = jnp.array([0.3, 0.4, np.sqrt(0.75)])
 
