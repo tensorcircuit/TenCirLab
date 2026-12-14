@@ -12,6 +12,7 @@ from tencirlab.rydberg import (
     facilitated_flip_weights,
     forward_scattering_levels,
     mean_rydberg_populations,
+    rydberg_diagonal,
     single_site_observables,
     sinusoidal_detuning,
     sinusoidal_detuning_integral,
@@ -54,6 +55,24 @@ def test_facilitation_and_blockade():
     weights = facilitated_flip_weights(occupation, amplitudes)
     np.testing.assert_allclose(weights[:, 2], [0.5, 2 + 1j, 3 - 2j, 3 + 2j, 0])
     np.testing.assert_allclose(weights[3, 0], 2 - 1j)
+
+
+def test_rydberg_diagonal_on_selected_rows():
+    rng = np.random.default_rng(7)
+    pairs = rng.normal(size=(5, 5))
+    pairs = pairs + pairs.T
+    np.fill_diagonal(pairs, 0)
+    shift = rng.normal(size=5)
+    states = jnp.array([0b00000, 0b10100, 0b01011, 0b11111], dtype=jnp.int32)
+    occupation = basis_occupations(states, 5)
+    energy, population = rydberg_diagonal(occupation, pairs, shift)
+    expected = []
+    for row in np.asarray(occupation):
+        occupied = np.flatnonzero(row)
+        pair_sum = sum(pairs[i, j] for i in occupied for j in occupied if i < j)
+        expected.append(pair_sum - shift[occupied].sum())
+    np.testing.assert_allclose(energy, expected, atol=1e-5)
+    np.testing.assert_allclose(population, [0, 2, 3, 5])
 
 
 def test_projected_driven_evolution():

@@ -31,6 +31,7 @@ from tencirlab.dynamics import krylov_observations
 from tencirlab.rydberg import (
     basis_occupations,
     blockaded_basis,
+    rydberg_diagonal,
     spin_flip_indices,
     van_der_waals,
 )
@@ -90,8 +91,9 @@ def ring(sites):
 
     drive, flips, strength = operator(masks, 0.5)
     xx, _, _ = operator(masks ^ np.roll(masks, -1), 1 / sites)
-    couplings = ring_couplings(sites)
-    pair_energy = ((occupation @ couplings) * occupation).sum(axis=1) / 2
+    pair_energy, excitation = map(
+        np.asarray, rydberg_diagonal(occupation, ring_couplings(sites), np.zeros(sites))
+    )
     adjacent = np.roll(occupation, -1, axis=1)
     density = occupation.mean(axis=1)
     nn = (occupation * adjacent).mean(axis=1)
@@ -110,7 +112,7 @@ def ring(sites):
         zz,
         flips,
         strength,
-        occupation.sum(axis=1),
+        excitation,
         pair_energy,
         np.stack([nn, zz, *islands]),
     )
@@ -214,11 +216,13 @@ def thermal_basis(sites, radius, blockade):
     if blockade:
         states = states[((states & 1) * (states >> (sites - 1))) == 0]
     bits, flips = map(np.asarray, spin_flip_indices(states, sites))
-    pop = bits.sum(axis=1)
+    pair, pop = map(
+        np.asarray, rydberg_diagonal(bits, ring_couplings(sites), np.zeros(sites))
+    )
     bonds = np.sum(bits & np.roll(bits, 1, axis=1), axis=1)
     zz = 1 + 4 * (bonds - pop) / sites
     steps = np.arange(sites)
-    interaction = ((bits @ ring_couplings(sites)) * bits).sum(axis=1) * (radius**6 / 2)
+    interaction = radius**6 * pair
     rows, wires = np.nonzero(flips < states.size)
     h_x = sparse.csr_matrix(
         (np.full(rows.size, 0.5), (rows, flips[rows, wires])),

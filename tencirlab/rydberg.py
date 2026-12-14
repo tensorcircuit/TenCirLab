@@ -102,7 +102,16 @@ def facilitated_flip_weights(
     return jnp.where(blocked, 0, jnp.where(occupation, weights.conj(), weights))
 
 
-def _diagonal(occupation, interactions, site_detuning):
+@jax.jit
+def rydberg_diagonal(
+    occupation: jax.Array, interactions: jax.Array, site_detuning: jax.Array
+) -> tuple[jax.Array, jax.Array]:
+    """
+    Return the static energy and excitation count of each occupation row.
+    The energy is 0.5 n.V.n - site_detuning.n for a symmetric pair-coupling
+    matrix V with zero diagonal. The rows can be any set of basis states, such
+    as symmetry-orbit representatives, and both results take the dtype of V.
+    """
     occupied = occupation.astype(interactions.dtype)
     energy = 0.5 * jnp.sum((occupied @ interactions) * occupied, axis=1)
     return energy - occupied @ site_detuning, occupied.sum(axis=1)
@@ -131,7 +140,7 @@ def evolve_rydberg(
     flip table for a projected basis. The mean initial diagonal energy is
     removed as a time-dependent global phase.
     """
-    energy, population = _diagonal(occupation, interactions, site_detuning)
+    energy, population = rydberg_diagonal(occupation, interactions, site_detuning)
     initial_probability = jnp.abs(initial) ** 2
     energy = energy - initial_probability @ energy
     population = population - initial_probability @ population
@@ -222,7 +231,7 @@ def split_rydberg(
     the clock and integrates its phase exactly. The transverse flow applies a
     layer of TCNG RX gates at fixed clock, using Yoshida's symmetric composition.
     """
-    energy, population = _diagonal(occupation, interactions, site_detuning)
+    energy, population = rydberg_diagonal(occupation, interactions, site_detuning)
     dt = (times[1] - times[0]) / substeps
     outer = 1 / (2 - 2 ** (1 / 3))
     inner = 1 - 2 * outer
