@@ -110,7 +110,8 @@ def rydberg_diagonal(
     Return the static energy and excitation count of each occupation row.
     The energy is 0.5 n.V.n - site_detuning.n for a symmetric pair-coupling
     matrix V with zero diagonal. The rows can be any set of basis states, such
-    as symmetry-orbit representatives, and both results take the dtype of V.
+    as symmetry-orbit representatives. The count has the dtype of V and the
+    energy the promoted dtype of V and site_detuning.
     """
     occupied = occupation.astype(interactions.dtype)
     energy = 0.5 * jnp.sum((occupied @ interactions) * occupied, axis=1)
