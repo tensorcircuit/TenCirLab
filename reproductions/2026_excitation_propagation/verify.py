@@ -23,6 +23,9 @@ def main():
         np.testing.assert_array_equal(
             (branches // 2 + counts[:, 3]).sum(), strings * trials
         )
+    # At maximum control length every factor is Z, and the gate flips
+    # four occupations, leaving their parity unchanged.
+    np.testing.assert_array_equal(data["c_length"][-1, :3], 0)
     hits, total = data["pairing"].T
 
     np.testing.assert_array_equal(total.sum(), strings * trials)

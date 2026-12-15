@@ -77,6 +77,13 @@ def test_excitation_branch_changes_against_commutator():
         # Pure control overlap, and a mixed excitation/control overlap.
         ([1, 0, 0, 0, -1, 0], [1], [], [[4, -1, 1, 0], [0, 3, 0, 1]]),
         ([1, 1, -2, 0, -1, -2], [2], [], [[0, 1, 0, 0], [0, 1, 0, 0]]),
+        # Four one-mode Z controls are invariant under a double excitation.
+        ([1, 2, -3, -4, 0, 0], [1, 2, 3, 4], [1, 2, 3, 4], None),
+        ([1, 2, -3, 0, 0, 0], [1, 2, 3], [1, 2, 3], [[4, -3, 1, -3], [0, 1, 0, -2]]),
+        # The fully covered excitation commutes when its occupation-basis
+        # reversal parity matches the gate, including for two odd factors.
+        ([1, 1, -1, -1, 0, 0], [], [1], None),
+        ([1, 1, -1, -2, 0, 0], [], [], None),
         # The split of the excitation is incompatible with the gate.
         ([1, 0, 1, 0, -1, 0], [], [], None),
     )
@@ -91,9 +98,9 @@ def test_excitation_branch_changes_against_commutator():
                 labels, factor, controls[factor], minus[factor]
             )
         norm = np.linalg.norm(generator @ observable - observable @ generator)
-        factors = ExcitationFactors(jnp.asarray(labels), sizes, controls)
+        factors = ExcitationFactors(jnp.asarray(labels), sizes, controls, minus)
         active, changes = excitation_branch_deltas(
-            factors, jnp.arange(4), jnp.array([1, 1, -1, -1])
+            factors, jnp.arange(4), jnp.array([1, 1, -1, -1]), True
         )
         assert bool(active) == (norm > 1e-9) == (expected is not None)
         np.testing.assert_array_equal(

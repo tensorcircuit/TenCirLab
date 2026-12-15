@@ -11,7 +11,7 @@ components: [tencirlab.excitation_propagation]
 status: qualitative
 scales:
   test: {device: cpu, runtime: "5–7 s", memory: "0.56 GiB"}
-  default: {device: cpu, runtime: "15 s", memory: "0.78 GiB"}
+  default: {device: cpu, runtime: "16 s", memory: "0.78 GiB"}
 card_title: "Figure 3 · Fermionic excitation branching"
 summary: "One-gate branch statistics and the exponential decay of control-string pairing under excitation propagation."
 setup: >-
@@ -22,14 +22,15 @@ description: >-
   All five panels use the paper's default mode and sample counts. The growth
   and shrinkage trends and the exponential pairing curve agree. The
   no-branching curves rise higher at small input weight, and the growth tails
-  persist at larger input lengths. Counts are for formal structural branches
-  before symmetry cancellations. The run shares the random gates within each
-  panel and specifies a distribution of modes over factors where the text
-  leaves it open. See the README for sampling details and the analytic
-  disjoint-gate bound at zero primary weight.
+  persist at larger input lengths. At length 60, unchanged outcomes account
+  for 8.72% and 9.18% in the two panels, versus roughly 0.031% and 0.037% in
+  the published curves. The run shares gates within each panel and
+  specifies the factor-size and length-conditioned sampling laws where the
+  text leaves them open. See the README for the sampling details,
+  symmetry conventions and disjoint-gate bound at primary weight 1.
 paper_scale: >-
   The default is the paper's 100 modes, 200,000 strings and 300 gate or state
-  trials per string per panel. It completed in about 15 s end to end with
+  trials per string per panel. It completed in about 16 s end to end with
   peak process RSS below 0.80 GiB on CPU. The 12-mode test completed in about
   5–7 s at up to 0.56 GiB. Blocks of 250 strings bound the live intermediates.
   Transition work scales with the number of string/gate pairs at fixed gate

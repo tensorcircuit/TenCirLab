@@ -2,8 +2,8 @@
 Structural statistics of controlled-excitation strings under fermionic rotations.
 
 The ternary decomposition of Schultheis and Kaldenbach (arXiv:2612.19244,
-Eq. 20 and Appendix H) groups the changed terms into a sine and a cosine
-branch. Their support sizes depend on the overlap of the gate with the factors.
+PDF Eq. 18 and Appendix H.2) groups changed terms into a sine and a cosine
+branch. Their support sizes depend on which factors intersect the gate.
 """
 
 from typing import NamedTuple
@@ -18,13 +18,15 @@ class ExcitationFactors(NamedTuple):
 
     A zero label leaves its orbital unused. The absolute value identifies a
     factor, and the sign specifies the side of its lower/upper orbital split.
-    Sizes and the control mask are indexed by absolute label, with a
-    sentinel at zero.
+    Sizes, the control mask and the antisymmetry mask are indexed by
+    absolute label, with a sentinel at zero. Single-mode controls are
+    antisymmetric.
     """
 
     labels: jax.Array
     sizes: jax.Array
     controls: jax.Array
+    minus: jax.Array
 
 
 @jax.jit
@@ -32,17 +34,17 @@ def excitation_branch_deltas(
     factors: ExcitationFactors,
     gate_modes: jax.Array,
     gate_sides: jax.Array,
+    gate_minus: bool | jax.Array,
 ) -> tuple[jax.Array, jax.Array]:
     """
-    Return a cross-pairing flag and formal sine/cosine structural changes.
+    Return a nonzero-branch flag and the sine/cosine structural changes.
 
     Columns are excitation weight, control weight, excitation length, and
-    control length. Cross-pairing requires a nonempty overlap, with each
-    touched factor orientable consistently against the gate. Changes are
-    zero if the overlap does not cross-pair. The two formal terms are
-    counted before any cancellation due to symmetry or rotation angle.
-    The gate has equally many modes on its two sides, specified by signs
-    in gate_sides.
+    control length in the ternary representation. For a generic angle,
+    both harmonic branches vanish if the string commutes with the gate.
+    In this case the flag is false and the changes are zero. The gate has
+    equally many modes on its two sides, specified by signs in gate_sides,
+    and uses the antisymmetric generator when gate_minus is true.
     """
     labels = factors.labels[gate_modes]
     ids = jnp.abs(labels)
@@ -57,33 +59,54 @@ def excitation_branch_deltas(
     first = occupied & ~jnp.any(jnp.tril(same_factor, k=-1), axis=1)
     control = factors.controls[ids]
     sizes = factors.sizes[ids]
-    gw = jnp.sum(jnp.where(first & ~control, sizes, 0))
-    cw = jnp.sum(jnp.where(first & control, sizes, 0))
-    gl = jnp.sum(first & ~control)
-    cl = jnp.sum(first & control)
-    gx = jnp.sum(occupied & ~control)
-    cx = jnp.sum(occupied & control)
+    excitation_weight = jnp.sum(jnp.where(first & ~control, sizes, 0))
+    control_weight = jnp.sum(jnp.where(first & control, sizes, 0))
+    excitation_length = jnp.sum(first & ~control)
+    control_length = jnp.sum(first & control)
+    excitation_overlap = jnp.sum(occupied & ~control)
+    control_overlap = jnp.sum(occupied & control)
 
-    k = gate_modes.size
-    all_excitation = gx == k
-    only_controls = gx == 0
-    extra_controls = cw - cx
-    active = consistent & (gx + cx > 0)
+    gate_weight = gate_modes.size
+    all_excitation = excitation_overlap == gate_weight
+    only_controls = excitation_overlap == 0
+    extra_controls = control_weight - control_overlap
+    minus_count = jnp.sum(first & factors.minus[ids])
+    odd_count = jnp.sum(first & ~control & (sizes % 2 != 0))
+    # Reversing the excitation factors under adjoint exchanges every odd pair.
+    excitation_parity = (minus_count + odd_count * (odd_count - 1) // 2) % 2
+    commuting_excitation = (
+        all_excitation
+        & (excitation_weight == gate_weight)
+        & (excitation_parity == gate_minus)
+    )
+    commuting_controls = only_controls & (extra_controls == 0) & (minus_count % 2 == 0)
+    active = (
+        consistent
+        & (excitation_overlap + control_overlap > 0)
+        & ~commuting_excitation
+        & ~commuting_controls
+    )
 
-    sine_g = k + gw - 2 * gx
-    sine_c = jnp.where(all_excitation, k, gx + extra_controls)
-    cosine_c = k - gx + extra_controls
+    sine_g = gate_weight + excitation_weight - 2 * excitation_overlap
+    sine_c = jnp.where(all_excitation, gate_weight, excitation_overlap + extra_controls)
+    cosine_c = gate_weight - excitation_overlap + extra_controls
     sine = jnp.array([sine_g, sine_c, jnp.int32(sine_g > 0), jnp.int32(sine_c > 0)])
     cosine = jnp.array(
         [
-            gw,
+            excitation_weight,
             cosine_c,
-            jnp.int32(gw > 0) + jnp.int32(all_excitation & (gw > k)),
+            jnp.int32(excitation_weight > 0)
+            + jnp.int32(all_excitation & (excitation_weight > gate_weight)),
             jnp.int32(cosine_c > 0) + jnp.int32(only_controls & (extra_controls > 0)),
         ]
     )
     return active, jnp.where(
-        active, jnp.stack((sine, cosine)) - jnp.array([gw, cw, gl, cl]), 0
+        active,
+        jnp.stack((sine, cosine))
+        - jnp.array(
+            [excitation_weight, control_weight, excitation_length, control_length]
+        ),
+        0,
     )
 
 

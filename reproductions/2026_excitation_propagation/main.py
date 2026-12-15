@@ -37,7 +37,7 @@ METRICS = ("g_weight", "c_weight", "g_length", "c_length")
 
 
 def _sample_string(key, modes, panel, max_excess=0):
-    keys = jax.random.split(key, 7)
+    keys = jax.random.split(key, 8)
     axis = jnp.arange(modes)
     if panel == 4:
         excess = jax.random.randint(keys[0], (), 0, 1 + max_excess)
@@ -46,7 +46,7 @@ def _sample_string(key, modes, panel, max_excess=0):
         weights = jnp.array([0, length + excess])
         bin_index = excess
     else:
-        primary = jax.random.randint(keys[0], (), 0, modes + 1)
+        primary = jax.random.randint(keys[0], (), 1, modes + 1)
         secondary = jax.random.randint(keys[1], (), 0, modes - primary + 1)
         basis = jnp.array([primary, secondary])
         if panel < 2:
@@ -59,7 +59,7 @@ def _sample_string(key, modes, panel, max_excess=0):
         else:
             counts = basis
             remaining = modes - counts.sum()
-            first = jax.random.randint(keys[2], (), 0, remaining + 1) * (primary > 0)
+            first = jax.random.randint(keys[2], (), 0, remaining + 1)
             second = jax.random.randint(keys[3], (), 0, remaining - first + 1) * (
                 secondary > 0
             )
@@ -89,15 +89,18 @@ def _sample_string(key, modes, panel, max_excess=0):
     labels = jax.random.permutation(keys[6], group * sides)
     size = jnp.bincount(group, length=modes + 1)
     controls = jnp.arange(modes + 1) > g_length
-    return bin_index, ExcitationFactors(labels, size, controls)
+    minus = jax.random.bernoulli(keys[7], shape=(modes + 1,)) | (controls & (size == 1))
+    return bin_index, ExcitationFactors(labels, size, controls, minus)
 
 
 @partial(jax.jit, static_argnames=("modes", "panel"))
 def _transition_batch(keys, gates, modes, panel):
     inputs, factors = jax.vmap(_sample_string, (0, None, None))(keys, modes, panel)
     sides = jnp.array([1, 1, -1, -1])
-    by_gate = jax.vmap(excitation_branch_deltas, (None, 0, None))
-    active, changes = jax.vmap(by_gate, (0, None, None))(factors, gates, sides)
+    by_gate = jax.vmap(excitation_branch_deltas, (None, 0, None, None))
+    active, changes = jax.vmap(by_gate, (0, None, None, None))(
+        factors, gates, sides, True
+    )
     selected = changes[..., panel]
     mask = active[..., None]
     counts = jnp.stack(
