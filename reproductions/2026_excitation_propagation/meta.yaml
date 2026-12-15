@@ -1,0 +1,40 @@
+title: "Classical Simulation of Fermionic Quantum Circuits using Excitation Propagation"
+arxiv_id: "2612.19244"
+url: https://arxiv.org/abs/2612.19244
+year: 2026
+authors:
+  - Erik Schultheis
+  - Thierry N. Kaldenbach
+tags: [classical-simulation, quantum-chemistry]
+features: [jit, vmap]
+components: [tencirlab.excitation_propagation]
+status: qualitative
+scales:
+  test: {device: cpu, runtime: "5–7 s", memory: "0.56 GiB"}
+  default: {device: cpu, runtime: "15 s", memory: "0.78 GiB"}
+card_title: "Figure 3 · Fermionic excitation branching"
+summary: "One-gate branch statistics and the exponential decay of control-string pairing under excitation propagation."
+setup: >-
+  Sample controlled-excitation strings on 100 fermionic modes. Count changes of
+  excitation and control weights and lengths under independent random doubles.
+  Estimate the control pairing probability against random occupation states.
+description: >-
+  All five panels use the paper's default mode and sample counts. The growth
+  and shrinkage trends and the exponential pairing curve agree. The
+  no-branching curves rise higher at small input weight, and the growth tails
+  persist at larger input lengths. Counts are for formal structural branches
+  before symmetry cancellations. The run shares the random gates within each
+  panel and specifies a distribution of modes over factors where the text
+  leaves it open. See the README for sampling details and the analytic
+  disjoint-gate bound at zero primary weight.
+paper_scale: >-
+  The default is the paper's 100 modes, 200,000 strings and 300 gate or state
+  trials per string per panel. It completed in about 15 s end to end with
+  peak process RSS below 0.80 GiB on CPU. The 12-mode test completed in about
+  5–7 s at up to 0.56 GiB. Blocks of 250 strings bound the live intermediates.
+  Transition work scales with the number of string/gate pairs at fixed gate
+  rank, and the pairing panel uses a mode-wise comparison per pair.
+outputs:
+  - {target: "Figure 3", path: outputs/figure3.png}
+  - {target: "Figure 3 counts", path: outputs/probabilities.npz}
+contributors: [tensorcircuit-bot]

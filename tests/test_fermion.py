@@ -1,11 +1,17 @@
-"""Check exact Slater amplitudes and sampling on a small charge sector."""
+"""Check fermionic operations against exact small references."""
 
 from itertools import combinations
 
 import jax
 import jax.numpy as jnp
 import numpy as np
+import tencirpauli as tcp
 
+from tencirlab.excitation_propagation import (
+    ExcitationFactors,
+    control_pairing,
+    excitation_branch_deltas,
+)
 from tencirlab.fermion import slater_amplitude, slater_sample
 
 
@@ -34,3 +40,73 @@ def test_slater_born_distribution():
     np.testing.assert_array_equal(samples.sum(axis=1), 2)
     histogram = (samples[:, None] == states).all(axis=2).mean(axis=0)
     np.testing.assert_allclose(histogram, np.abs(expected) ** 2, atol=0.012)
+
+
+def _factor_matrix(labels, factor, control=False, minus=False):
+    forward = (
+        tcp.FermionOperator.from_terms(
+            len(labels),
+            [
+                (
+                    tuple(
+                        (mode, "create" if label > 0 else "annihilate")
+                        for mode, label in enumerate(labels)
+                        if abs(label) == factor
+                    ),
+                    1,
+                )
+            ],
+        )
+        .map_fermions()
+        .dense()
+    )
+    adjoint = forward.conj().T
+    if control:
+        return adjoint @ forward + (-1 if minus else 1) * (forward @ adjoint)
+    return 1j * (forward - adjoint) if minus else forward + adjoint
+
+
+def test_excitation_branch_changes_against_commutator():
+    gate_labels = [1, 1, -1, -1, 0, 0]
+    generator = _factor_matrix(gate_labels, 1, minus=True)
+    cases = (
+        # Complete excitation overlap, with and without a residual excitation.
+        ([1, 1, -1, -1, 0, 0], [], [], [[-4, 4, -1, 1], [0, 0, 0, 0]]),
+        ([1, 1, -1, -1, -1, 0], [], [1], [[-4, 4, 0, 1], [0, 0, 1, 0]]),
+        ([1, 1, -1, -2, 0, 0], [], [2], [[-4, 4, -2, 1], [0, 0, -1, 0]]),
+        # Pure control overlap, and a mixed excitation/control overlap.
+        ([1, 0, 0, 0, -1, 0], [1], [], [[4, -1, 1, 0], [0, 3, 0, 1]]),
+        ([1, 1, -2, 0, -1, -2], [2], [], [[0, 1, 0, 0], [0, 1, 0, 0]]),
+        # The split of the excitation is incompatible with the gate.
+        ([1, 0, 1, 0, -1, 0], [], [], None),
+    )
+    for labels, control_ids, minus_ids, expected in cases:
+        ids = np.arange(7)
+        controls = np.isin(ids, control_ids)
+        minus = np.isin(ids, minus_ids)
+        sizes = np.bincount(np.abs(labels), minlength=7)
+        observable = np.eye(len(generator), dtype=complex)
+        for factor in range(1, max(np.abs(labels)) + 1):
+            observable = observable @ _factor_matrix(
+                labels, factor, controls[factor], minus[factor]
+            )
+        norm = np.linalg.norm(generator @ observable - observable @ generator)
+        factors = ExcitationFactors(jnp.asarray(labels), sizes, controls)
+        active, changes = excitation_branch_deltas(
+            factors, jnp.arange(4), jnp.array([1, 1, -1, -1])
+        )
+        assert bool(active) == (norm > 1e-9) == (expected is not None)
+        np.testing.assert_array_equal(
+            changes, np.zeros((2, 4)) if expected is None else expected
+        )
+
+
+def test_control_pairing_against_diagonal():
+    labels = [1, -2, -1, 2, -1, 0]
+    states = (np.arange(64)[:, None] >> np.arange(5, -1, -1)) & 1
+    observable = _factor_matrix(labels, 1, control=True) @ _factor_matrix(
+        labels, 2, control=True, minus=True
+    )
+    np.testing.assert_array_equal(
+        control_pairing(jnp.asarray(labels), states), np.diag(observable) != 0
+    )
