@@ -40,7 +40,8 @@ def excitation_branch_deltas(
     Return a nonzero-branch flag and the sine/cosine structural changes.
 
     Columns are excitation weight, control weight, excitation length, and
-    control length in the ternary representation. For a generic angle,
+    control length in the ternary representation, with scalar controls
+    omitted. For a generic angle,
     both harmonic branches vanish if the string commutes with the gate.
     In this case the flag is false and the changes are zero. The gate has
     equally many modes on its two sides, specified by signs in gate_sides,
@@ -70,7 +71,9 @@ def excitation_branch_deltas(
     all_excitation = excitation_overlap == gate_weight
     only_controls = excitation_overlap == 0
     extra_controls = control_weight - control_overlap
-    minus_count = jnp.sum(first & factors.minus[ids])
+    minus = first & factors.minus[ids]
+    minus_count = jnp.sum(minus)
+    control_minus = jnp.sum(minus & control) % 2 != 0
     odd_count = jnp.sum(first & ~control & (sizes % 2 != 0))
     # Reversing the excitation factors under adjoint exchanges every odd pair.
     excitation_parity = (minus_count + odd_count * (odd_count - 1) // 2) % 2
@@ -79,7 +82,7 @@ def excitation_branch_deltas(
         & (excitation_weight == gate_weight)
         & (excitation_parity == gate_minus)
     )
-    commuting_controls = only_controls & (extra_controls == 0) & (minus_count % 2 == 0)
+    commuting_controls = only_controls & (extra_controls == 0) & ~control_minus
     active = (
         consistent
         & (excitation_overlap + control_overlap > 0)
@@ -90,6 +93,15 @@ def excitation_branch_deltas(
     sine_g = gate_weight + excitation_weight - 2 * excitation_overlap
     sine_c = jnp.where(all_excitation, gate_weight, excitation_overlap + extra_controls)
     cosine_c = gate_weight - excitation_overlap + extra_controls
+    # A symmetric one-mode control is the identity. For control-only overlap,
+    # both branches carry the same residual control with sign opposite to beta.
+    sine_identity = (sine_c == 1) & (control_minus == only_controls)
+    cosine_identity = jnp.where(
+        only_controls, sine_identity, (cosine_c == 1) & ~control_minus
+    )
+    sine_c -= sine_identity
+    cosine_c -= cosine_identity
+    cosine_controls = jnp.int32(cosine_c > 0) + jnp.int32(only_controls & (sine_c > 0))
     sine = jnp.array([sine_g, sine_c, jnp.int32(sine_g > 0), jnp.int32(sine_c > 0)])
     cosine = jnp.array(
         [
@@ -97,7 +109,7 @@ def excitation_branch_deltas(
             cosine_c,
             jnp.int32(excitation_weight > 0)
             + jnp.int32(all_excitation & (excitation_weight > gate_weight)),
-            jnp.int32(cosine_c > 0) + jnp.int32(only_controls & (extra_controls > 0)),
+            cosine_controls,
         ]
     )
     return active, jnp.where(

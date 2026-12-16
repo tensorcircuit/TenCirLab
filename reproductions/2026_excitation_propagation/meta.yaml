@@ -8,31 +8,30 @@ authors:
 tags: [classical-simulation, quantum-chemistry]
 features: [jit, vmap]
 components: [tencirlab.excitation_propagation]
-status: qualitative
+status: partial
 scales:
-  test: {device: cpu, runtime: "5–7 s", memory: "0.56 GiB"}
-  default: {device: cpu, runtime: "16 s", memory: "0.78 GiB"}
+  test: {device: cpu, runtime: "5 s", memory: "0.50 GiB"}
+  default: {device: cpu, runtime: "17 s", memory: "0.78 GiB"}
 card_title: "Figure 3 · Fermionic excitation branching"
 summary: "One-gate branch statistics and the exponential decay of control-string pairing under excitation propagation."
 setup: >-
   Sample controlled-excitation strings on 100 fermionic modes. Count changes of
-  excitation and control weights and lengths under independent random doubles.
+  excitation and control weights and lengths under random double excitations.
   Estimate the control pairing probability against random occupation states.
 description: >-
-  All five panels use the paper's default mode and sample counts. The growth
-  and shrinkage trends and the exponential pairing curve agree. The
-  no-branching curves rise higher at small input weight, and the growth tails
-  persist at larger input lengths. At length 60, unchanged outcomes account
-  for 8.72% and 9.18% in the two panels, versus roughly 0.031% and 0.037% in
-  the published curves. The run shares gates within each panel and
-  specifies the factor-size and length-conditioned sampling laws where the
-  text leaves them open. See the README for the sampling details,
-  symmetry conventions and disjoint-gate bound at primary weight 1.
+  The control pairing curve agrees with the analytic exponential. The four
+  transition panels retain quantitative discrepancies after scalar controls
+  are removed from the outgoing weights and lengths. At primary weight 1
+  the stated weight law gives a no-branching lower bound of 10.62%, versus
+  about 2% in the paper. At control length 99, singleton control parity
+  gives a lower bound of 85.39% for uniform gates, versus 0.414% in the
+  paper. The README gives the derivations and tests the sensitivity of the
+  length-60 discrepancy to the unspecified weight allocation.
 paper_scale: >-
   The default is the paper's 100 modes, 200,000 strings and 300 gate or state
-  trials per string per panel. It completed in about 16 s end to end with
-  peak process RSS below 0.80 GiB on CPU. The 12-mode test completed in about
-  5–7 s at up to 0.56 GiB. Blocks of 250 strings bound the live intermediates.
+  trials per string per panel. It completed in about 17 s end to end with
+  peak process RSS of 0.78 GiB on CPU. The 12-mode test completed in about
+  5 s at 0.50 GiB. Blocks of 250 strings bound the live intermediates.
   Transition work scales with the number of string/gate pairs at fixed gate
   rank, and the pairing panel uses a mode-wise comparison per pair.
 outputs:

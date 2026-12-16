@@ -77,6 +77,10 @@ def test_excitation_branch_changes_against_commutator():
         # Pure control overlap, and a mixed excitation/control overlap.
         ([1, 0, 0, 0, -1, 0], [1], [], [[4, -1, 1, 0], [0, 3, 0, 1]]),
         ([1, 1, -2, 0, -1, -2], [2], [], [[0, 1, 0, 0], [0, 1, 0, 0]]),
+        # Symmetric single-mode controls in either branch are scalar.
+        ([1, 0, 0, 0, 0, 0], [], [], [[2, 0, 0, 0], [0, 3, 0, 1]]),
+        ([1, 1, -1, 0, 0, 0], [], [], [[-2, 3, 0, 1], [0, 0, 0, 0]]),
+        ([1, 2, 0, 0, -1, 0], [1, 2], [2], [[4, -3, 1, -2], [0, 1, 0, -1]]),
         # Four one-mode Z controls are invariant under a double excitation.
         ([1, 2, -3, -4, 0, 0], [1, 2, 3, 4], [1, 2, 3, 4], None),
         ([1, 2, -3, 0, 0, 0], [1, 2, 3], [1, 2, 3], [[4, -3, 1, -3], [0, 1, 0, -2]]),
