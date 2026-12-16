@@ -123,6 +123,35 @@ def scores(amplitude: Amplitude, theta: jax.Array, s: jax.Array) -> jax.Array:
     return gradient / value
 
 
+def metropolis_walk(
+    log_weight: Callable[[jax.Array], jax.Array],
+    draw: Callable[[jax.Array, jax.Array], tuple[jax.Array, jax.Array, jax.Array]],
+    states: jax.Array,
+    key: jax.Array,
+    n_steps: int,
+) -> tuple[jax.Array, jax.Array, jax.Array]:
+    """
+    Advance a batch of independent Metropolis chains. The proposal function
+    ``draw(states, key)`` returns proposed states, log-uniform variates and the
+    next key. For asymmetric proposals, the correction can be included in
+    ``log_weight`` when the proposal ratio factors into a state function.
+    """
+
+    def step(carry, _):
+        states, current, accepted, key = carry
+        proposal, log_uniform, key = draw(states, key)
+        proposed = log_weight(proposal)
+        accept = log_uniform < proposed - current
+        states = jnp.where(accept[:, None], proposal, states)
+        current = jnp.where(accept, proposed, current)
+        return (states, current, accepted + accept.mean(), key), None
+
+    (states, _, accepted, key), _ = jax.lax.scan(
+        step, (states, log_weight(states), 0.0, key), None, length=n_steps
+    )
+    return states, accepted / n_steps, key
+
+
 def exchange_metropolis(
     amplitude: Amplitude,
     theta: jax.Array,
@@ -153,8 +182,7 @@ def exchange_metropolis(
             return log_weight
         return log_weight - jnp.log(eligible(s).sum(axis=1))
 
-    def step(carry, _):
-        states, current, accepted, key = carry
+    def draw(states, key):
         key, k1, k2 = jax.random.split(key, 3)
         rows = jnp.arange(states.shape[0])
         if bonds is None:
@@ -169,16 +197,9 @@ def exchange_metropolis(
         proposal = (
             states.at[rows, i].set(states[rows, j]).at[rows, j].set(states[rows, i])
         )
-        proposed = log_prob(proposal)
-        accept = jnp.log(jax.random.uniform(k2, current.shape)) < proposed - current
-        states = jnp.where(accept[:, None], proposal, states)
-        current = jnp.where(accept, proposed, current)
-        return (states, current, accepted + accept.mean(), key), None
+        return proposal, jnp.log(jax.random.uniform(k2, rows.shape)), key
 
-    (states, _, accepted, key), _ = jax.lax.scan(
-        step, (states, log_prob(states), 0.0, key), None, length=n_steps
-    )
-    return states, accepted / n_steps, key
+    return metropolis_walk(log_prob, draw, states, key, n_steps)
 
 
 def exchange_sweep(
@@ -362,6 +383,29 @@ def rk4_step(
     )
     (_, total, carry), info = jax.lax.scan(stage, (zero, zero, carry), tableau)
     return theta + dt / 6 * total, carry, info[0]
+
+
+def explicit_rk(tableau: jax.Array, weights: jax.Array) -> Stepper[Carry]:
+    """
+    Fixed-step explicit Runge–Kutta with a strictly lower triangular tableau.
+    Thread the carry through the stages and return the first stage's diagnostics.
+    """
+
+    def step(velocity, theta, carry, dt):
+        def stage(state, row):
+            directions, carry = state
+            index, coefficients = row
+            trial = theta + dt * (coefficients @ directions)
+            direction, carry, info = velocity(trial, carry)
+            return (directions.at[index].set(direction), carry), info
+
+        directions = jnp.zeros((weights.size, theta.size), dtype=theta.dtype)
+        (directions, carry), info = jax.lax.scan(
+            stage, (directions, carry), (jnp.arange(weights.size), tableau)
+        )
+        return theta + dt * (weights @ directions), carry, info[0]
+
+    return step
 
 
 def euler_step(

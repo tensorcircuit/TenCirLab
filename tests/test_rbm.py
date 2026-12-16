@@ -67,3 +67,18 @@ def test_binary_rbm_cd_update():
     for actual, ref in zip(model, expected):
         np.testing.assert_allclose(actual, ref, atol=5e-8)
     np.testing.assert_allclose(nll, np.logaddexp(0, (1 - 2 * batch) * logits).mean())
+
+
+def test_spin_amplitude_matches_explicit_hidden_sum():
+    model = rbm.RBM(
+        jnp.array([0.1j, -0.2]),
+        jnp.array([-0.3j, 0.1]),
+        jnp.array([[0.2j, 0.21], [0.3, 0.4j]]),
+    )
+    spins = jnp.array([1, -1])
+    hidden = np.array([[1, 1], [1, -1], [-1, 1], [-1, -1]])
+    expected = np.exp(
+        spins @ model.visible_bias
+        + hidden @ (spins @ model.weights + model.hidden_bias)
+    ).sum()
+    np.testing.assert_allclose(rbm.spin_amplitude(model, spins), expected, atol=1e-7)

@@ -1,4 +1,4 @@
-"""Binary restricted Boltzmann machines for visible probabilities and CD-k fitting."""
+"""Restricted Boltzmann machines for visible probabilities and spin amplitudes."""
 
 from functools import partial
 from typing import NamedTuple
@@ -20,6 +20,15 @@ def log_weight(model: RBM, visible: jax.Array) -> jax.Array:
     return visible @ model.visible_bias + jax.nn.softplus(
         visible @ model.weights + model.hidden_bias
     ).sum(axis=-1)
+
+
+def spin_amplitude(model: RBM, spins: jax.Array) -> jax.Array:
+    """
+    Complex RBM wave-function amplitude, with visible and hidden spins ±1.
+    Trace out the hidden spins as a product of ``2 cosh`` factors.
+    """
+    hidden = spins @ model.weights + model.hidden_bias
+    return jnp.exp(spins @ model.visible_bias) * jnp.prod(2 * jnp.cosh(hidden), axis=-1)
 
 
 def gibbs(

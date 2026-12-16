@@ -120,3 +120,15 @@ def test_bond_exchange_corrects_for_eligible_count():
     states, _, _ = sample(jax.random.key(72))
     np.testing.assert_array_equal(states.sum(axis=1), 1)
     np.testing.assert_allclose(states.mean(axis=0), 1 / 3, atol=0.035)
+
+
+def test_explicit_heun_threads_the_sampler():
+    step = vmc.explicit_rk(jnp.array([[0.0, 0.0], [1.0, 0.0]]), jnp.array([0.5, 0.5]))
+
+    def velocity(theta, carry):
+        return -theta + carry, carry + 1, theta[0]
+
+    actual, carry, first = step(velocity, jnp.array([1.0]), 2, 0.1)
+    np.testing.assert_allclose(actual, [1.145], atol=1e-7)
+    np.testing.assert_allclose(first, 1)
+    assert carry == 4

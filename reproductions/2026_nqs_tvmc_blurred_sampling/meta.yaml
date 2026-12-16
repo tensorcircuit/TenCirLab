@@ -1,0 +1,65 @@
+title: "Removing Nodal and Support-Mismatch Pathologies in Variational Monte Carlo via Blurred Sampling"
+arxiv_id: "2603.18148"
+journal: "Phys. Rev. X 16, 031059 (2026)"
+url: "https://doi.org/10.1103/jrn5-gv19"
+year: 2026
+authors:
+  - "Zhou-Quan Wan"
+  - "Roeland Wiersema"
+  - "Shiwei Zhang"
+tags:
+  - "variational-algorithm"
+  - "many-body-physics"
+  - "quantum-machine-learning"
+features:
+  - "jit"
+  - "vmap"
+  - "scan"
+  - "autodiff"
+components:
+  - "tencirlab.nqs"
+  - "tencirlab.rbm"
+  - "tencirlab.vmc"
+status: "qualitative"
+scales:
+  test: {device: cpu, runtime: "5 s", memory: "469 MiB"}
+  default: {device: cpu, runtime: "211 s", memory: "684 MiB"}
+card_title: "Figure 5(a,b) · Standard and blurred tVMC"
+summary: "Blurred sampling follows exact spin dynamics when standard sampling misses near-nodal configurations."
+setup: >-
+  Evolve one spin under Pauli Y and a single-hidden-unit complex RBM under
+  an open 2-by-2 Heisenberg quench in the zero-magnetization sector.
+  Compare standard and Hamiltonian-blurred samples ($q=0.5$) with exact
+  evolution for Pauli Z and the vertical bond spin correlation, respectively.
+description: >-
+  Both panels use the paper's system sizes, sample counts and time windows.
+  The blurred curves agree with the respective exact evolutions to maximum
+  absolute errors of $4.2\times10^{-15}$ and $4.8\times10^{-6}$. The standard
+  four-spin curve separates near plotted time 0.73 and later differs from both
+  the published and migrated traces. JAX stochastic reconfiguration regenerates
+  the four-spin initial state with energy error 0.00410 and infidelity 0.00138.
+  The Markov chains and random streams differ from the authors' implementation.
+  Like the public driver, panel (a) uses fixed-step Dormand–Prince, whereas
+  Table II describes adaptive RK45. Its minimum corresponds to ket $\lvert1\rangle$.
+  Panel (b) follows the plotted single vertical bond and time divided by four.
+  The paper's text describes the sum of two vertical bonds. The SNR cutoff is
+  2 in the public driver's normalization.
+paper_scale: >-
+  The default runs 8,192 chains for 2,000 fixed steps in panel (a) and 16,384
+  chains for 6,000 Heun steps in panel (b), in float64/complex128. The paper
+  reports at most an hour on a single RTX 6000 for its small benchmarks.
+  At half the chain counts and a tenth of the steps, the warm CPU times for
+  standard and blurred sampling were 0.45 and 0.59 s for (a) and 2.57 and 3.13 s
+  for (b), with peak process RSS of 488 MiB. At the default the corresponding
+  times were 8.24 and 10.84 s, and 33.07 and 48.71 s, at 684 MiB peak RSS.
+  The 211 s end-to-end time includes compilation and a synchronized warmup
+  trajectory for each method and panel. The fixed lattice sizes keep per-stage
+  work linear in the number of chains, with at most six distinct sampled
+  configurations and ten real parameters for the moment and Schmitt solves.
+outputs:
+  - target: "Figure 5(a,b)"
+    path: outputs/result.png
+  - target: "Observables, parameters, infidelity, and effective sample fraction"
+    path: outputs/results.npz
+contributors: ["QingyunQian"]
+migrated_from: "https://github.com/tensorcircuit/tensorcircuit-ng/pull/133"
