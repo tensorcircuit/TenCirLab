@@ -14,7 +14,7 @@ For the pairing panel, each control string is tested against the same 300 random
 
 ## Comparison with Figure 3
 
-Growth and shrinkage cross at input weights 51 and 56 for excitations and controls. Shrinkage dominates through most of the upper range of both length panels. The pairing curve follows $2^{L-W}$, with a maximum absolute discrepancy of 0.0036 over $W-L=0,\ldots,12$. The transition probabilities differ substantially, so the result is **partial**. The paper values below are read from the original vector figure. [Figure 3 SVG](https://arxiv.org/html/2612.19244v1/op_flow_unreduced_combined_5panel_sharey_log_paper.svg)
+Growth and shrinkage cross at input weights 51 and 56 for excitations and controls. Shrinkage dominates through most of the upper range of both length panels. In the control-length panel, no branching overtakes shrinkage at length 93 in the corrected run. At length 99 shrinkage falls to 9.41%, while the published curve gives 99.59%. The pairing curve follows $2^{L-W}$, with a maximum absolute discrepancy of 0.0036 over $W-L=0,\ldots,12$. The transition probabilities differ substantially, so the result is **partial**. The paper values below are read from the original vector figure. [Figure 3 SVG](https://arxiv.org/html/2612.19244v1/op_flow_unreduced_combined_5panel_sharey_log_paper.svg)
 
 | Observable | Original TenCirLab | Corrected TenCirLab | Paper |
 | --- | ---: | ---: | ---: |
@@ -34,4 +34,19 @@ The published values at these bins are incompatible with the respective assumpti
 
 ### Sensitivity of the length-60 discrepancy
 
-With fresh gates the original weight-allocation policy gives 8.80% and 9.15% unchanged at $G$- and $C$-length 60. Keeping the primary factors at one mode each raises these fractions to about 16.2% and 16.1%, while filling the available modes after sampling the secondary length lowers them to 4.38% and 4.55%. Giving all 100 modes to the primary class and omitting secondary factors lowers the same rates to 0.0079% and 0.0065%. With full primary support every gate hits primary factors, so it rarely leaves their length unchanged. The unspecified allocation can thus account for an effect this large at length 60. Which allocation generated the paper's curves remains unknown, and even the full-primary choice cannot resolve the bound at $C$-length 99.
+At input length 60, the probability of an unchanged branch depends strongly on how the 100 modes are allocated. The checks below draw fresh gates per string. In each variant, `secondary` is the number of factors of the other type and `remaining = 100 - 60 - secondary` is the number of modes left after assigning one to each factor. Excess modes assigned to a class are distributed among its factors as in the default sampler.
+
+| Allocation | Unchanged $G$-length | Unchanged $C$-length |
+| --- | ---: | ---: |
+| Default sequential draws | 8.80% | 9.15% |
+| Zero primary excess, original secondary excess draw | 16.16% | 16.13% |
+| Draw the secondary length, assign all remaining modes to primary factors | 4.38% | 4.55% |
+| Zero secondary length, assign all 100 modes to primary factors | 0.0079% | 0.0065% |
+
+With full primary support every gate hits primary factors, so it rarely leaves their length unchanged. The unspecified allocation can thus account for an effect this large at length 60. Which allocation generated the paper's curves remains unknown, and even the full-primary choice cannot resolve the bound at $C$-length 99.
+
+#### Replay the fresh-gate checks
+
+1. Use `_sample_string` in `main.py` with `modes=100` and the `primary` draw replaced by the bin being checked. Use panels 0 and 1 at weight 1, panels 2 and 3 at length 60, and panel 3 at length 99. For the three additional length-60 variants, replace the excess pair `[first, second]` with `[0, second]`, `[remaining, 0]`, or `[remaining, 0]` with `secondary=0`, respectively. In the first variant, keep the original `first` draw when computing `second`'s upper limit.
+2. For each panel, bin and allocation, start a fresh `numpy.random.default_rng(290)`. For each batch `k = 0, ..., 99`, build 250 strings by mapping the sampler over `jax.random.split(jax.random.key(k), 250)`. Draw candidates with `rng.integers(0, 100, (250, 320, 4), dtype=numpy.int32)`. Each string has its own 320 candidates. Discard any candidate with a repeated mode and keep all the others, about 301 gates per string on average.
+3. Evaluate `excitation_branch_deltas` with `gate_sides=[1, 1, -1, -1]` and `gate_minus=True` for each retained candidate. Count the signs of the two deltas in the selected panel for active trials and count one no-branch event per inactive trial. Sum counts over the 100 batches and divide each category by the total count.

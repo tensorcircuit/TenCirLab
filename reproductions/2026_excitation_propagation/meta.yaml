@@ -19,14 +19,13 @@ setup: >-
   excitation and control weights and lengths under random double excitations.
   Estimate the control pairing probability against random occupation states.
 description: >-
-  The control pairing curve agrees with the analytic exponential. The four
-  transition panels retain quantitative discrepancies after scalar controls
-  are removed from the outgoing weights and lengths. At primary weight 1
-  the stated weight law gives a no-branching lower bound of 10.62%, versus
-  about 2% in the paper. At control length 99, singleton control parity
-  gives a lower bound of 85.39% for uniform gates, versus 0.414% in the
-  paper. The README gives the derivations and tests the sensitivity of the
-  length-60 discrepancy to the unspecified weight allocation.
+  The control pairing curve agrees with the analytic exponential. At primary
+  weight 1 the stated weight law gives a no-branching lower bound of 10.62%,
+  versus about 2% in the paper. At control length 99 the dominant outcome
+  reverses. No branching reaches 90.59% here, while shrinkage reaches 99.59%
+  in the paper. Under uniform gates and the paper's nonidentity singleton
+  control convention, the no-branching lower bound there is 85.39%. The README
+  derives these bounds and shows how weight allocation affects length 60.
 paper_scale: >-
   The default is the paper's 100 modes, 200,000 strings and 300 gate or state
   trials per string per panel. It completed in about 17 s end to end with
