@@ -12,6 +12,7 @@ tags:
   - "many-body-physics"
   - "quantum-machine-learning"
 features:
+  - "analog"
   - "jit"
   - "vmap"
   - "scan"
@@ -22,8 +23,8 @@ components:
   - "tencirlab.vmc"
 status: "qualitative"
 scales:
-  test: {device: cpu, runtime: "5 s", memory: "469 MiB"}
-  default: {device: cpu, runtime: "211 s", memory: "684 MiB"}
+  test: {device: cpu, runtime: "11 s", memory: "660 MiB"}
+  default: {device: cpu, runtime: "210 s", memory: "823 MiB"}
 card_title: "Figure 5(a,b) · Standard and blurred tVMC"
 summary: "Blurred sampling follows exact spin dynamics when standard sampling misses near-nodal configurations."
 setup: >-
@@ -34,25 +35,34 @@ setup: >-
 description: >-
   Both panels use the paper's system sizes, sample counts and time windows.
   The blurred curves agree with the respective exact evolutions to maximum
-  absolute errors of $4.2\times10^{-15}$ and $4.8\times10^{-6}$. The standard
+  absolute errors of $4.1\times10^{-15}$ and $4.8\times10^{-6}$. The standard
   four-spin curve separates near plotted time 0.73 and later differs from both
-  the published and migrated traces. JAX stochastic reconfiguration regenerates
-  the four-spin initial state with energy error 0.00410 and infidelity 0.00138.
+  the published and migrated traces. Both panels evaluate exact expectations
+  on the sampled variational states, which omits the observable sampling
+  noise present in the published Monte Carlo measurements. JAX stochastic
+  reconfiguration regenerates the four-spin initial state with energy error
+  0.00410 and infidelity 0.00138.
   The Markov chains and random streams differ from the authors' implementation.
   Like the public driver, panel (a) uses fixed-step Dormand–Prince, whereas
-  Table II describes adaptive RK45. Its minimum corresponds to ket $\lvert1\rangle$.
+  Table II describes adaptive RK45. We use Table II's 8,192 chains for (a).
+  The companion notebook and its stored log use 16,384. This changes the
+  probability of missing near-nodal support. The minimum corresponds to ket
+  $\lvert1\rangle$.
   Panel (b) follows the plotted single vertical bond and time divided by four.
-  The paper's text describes the sum of two vertical bonds. The SNR cutoff is
-  2 in the public driver's normalization.
+  The paper's text describes the sum of two vertical bonds. The blur in (b)
+  follows the paper's kernel over nonzero neighbors with source-specific degrees.
+  The companion implementation samples padded connections and uses a fixed
+  degree in its mixture density. The SNR cutoff is 2 in the public driver's
+  normalization.
 paper_scale: >-
   The default runs 8,192 chains for 2,000 fixed steps in panel (a) and 16,384
   chains for 6,000 Heun steps in panel (b), in float64/complex128. The paper
   reports at most an hour on a single RTX 6000 for its small benchmarks.
   At half the chain counts and a tenth of the steps, the warm CPU times for
-  standard and blurred sampling were 0.45 and 0.59 s for (a) and 2.57 and 3.13 s
-  for (b), with peak process RSS of 488 MiB. At the default the corresponding
-  times were 8.24 and 10.84 s, and 33.07 and 48.71 s, at 684 MiB peak RSS.
-  The 211 s end-to-end time includes compilation and a synchronized warmup
+  standard and blurred sampling were 0.45 and 0.58 s for (a) and 2.35 and 2.95 s
+  for (b), with peak process RSS of 631 MiB. At the default the corresponding
+  times were 8.47 and 10.33 s, and 35.08 and 42.52 s, at 823 MiB peak RSS.
+  The 210 s end-to-end time includes compilation and a synchronized warmup
   trajectory for each method and panel. The fixed lattice sizes keep per-stage
   work linear in the number of chains, with at most six distinct sampled
   configurations and ten real parameters for the moment and Schmitt solves.

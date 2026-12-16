@@ -14,6 +14,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import tencirpauli as tcp
+import tensorcircuit as tc
 from figures import plot
 
 from tencirlab import nqs, rbm, vmc
@@ -236,10 +237,10 @@ def run_panel(benchmark, chains, steps):
     amplitude, h, matrix, observable, basis, theta, initial, seed = benchmark
     times = DT * jnp.arange(steps + 1)
     psi0 = normalized_states(amplitude, theta[None], basis)[0]
-    spectrum, vectors = jnp.linalg.eigh(matrix)
-    exact_states = (
-        jnp.exp(-1j * times[:, None] * spectrum) * (vectors.conj().T @ psi0)
-    ) @ vectors.T
+    config = tc.matrixfunc.KrylovConfig(max_dim=psi0.size, reorthogonalization="full")
+    exact_states = tc.timeevol.krylov_evol(
+        jnp.asarray(matrix), psi0, times, config=config
+    )
     exact = expectation(exact_states, observable)
     result = {"times": times, "exact": exact, "initial": psi0}
     for label, q in (("standard", 0.0), ("blurred", 0.5)):
@@ -272,6 +273,8 @@ def main():
     out = output_directory(parser, __file__, args.out, scale=args.scale)
     out.mkdir(parents=True, exist_ok=True)
     jax.config.update("jax_enable_x64", True)
+    tc.set_backend("jax")
+    tc.set_dtype("complex128")
 
     results = {}
     for benchmark, (chains, steps) in zip(benchmarks(), SCALES[args.scale]):
