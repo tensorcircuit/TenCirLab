@@ -1,0 +1,47 @@
+title: "Topology in the Floquet Quantum Ising Channel"
+arxiv_id: "2612.25422"
+url: "https://arxiv.org/abs/2612.25422"
+year: 2026
+authors: ["Sanket Chirame", "Aditi Mitra", "Abhinav Prem"]
+tags: ["floquet-dynamics", "open-quantum-system", "topological-phase"]
+features: ["jit", "vmap", "scan"]
+components: ["tencirlab.floquet"]
+status: reproduced
+scales:
+  test: {device: cpu, runtime: "1.64 s", memory: "423 MiB peak process RSS"}
+  default: {device: cpu, runtime: "1.72 s", memory: "444 MiB peak process RSS"}
+card_title: "Bulk-boundary correspondence with dephasing"
+summary: "Bulk winding numbers fix the net edge charge even when noise creates accidental edge pairs and damps all edge modes."
+setup: >-
+  Compute the bulk invariants and semi-infinite edge roots from the paper's
+  single-Majorana channel. Transform each geometric eigenmode to the symmetric
+  time frame to evaluate its chiral charge. Compose the damped Majorana layers
+  on a finite chain for the exact open-boundary spectra and autocorrelations.
+description: >-
+  Figure 2(a) shows the four winding phases and the hatched accidental-mode region
+  at r_xx=0.12. Figures 2(b,c) trace the bulk angle-gap width, edge-mode count and
+  net charge around a circle of radius 0.45 pi inferred from Figure 2(a).
+  For the pi gap we use 2(pi - max |arg lambda|), which vanishes at pi
+  and matches panel (c); the caption omits the subtraction from pi.
+  Away from gap closings, both charges agree with the corresponding bulk winding
+  at every sampled point, including the intervals with two real modes of opposite
+  charge. Figure 3(a–d) uses the published angles, 200 Majoranas and periods 0–40.
+  The open-boundary spectra give edge decay factors 0.898799, 0.886961 and 0.858518
+  in (b), (c) and (d), agreeing with the semi-infinite predictions. Dotted curves
+  show the positive analytic envelope, including for oscillating pi modes.
+paper_scale: >-
+  The default uses the exact semi-infinite solution for Figure 2 on a 401 by 401
+  phase grid and 1,001 circle points; the paper does not state its grid sizes.
+  Per point the analytic roots, charge and gap take constant time and space.
+  Figure 3 matches the paper's 200 Majoranas. Each of its four dense eigenvalue
+  solves costs O((2N)^3) time and O((2N)^2) storage. Propagation for 40 periods
+  uses two dense matrix-vector products per period, O(40 (2N)^2) time.
+  Synchronized runs after compilation took 0.002 s at 48 Majoranas and 0.055 s
+  at 200 Majoranas, including each scale's Figure 2 grids. The peak process RSS
+  for the full run, including compilation and plotting, was 423 and 444 MiB,
+  respectively. The paper does not report runtime or hardware for these figures.
+outputs:
+  - {target: "Figure 2(a–c) · Bulk phases, gaps and edge charges", path: outputs/figure2.png}
+  - {target: "Figure 3(a–d) · Majorana autocorrelations and spectra", path: outputs/figure3.png}
+  - {target: "Phase grid, circle diagnostics, correlations and spectra", path: outputs/samples.npz}
+contributors: ["tensorcircuit-bot"]
