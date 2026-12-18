@@ -1,0 +1,52 @@
+title: "Statistical Mechanics of Quantum Resources in Doped Clifford Matchgate Circuits"
+arxiv_id: "2612.28837"
+url: "https://arxiv.org/abs/2612.28837"
+year: 2026
+authors: ["Emanuele Tirrito", "Guglielmo Lami", "Alessio Paviglianiti", "Xhek Turkeshi"]
+tags: ["random-circuit", "many-body-physics", "classical-simulation"]
+features: ["jit", "vmap", "scan"]
+components: ["tencirlab.iqp", "tencirlab.majorana_stabilizers"]
+status: reproduced
+scales:
+  test: {device: cpu, runtime: "5.15 s", memory: "489 MiB peak process RSS"}
+  default: {device: cpu, runtime: "133 s", memory: "785 MiB peak process RSS"}
+card_title: "Figure 3 · Non-Gaussianity and participation entropy"
+summary: "Rare SWAP gates grow non-Gaussianity before the participation-entropy deficit reaches its fixed-parity plateau."
+setup: >-
+  Evolve the vacuum in an open brickwork chain of random Clifford matchgates
+  with independent SWAP doping. Pack the Majorana generator supports into
+  uint32 words and propagate them exactly with permutations and XORs.
+  Count matching Majorana colors for the fermionic antiflatness. Find
+  the dimension of the diagonal stabilizer group from the GF(2) rank of the
+  on-site color-pair XORs.
+description: >-
+  Panel (a) compares the antiflatness density at the five published sizes from
+  50 to 600, with the Eq. (17) reference at N=600. Panel (b) varies the six
+  published dilution exponents at N=200 and compares each curve to Eq. (17).
+  Panel (c) uses the same trajectories to show the participation-entropy
+  deficit, rescaling time by Eq. (25) and marking the fixed-parity
+  random-stabilizer value from Eq. (22). Use 400 independently seeded
+  trajectories per curve. The paper gives that count for (b,c) and does not state
+  a separate count for (a). The checkpoint grids are chosen from the plotted
+  time ranges. Stabilizer signs are immaterial to both readouts. Dense doping
+  gives the reported early mean-field overestimate in (b). The final deficits
+  across the six rates range from 1.70 to 1.82, around the parity reference 1.7645.
+paper_scale: >-
+  The default uses the published sizes and doping parameters out to 4N layers
+  in (a) and 6,400 layers in (b,c). Updates use O(N ceil(N/32)) word operations
+  per trajectory and layer. Exact lexicographic sorting for the antiflatness
+  readout takes O(N log(N) ceil(N/32)) word comparisons per checkpoint.
+  Participation entropy uses bit-packed GF(2) elimination on an N by N matrix
+  at each checkpoint. At 128 trajectories and q=1/N, synchronized runs took
+  0.97 s and 0.53 MiB of compiled array storage at N=200 (800 layers) and
+  7.10 s and 4.27 MiB at N=600 (2,400 layers). For a batch of 16 in (b,c)
+  the rank inputs bring peak compiled array storage to 8.73 MiB. The
+  128-trajectory run took 48 s including compilation and plotting, with
+  694 MiB of peak CPU process RSS. Scaling the synchronized portion
+  linearly in trajectory count gives about two minutes for 400 trajectories,
+  with constant batch storage. Two full 400-trajectory runs took 127–133 s
+  with 733–785 MiB of peak CPU process RSS. The paper does not report run time or hardware.
+outputs:
+  - {target: "Figure 3(a–c) · Antiflatness and participation entropy", path: outputs/figure3.png}
+  - {target: "Figure 3 sample means, theory and time grids", path: outputs/figure3.npz}
+contributors: ["tensorcircuit-bot"]
