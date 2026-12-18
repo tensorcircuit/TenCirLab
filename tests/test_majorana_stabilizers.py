@@ -8,9 +8,12 @@ from stim import Tableau  # pylint: disable=no-name-in-module
 import tensorcircuit as tc
 from tencirpauli import FermionQubitMapping, MajoranaOperator
 
+from tencirlab.iqp import gf2_rank
 from tencirlab.majorana_stabilizers import (
     bilinear_stabilizer_count,
     clifford_matchgate_layer,
+    diagonal_stabilizer_dimension,
+    occupation_parity_colors,
     vacuum_colors,
 )
 
@@ -68,3 +71,10 @@ def test_majorana_supports_and_bilinears():
         expected_pairs += abs(circuit.expectation_ps(**paulis))
     assert 0 < expected_pairs < n
     np.testing.assert_allclose(bilinear_stabilizer_count(colors), expected_pairs)
+
+    evolved_z_x_support = tableau.to_numpy()[2]
+    expected_dimension = n - gf2_rank(evolved_z_x_support)
+    np.testing.assert_allclose(
+        diagonal_stabilizer_dimension(occupation_parity_colors(colors)),
+        expected_dimension,
+    )

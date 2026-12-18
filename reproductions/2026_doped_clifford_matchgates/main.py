@@ -18,10 +18,11 @@ import numpy as np
 from figures import plot_figure
 
 from tencirlab._reproduction_io import add_output_argument, output_directory
-from tencirlab.iqp import gf2_rank
 from tencirlab.majorana_stabilizers import (
     bilinear_stabilizer_count,
     clifford_matchgate_layer,
+    diagonal_stabilizer_dimension,
+    occupation_parity_colors,
     vacuum_colors,
 )
 
@@ -60,7 +61,7 @@ def trajectories(initial, keys, rate, checkpoints, include_deficit):
             antiflatness = initial.shape[0] // 2 - bilinear_stabilizer_count(colors)
             observables = (antiflatness,)
             if include_deficit:
-                observables += (colors[::2] ^ colors[1::2],)
+                observables += (occupation_parity_colors(colors),)
             return (target, colors), observables
 
         return jax.lax.scan(read, (0, initial), checkpoints)[1]
@@ -68,17 +69,11 @@ def trajectories(initial, keys, rate, checkpoints, include_deficit):
     return jax.vmap(run)(keys)
 
 
-def participation_deficits(packed):
-    """Apply the existing host GF(2) rank to each checkpoint's on-site colors."""
-    n = packed.shape[-2]
-    matrices = packed.reshape(-1, n, packed.shape[-1])
-    deficits = []
-    for matrix in matrices:
-        bits = np.unpackbits(
-            matrix.astype("<u4", copy=False).view(np.uint8), axis=1, bitorder="little"
-        )
-        deficits.append(n - gf2_rank(bits))
-    return np.asarray(deficits).reshape(packed.shape[:2])
+def participation_deficit_sum(packed):
+    """Sum the host readouts over trajectories at each checkpoint."""
+    matrices = packed.reshape(-1, *packed.shape[-2:])
+    deficits = [diagonal_stabilizer_dimension(matrix) for matrix in matrices]
+    return np.asarray(deficits).reshape(packed.shape[:2]).sum(axis=0)
 
 
 def sample(n, rate, times, samples, batch, key, include_deficit):
@@ -100,7 +95,7 @@ def sample(n, rate, times, samples, batch, key, include_deficit):
         jax.block_until_ready(result)
         antiflatness_sum += np.asarray(result[0]).sum(axis=0)
         if include_deficit:
-            deficit_sum += participation_deficits(np.asarray(result[1])).sum(axis=0)
+            deficit_sum += participation_deficit_sum(np.asarray(result[1]))
     elapsed = perf_counter() - start
     memory = (
         trajectories.lower(initial, keys[0], device_rate, checkpoints, include_deficit)

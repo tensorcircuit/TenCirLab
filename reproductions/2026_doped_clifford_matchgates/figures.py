@@ -25,13 +25,16 @@ def plot_figure(data, path):
             mew=0.7,
             label=rf"$N={n}$",
         )
-    n = data["sizes"][-1]
-    size_theory = data[f"theory_{n}"]
-    size_axis.plot(
-        np.arange(size_theory.size) / n, size_theory, "k--", lw=0.9, label="theory"
-    )
+        theory = data[f"theory_{n}"]
+        size_axis.plot(
+            np.arange(theory.size) / n,
+            theory,
+            "k--",
+            lw=0.9,
+            label="theory" if n == data["sizes"][-1] else None,
+            zorder=1,
+        )
     times = data["times_beta"]
-    deficit_times = times >= 3
     for i, (beta, color) in enumerate(
         zip(data["betas"], matplotlib.colormaps["Reds"](np.linspace(0.48, 0.96, 6)))
     ):
@@ -49,6 +52,7 @@ def plot_figure(data, path):
             markevery=2,
             zorder=2,
         )
+        deficit_times = (times >= 3) | ((times == 2) & (beta in (0.25, 1)))
         deficit_axis.plot(
             times[deficit_times] / data["crossover"][i],
             data["deficit_beta"][i, deficit_times],

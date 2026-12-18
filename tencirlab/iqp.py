@@ -97,10 +97,16 @@ def routed_phase_terms(
     return np.asarray(keys, dtype=mapping.dtype), np.asarray(coeffs)
 
 
-def gf2_rank(matrix: np.ndarray) -> int:
-    """Rank of a binary matrix over GF(2) by bit-packed Gaussian elimination."""
+def gf2_rank(matrix: np.ndarray, *, packed: bool = False) -> int:
+    """
+    Rank of a binary matrix over GF(2) by bit-packed Gaussian elimination.
+
+    With packed=True, each row already contains unsigned words holding
+    the bits of that row. Padding bits are zero.
+    """
+    rows = matrix if packed else np.packbits(matrix, axis=1, bitorder="little")
     pivots: dict[int, int] = {}
-    for row in np.packbits(matrix, axis=1, bitorder="little"):
+    for row in rows:
         value = int.from_bytes(row.tobytes(), "little")
         while value:
             leading = value.bit_length() - 1

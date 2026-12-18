@@ -2,6 +2,9 @@
 
 import jax
 import jax.numpy as jnp
+from jax.typing import ArrayLike
+
+from .iqp import gf2_rank
 
 
 def vacuum_colors(n: int) -> jax.Array:
@@ -53,3 +56,25 @@ def bilinear_stabilizer_count(colors: jax.Array) -> jax.Array:
     """
     ordered = jnp.stack(jax.lax.sort(tuple(colors.T), num_keys=colors.shape[1]), axis=1)
     return jnp.sum(jnp.all(ordered[1:] == ordered[:-1], axis=1))
+
+
+def occupation_parity_colors(colors: jax.Array) -> jax.Array:
+    """
+    Project packed Majorana generator supports onto on-site parities Z_j.
+
+    Row j gives the commutation bit with Z_j for each generator. The output
+    stays packed so a checkpointed simulation can transfer it to host for rank.
+    """
+    return colors[::2] ^ colors[1::2]
+
+
+def diagonal_stabilizer_dimension(parity_colors: ArrayLike) -> int:
+    """
+    Count independent diagonal stabilizers of a pure stabilizer state.
+
+    Pass one packed matrix from occupation_parity_colors. Binary combinations
+    of on-site parities are stabilizers up to sign exactly when they commute
+    with every generator. The nullity is N minus the host GF(2) rank.
+    """
+    n = parity_colors.shape[0]
+    return n - gf2_rank(jax.device_get(parity_colors), packed=True)
