@@ -29,9 +29,10 @@ setup: >-
 description: >-
   All five numerical figures of Phys. Rev. Lett. 134, 160801 (2025) are run at full paper scale using
   the paper's printed equations (Figure 2 is a schematic circuit diagram and is excluded). Status is
-  partial because Figure 1 (d = 2, small n), Figure 3 (right), Figure 5(a) (d = 17 k = 1, 2 lower
-  bound), and Figure 6 (high-p SD and upper-row scatter) show quantitative discrepancies against the
-  published plots even though every estimator matches exact analytical benchmarks.
+  kept partial under current repository criteria because four panels—Figure 1 (d = 2, small n), Figure 3
+  (right), Figure 5(a) (d = 17 k = 1, 2 bars below (D + 1)/D), and Figure 6 (high-p SD and upper-row
+  scatter)—exhibit quantitative discrepancies against the published plots even though every estimator
+  matches exact analytical benchmarks (pending any general exception rule in #120).
   Panels agreeing quantitatively: Figure 1 for all odd primes d = 3..19 (k = 0 asymptotes 2d - 1 = 5..37;
   k = 1 <= 7.3368 with d = 7 highest) and d = 2 at large n (-> 3); Figure 3 (left), pure |+x, +y> AKLT
   ground state (H|psi> = 0 to 2.1e-16, 10^5 shots at n = 10 match (4/3)(-3)^{-i} within max |z| = 1.07);
@@ -40,17 +41,19 @@ description: >-
   sampling measure; plotted using uniform random nontrivial diagonal projectors, rank ~ Unif{1..D - 1},
   with Gaussian diagonal norms also saved); and Figure 6 fidelity trend F = 1 - p + p/D, GME threshold
   F > 1/d, and low-p SDs.
-  Panels with quantitative discrepancies: Figure 1 d = 2 at small n (exact ||O_0||_sh^2 = 0.75, 1.5625,
-  2.1656 for n = 1, 2, 3 vs published markers omitting 1 - 2^{-n}); Figure 3 (right), where 100-run MSEs
-  match the exact Eq. (14) single-shot variances computed in verify.py (Var(H) = 31.691 for n = 10 and
-  175.285 for n = 50), yielding 2.43e-4 and 1.91e-3 at N = 10^5 (empirical ratios vs the published
-  panel span ~3.5–4.6x at n = 50, consistent within 100-run sampling variance with 2H, whose exact
-  variance 4 * Var(H) = 701.14 omits the 1/2 prefactor of Eq. (14)); Figure 5(a), where GUE traceless
-  Hermitian matrices satisfy the exact 2-design lower bound (D + 1)/D = 290/289 = 1.0035 at d = 17
-  (yielding 1.022–1.061), whereas the published d = 17 k = 1, 2 bars fall slightly below 1 (~0.98–0.99);
-  and Figure 6, where upper-row 100-run means have max error 0.0057 (published markers show ~0.05
-  single-run-scale scatter) and genuine Born sampling retains finite universal 2-design SD =
-  sqrt((1 - D^{-2})/N) = 0.0141 at p = 1 (published curve drops to 0).
+  Exact checks vs. hypotheses for quantitative discrepancies: Figure 1 d = 2 at small n satisfies exact
+  ||O_0||_sh^2 = 0.75, 1.5625, 2.1656 for n = 1, 2, 3 (as a hypothesis, published markers near 1.50,
+  2.08, 2.48 match normalization without 1 - 2^{-n}); Figure 3 (right), where 100-run MSEs match the
+  exact Eq. (14) single-shot variances for the chosen |+x, +y> boundary state (Var(H) = 31.691 at
+  n = 10 and 175.285 at n = 50), yielding 2.43e-4 and 1.91e-3 at N = 10^5 (empirical ratios vs the
+  published panel span ~3.5–4.6x at n = 50; as hypotheses without direct author confirmation, this could
+  reflect an omitted 1/2 prefactor giving 4 * Var(H) = 701.14 or a different open-chain AKLT ground
+  state); Figure 5(a), where traceless Hermitian matrices satisfy the exact 2-design lower bound
+  (D + 1)/D = 290/289 = 1.0035 at d = 17 (yielding 1.022–1.061 under GUE sampling vs published bars
+  near 0.98–0.99); and Figure 6, where exact 2-design Born variance at full depolarization (p = 1)
+  gives SD = sqrt((1 - D^{-2})/N) = 0.0141 (published curve drops to 0; hypothesized as direct
+  expectation evaluation rather than sampling I/D) and upper-row 100-run means have max error 0.0057
+  (published ~0.05 scatter is hypothesized as single-run-scale spread).
 paper_scale: >-
   The default run executes the full published sizes and sample counts in double precision on a single CPU
   in 475 s wall clock (471.4 s timed stages; 2147 MiB peak RSS): Figure 1 (6.5 s), Figure 3 (78.0 s for

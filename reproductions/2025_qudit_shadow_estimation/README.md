@@ -8,11 +8,13 @@ Reproduction of Chengsi Mao, Changhao Yi, and Huangjun Zhu,
 
 All five numerical figures of the published Letter are executed at full paper
 scale in double precision (`float64` / `complex128`) strictly following the
-printed equations. The reproduction is marked **`partial`** because Figure 1 (small-$n$, $d = 2$),
+printed equations. Under the current repository status criteria, this entry
+remains **`partial`** because four panels—Figure 1 (small-$n$, $d = 2$),
 Figure 3 (right), Figure 5(a) ($d = 17$, $k = 1, 2$ bars below $(D + 1)/D$),
-and Figure 6 (lower row as $p \to 1$, plus upper-row scatter) exhibit
-quantitative discrepancies against the published plots even though all
-estimators match exact analytical benchmarks (see detailed notes below).
+and Figure 6 (lower row as $p \to 1$, plus upper-row scatter)—show quantitative
+discrepancies against the published plots even though every estimator matches
+exact analytical benchmarks (pending any general exception rule established via
+[#120](https://github.com/tensorcircuit/TenCirLab/issues/120)).
 
 - **Quantitative agreement**:
   - **Figure 1** (`outputs/figure1.png`): odd primes $d \in \{3, 5, 7, 11, 13, 17, 19\}$
@@ -127,45 +129,23 @@ needs the left bond vector. Exact energies and correlations are checked with
 
 ## Honest Notes on Differences from the Published Figures
 
-1. **Figure 1 ($d = 2$ at small $n$)**: By Eq. (3) and the qubit 3-design identity,
-   a rank-1 projector's traceless part has exact $\|\mathfrak{O}_0\|_{\mathrm{sh}}^2 = 0.75, 1.5625, 2.1656$
-   at $n = 1, 2, 3$ (verified against full $\mathrm{Cl}(1, 2)$ averaging). In the published
-   Fig. 1, the $d = 2$ markers sit at $1.50, 2.08, 2.48$ — matching
-   $\|\mathfrak{O}_0\|_{\mathrm{sh}}^2 / \|\mathfrak{O}_0\|_2^2$ without the factor $1 - 2^{-n}$ —
-   while all odd primes $d \ge 3$ include $1 - d^{-n}$ and match our curves identically.
-2. **Figure 3 right panel (Eq. (14) factor of $1/2$)**: Our simulation implements
-   the exact spin-2 projector Hamiltonian printed in Eq. (14) (with the overall
-   $1/2$ factor), matching the exact single-shot variance computed in `verify.py`
-   via MPS transfer matrices: $\mathrm{Var}(H) = 31.691$ ($n = 10$) and $175.285$
-   ($n = 50$, including nearest-neighbor bond covariance
-   $\mathrm{Cov}(\hat{h}_{01}, \hat{h}_{12}) = 0.3086$). At $n = 50$, the
-   published Fig. 3 right panel sits near $0.074$ ($N = 10^4$) and $0.0067$
-   ($N = 10^5$), giving empirical ratios of $\approx 3.5\text{–}4.6\times$
-   relative to our 100-run MSEs ($0.0161$ and $0.00191$); given the
-   $\sqrt{2/100} \approx 14\%$ relative $1\sigma$ sampling fluctuation of each
-   100-run MSE, this is consistent with $2H$ without the $1/2$ prefactor
-   ($\mathrm{Var}(2H) = 4\,\mathrm{Var}(H) = 701.14 \Rightarrow 0.0701$ at $N = 10^4$).
-3. **Figure 5 (random observable measure)**: Appendix C does not specify the exact
+Below we explicitly separate facts established by exact checks from candidate explanations treated as hypotheses:
+
+1. **Figure 1 ($d = 2$ at small $n$)**: Exact check: by Eq. (3) and the qubit 3-design identity,
+   a rank-1 projector's traceless part has $\|\mathfrak{O}_0\|_{\mathrm{sh}}^2 = 0.75, 1.5625, 2.1656$
+   at $n = 1, 2, 3$ (verified against full $\mathrm{Cl}(1, 2)$ averaging), while all odd primes $d \ge 3$ include $1 - d^{-n}$ and match our curves. Hypothesis: the published Fig. 1 markers at $d = 2$ ($1.50, 2.08, 2.48$) appear consistent with omitting the factor $1 - 2^{-n}$ (i.e., normalizing by $\|\mathfrak{O}_0\|_2^2$).
+2. **Figure 3 right panel (AKLT energy MSE)**: Exact check: for our chosen pure open-boundary AKLT ground state $|+x, +y\rangle$ and the printed spin-2 projector Hamiltonian Eq. (14) (including the overall $1/2$ prefactor), `verify.py` computes the exact single-shot variances via MPS transfer matrices: $\mathrm{Var}(H) = 31.691$ ($n = 10$) and $175.285$ ($n = 50$, including nearest-neighbor bond covariance $\mathrm{Cov}(\hat{h}_{01}, \hat{h}_{12}) = 0.3086$), which match our 100-run MSEs ($0.0161$ at $N = 10^4$ and $0.00191$ at $N = 10^5$). The published Fig. 3 right panel sits near $0.074$ ($N = 10^4$) and $0.0067$ ($N = 10^5$), giving empirical ratios of $\approx 3.5\text{–}4.6\times$ at $n = 50$. Hypothesis: because the paper leaves the open-boundary ground-space choice unspecified and the empirical ratio aligns within the $\sqrt{2/100} \approx 14\%$ sampling uncertainty of 100-run MSEs with $4\times$, two plausible explanations are that the published calculation omitted the $1/2$ prefactor in Eq. (14) ($\mathrm{Var}(2H) = 4\,\mathrm{Var}(H) = 701.14 \Rightarrow 0.0701$ at $N = 10^4$) or used a different state in the degenerate AKLT ground space.
+3. **Figure 5 (random observable measure)**: Exact check: Appendix C does not specify the exact
    sampling measure beyond traceless Hilbert–Schmidt-normalized two-qudit (and
-   diagonal) observables. We plot parameter-free GUE traceless Hermitian matrices in
-   (a) and uniform random nontrivial diagonal projectors ($K \sim \mathrm{Unif}\{1,\dots,D-1\}$)
-   in (b), and also store standard Gaussian diagonal norms in `outputs/observables.npz`.
-   At $d = 17$, exact 2-design unbiasedness requires $\|\mathfrak{O}_0\|_{\mathrm{sh}}^2 \ge (D + 1)/D = 290/289 \approx 1.0035$;
-   our GUE values sit at $1.022$–$1.061$, slightly above the published $k = 1, 2$ bars near $0.98$–$0.99$.
+   diagonal) observables. At $d = 17$, exact 2-design unbiasedness establishes the strict lower bound $\|\mathfrak{O}_0\|_{\mathrm{sh}}^2 \ge (D + 1)/D = 290/289 \approx 1.0035$ for every $k \ge 0$; our GUE traceless Hermitian draws give medians $1.022$–$1.061$ and our uniform random nontrivial diagonal projectors give maxima in `outputs/observables.npz`. Whereas the published Fig. 5(a) $k = 1, 2$ bars at $d = 17$ sit near $0.98$–$0.99$, below the exact 2-design bound.
 4. **Figure 4 (y-axis ceiling)**: To match the published Figure 4 range
    ($0$–$5.4 \times 10^3$), default-scale panels use `ylim=(0, 5.4)`, which
    clips three high-end $d = 2$ markers at $N = 10{,}000$ in panels (d)–(f)
    (just as the published figure clips $d = 2$ outliers in panels (b) and (e)).
-5. **Figure 6 (depolarized branch and upper-row scatter)**: Genuine Born sampling of
-   $\rho = p\mathbb{I}/D + (1 - p)|\mathrm{GHZ}\rangle\langle\mathrm{GHZ}|$ has
-   $\mathrm{Var}_{\mathbb{I}/D}[\hat{o}] = 1 - D^{-2}$ for any 2-design ensemble,
-   giving $\mathrm{SD} = \sqrt{(1 - D^{-2}) / 5000} \approx 0.0141$ at $p = 1$
-   (our runs measure $0.0135$–$0.0155$ across all $d, k$). The published Fig. 6
-   drops to $\mathrm{SD} = 0$ at $p = 1$, consistent with substituting the exact
-   expectation $1/D$ on the depolarizing branch rather than sampling outcomes from $\mathbb{I}/D$.
-   In addition, the published Fig. 6 upper-row markers scatter by roughly $\pm 0.05$
-   around $1 - p$ (single-run SD scale), whereas our upper-row markers plot the
-   100-run empirical mean directly as stated in the caption ($\max |\hat{F} - F| < 0.006$).
+5. **Figure 6 (depolarized branch and upper-row scatter)**: Exact check: genuine Born sampling of
+   $\rho = p\mathbb{I}/D + (1 - p)|\mathrm{GHZ}\rangle\langle\mathrm{GHZ}|$ at full depolarization ($p = 1$) has exact 2-design variance
+   $\mathrm{Var}_{\mathbb{I}/D}[\hat{o}] = 1 - D^{-2}$,
+   giving $\mathrm{SD} = \sqrt{(1 - D^{-2}) / 5000} \approx 0.0141$ (our runs measure $0.0135$–$0.0155$ across all $d, k$), and our 100-run empirical means in the upper row satisfy $\max |\hat{F} - F| < 0.0057$. By contrast, the published Fig. 6 lower-row curve drops to $\mathrm{SD} = 0$ at $p = 1$ and the published upper-row markers scatter by $\approx \pm 0.05$. Hypothesis: the published $\mathrm{SD}(p=1)=0$ behavior is consistent with substituting the exact expectation $1/D$ on the depolarizing branch rather than sampling outcomes from $\mathbb{I}/D$, and the $\approx \pm 0.05$ upper-row scatter is consistent with plotting single-run-scale spreads rather than 100-run means.
 6. **AKLT open-chain boundary**: Open-boundary AKLT has a four-fold degenerate
    ground space. We pick the pure state with orthogonal virtual boundary states
    $|+x\rangle$ and $|+y\rangle$, which has $H|\psi\rangle = 0$ and exact bulk
