@@ -60,16 +60,32 @@ def test_centered_sr_in_both_spaces():
         )
 
 
+def jaxpr_shapes(jaxpr):
+    """Shapes of every value in a jaxpr and the jaxprs nested in it."""
+    shapes = set()
+    for eqn in jaxpr.eqns:
+        shapes |= {v.aval.shape for v in (*eqn.invars, *eqn.outvars)}
+        for value in eqn.params.values():
+            if hasattr(value, "jaxpr"):
+                shapes |= jaxpr_shapes(value.jaxpr)
+    return shapes
+
+
 def test_streamed_sr_moments():
-    n, p, ridge = 24, 5, 0.05
+    # batch 3 keeps every block shape, (8, 3), (4, 5), distinct from P x P
+    n, p, batch, ridge = 24, 5, 3, 0.05
     rng = np.random.default_rng(3)
     # a large common offset checks that the merged moments stay centered
     o = 30 + rng.normal(size=(n, p)) + 1j * rng.normal(size=(n, p))
     e = -50 + rng.normal(size=n) + 1j * rng.normal(size=n)
     index = jnp.arange(n)[:, None]
-    s, f, energy, variance = vmc.sr_moments(
-        lambda i: (jnp.array(o)[i[0]], jnp.array(e)[i[0]]), index, 4
-    )
+
+    def per_sample(i):
+        return jnp.array(o)[i[0]], jnp.array(e)[i[0]]
+
+    moments = jax.jit(lambda i: vmc.sr_moments(per_sample, i, batch))
+    gradient = jax.jit(lambda i: vmc.energy_gradient(per_sample, i, batch))
+    s, f, energy, variance = moments(index)
     oc, ec = o - o.mean(0), e - e.mean()
     np.testing.assert_allclose(s, oc.conj().T @ oc / n, atol=1e-5)
     np.testing.assert_allclose(f, oc.conj().T @ ec / n, atol=1e-5)
@@ -80,12 +96,13 @@ def test_streamed_sr_moments():
         vmc.sr_solve(jnp.array(o), jnp.array(e), ridge),
         atol=1e-5,
     )
-    fg, eg, vg = vmc.energy_gradient(
-        lambda i: (jnp.array(o)[i[0]], jnp.array(e)[i[0]]), index, 4
-    )
+    fg, eg, vg = gradient(index)
     np.testing.assert_allclose(fg, f, atol=1e-5)
     np.testing.assert_allclose(eg, energy, atol=1e-5)
     np.testing.assert_allclose(vg, variance, atol=1e-5)
+    # only the metric path forms a P x P value anywhere in its compiled scan
+    assert (p, p) in jaxpr_shapes(jax.make_jaxpr(moments)(index).jaxpr)
+    assert (p, p) not in jaxpr_shapes(jax.make_jaxpr(gradient)(index).jaxpr)
 
 
 def test_rk4_and_importance_estimates():
