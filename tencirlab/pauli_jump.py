@@ -37,7 +37,8 @@ def local_terms(
         incident[i].append((j, a, b, h))
         if b:
             incident[j].append((i, b, a, h))
-    shape = (n_sites + 1, max(1, max(map(len, incident))))
+    max_degree = max(map(len, incident))
+    shape = (n_sites + 1, max(1, max_degree))
     partners = np.full(shape, n_sites, dtype=np.int32)
     local = np.zeros(shape, dtype=np.int32)
     remote = np.zeros_like(local)
