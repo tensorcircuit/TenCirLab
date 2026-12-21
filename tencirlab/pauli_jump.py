@@ -8,6 +8,8 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from tencirlab.graph_states import sparse_pauli_at
+
 
 class LocalTerms(NamedTuple):
     """Incidence table for one- and two-site Pauli Hamiltonian terms."""
@@ -47,15 +49,6 @@ def local_terms(
         for k, (j, a, b, h) in enumerate(row):
             partners[i, k], local[i, k], remote[i, k], weights[i, k] = j, a, b, h
     return LocalTerms(*map(jnp.asarray, (partners, local, remote, weights)))
-
-
-def sparse_pauli_at(
-    sites: jax.Array, codes: jax.Array, indices: jax.Array
-) -> jax.Array:
-    """Gather Pauli codes from sorted sites padded with an out-of-range index."""
-    positions = jnp.searchsorted(sites, indices, method="scan_unrolled")
-    positions = jnp.minimum(positions, sites.size - 1)
-    return jnp.where(sites[positions] == indices, codes[positions], 0)
 
 
 def _rates(terms, sites, codes):

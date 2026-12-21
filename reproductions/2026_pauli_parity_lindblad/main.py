@@ -16,7 +16,8 @@ import numpy as np
 
 from figures import plot_response
 from tencirlab._reproduction_io import add_output_argument, output_directory
-from tencirlab.pauli_jump import local_terms, sample_pauli_paths, sparse_pauli_at
+from tencirlab.graph_states import graph_state_expectation
+from tencirlab.pauli_jump import local_terms, sample_pauli_paths
 
 SCALES = {
     "test": {"sites": 4, "paths": 8192, "time_points": 21, "batch": 512},
@@ -61,22 +62,6 @@ def setup(n_sites):
     return edges, couplings, neighbors, threshold, sites, codes, couplings[bond]
 
 
-def graph_expectation(sites, codes, neighbors):
-    """Evaluate a sparse word in a graph state, including its stabilizer sign."""
-    sentinel = neighbors.shape[0] - 1
-    has_x = (codes == 1) | (codes == 2)
-    has_z = (codes == 2) | (codes == 3)
-    adjacent = neighbors[sites]
-    required_z = jnp.where(has_x[:, None], adjacent, sentinel).reshape(-1)
-    parity = jnp.sort(jnp.concatenate([required_z, jnp.where(has_z, sites, sentinel)]))
-    matches = jnp.all(parity[::2] == parity[1::2])
-    adjacent_codes = sparse_pauli_at(sites, codes, adjacent)
-    xx = has_x[:, None] & ((adjacent_codes == 1) | (adjacent_codes == 2))
-    # The sign is i^number_of_Y times (-1)^edges_in_X_support.
-    exponent = (jnp.sum(codes == 2) + jnp.sum(xx)) // 2
-    return jnp.where(matches, 1 - 2 * (exponent % 2), 0)
-
-
 def compute(sites, paths, time_points, batch):
     edges, couplings, neighbors, threshold, support, labels, edge_coupling = setup(
         sites
@@ -108,7 +93,7 @@ def compute(sites, paths, time_points, batch):
             padded_labels,
             damping,
             times,
-            graph_expectation,
+            graph_state_expectation,
             neighbors,
         )
 

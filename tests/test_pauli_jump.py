@@ -4,7 +4,8 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from tencirlab.pauli_jump import local_terms, sample_pauli_paths, sparse_pauli_at
+from tencirlab.graph_states import sparse_pauli_at
+from tencirlab.pauli_jump import local_terms, sample_pauli_paths
 
 
 def zero_state_expectation(_sites, codes, _):

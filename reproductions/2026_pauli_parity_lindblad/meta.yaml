@@ -5,8 +5,8 @@ year: 2026
 authors: ["Sam Slezak", "Omar Fawzi", "Tony Jin", "Daniel Stilck França", "Mischa Woods"]
 tags: ["classical-simulation", "open-quantum-system", "many-body-physics"]
 features: ["jit", "vmap", "circuit", "pauli-operator"]
-components: ["tencirlab.pauli_jump"]
-status: reproduced
+components: ["tencirlab.graph_states", "tencirlab.pauli_jump"]
+status: qualitative
 scales:
   test: {device: cpu, runtime: "1.2 s", memory: "328 MiB peak process RSS"}
   default: {device: cpu, runtime: "7.9 s", memory: "645 MiB peak process RSS"}
@@ -28,7 +28,9 @@ description: >-
   The largest peak is 0.0145 at t=0.10, compared with approximately 0.025
   at t=0.12 in the published realization. A four-site density-matrix
   check agrees within 1.65 standard errors and confirms the analytic
-  initial slope. Figure 2(b) is outside the target.
+  initial slope. Because the disorder realization is unspecified, the
+  comparison supports qualitative agreement rather than quantitative
+  reproduction. Figure 2(b) is outside the target.
 paper_scale: >-
   The default uses the published 10,000 sites and 500,000 paths per time
   point across the published interval and noise sweep. It evaluates 51
