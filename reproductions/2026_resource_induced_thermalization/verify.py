@@ -1,16 +1,23 @@
 """Compare all seven curves with the vector paths in the published panel."""
 
+import argparse
 from pathlib import Path
 
 import numpy as np
 
+from tencirlab._reproduction_io import add_output_argument, output_directory
+
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    add_output_argument(parser)
+    args = parser.parse_args()
+    out = output_directory(parser, __file__, args.out)
     folder = Path(__file__).resolve().parent
     reference = np.loadtxt(
         folder / "reference" / "figure10a.csv", delimiter=",", skiprows=1
     )
-    with np.load(folder / "outputs" / "figure10.npz") as data:
+    with np.load(out / "figure10.npz") as data:
         keys = np.column_stack((data["size"], data["kappa"]))
         np.testing.assert_allclose(keys, reference[:, :2], rtol=0, atol=1e-9)
         for field in ("magic", "stderr", "cost"):

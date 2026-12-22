@@ -13,6 +13,8 @@ import jax
 import jax.numpy as jnp
 import tensorcircuit as tc
 
+from tencirlab.iqp import walsh
+
 
 def sector_haar_state(
     key: jax.Array, charges: jax.Array, weights: jax.Array
@@ -197,8 +199,7 @@ def sample_pauli_choi_projections(
     result = states[inverse, outcome].reshape(shots, kept, kept)
 
     indices = jnp.arange(kept, dtype=jnp.uint32)
-    parity = jax.lax.population_count(indices[:, None] & indices) & 1
-    amplitudes = result @ (1 - 2 * parity.astype(jnp.int32)).astype(result.dtype)
+    amplitudes = jax.vmap(walsh)(result.reshape(-1, kept)).reshape(result.shape)
     left = indices[:, None]
     matrices = amplitudes[:, left ^ indices, indices]
     vectors = matrices.reshape(shots, kept**2)
