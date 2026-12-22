@@ -1,0 +1,52 @@
+title: "Replica theory of quantum resource-induced deep thermalization transitions"
+arxiv_id: "2612.33871"
+url: "https://arxiv.org/abs/2612.33871"
+year: 2026
+authors: ["Xiaozhou Feng", "Chang Liu", "Zihan Cheng", "Wen Wei Ho", "Romain Vasseur", "Matteo Ippoliti"]
+tags: ["random-circuit", "many-body-physics", "classical-simulation"]
+features: ["jit", "vmap", "scan"]
+components: ["tencirlab.clifford", "tencirlab.projected_ensembles", "tencirlab.scaling"]
+status: reproduced
+scales:
+  test: {device: cpu, runtime: "52 s", memory: "1183 MiB peak process RSS"}
+  default: {device: cpu, runtime: "969 s", memory: "2955 MiB peak process RSS"}
+card_title: "Figure 10 · Magic transition in projected Choi ensembles"
+summary: "The finite-size crossover sharpens as a larger share of the initial Choi rungs carries magic."
+setup: >-
+  Sample a uniform global Clifford, conjugate the product of local input
+  unitaries in its sparse Pauli basis, and sample the Born projections from
+  phase-rotated bath Pauli measurements. Retain two rungs and evaluate the
+  exact second stabilizer Rényi entropy in nats on each conditional state.
+description: >-
+  Panel (a) shows the Born-weighted magic versus the fraction of active
+  rungs at N=6 through 12, with the paper's theoretical collapse parameters
+  in the inset. Panel (b) shows the normalized Appendix E cost across the
+  published parameter window, with its minimum and double-cost contour.
+  Each point uses 2,048 seeded Clifford draws with 128 Born shots per draw.
+  Error bars are the standard error over independent Clifford means.
+  The paper does not give sample counts for this figure. The fit searches a
+  401-by-401 grid and drops local interpolation triples with zero span.
+  Across all 70 panel (a) points, the RMS difference from the published
+  vector curves is 0.0025 nats. The fitted minimum is kappa_c=0.592 and
+  nu=0.832, versus 0.593 and 0.823 when fitting the digitized curves
+  on the same grid. The paper reports 0.60(1) and 0.8(1).
+paper_scale: >-
+  The default retains the full published N and active-rung grids. The
+  synchronized sweep used 11.47 s at N=8 over nine fractions, 48.02 s at
+  N=10 over eleven fractions, and 245.94 s at N=12 over thirteen fractions.
+  All sizes took 445.75 s after compilation and warm-up, and the largest
+  compiled point used 202.08 MiB of array storage. Batching four Cliffords
+  keeps this workspace independent of the total draw count. For fixed shot
+  count, expanding the unitary is proportional to the number of supported
+  Pauli words, and the bath rotations only act on sectors selected by the
+  sampled X masks. The paper gives no runtime or hardware for this figure.
+outputs:
+  - {target: "Figure 10(a–b) · Magic crossover and finite-size collapse", path: outputs/figure10.png}
+  - {target: "Figure 10 crossover data, standard errors, and collapse surface", path: outputs/figure10.npz}
+references:
+  - path: reference/figure10a.csv
+    source: >-
+      Feng et al., https://arxiv.org/pdf/2612.33871v1#page=31,
+      Figure 10(a). The seventy ordinates are digitized from the seven vector
+      polylines using the y-axis ticks at 0 and 1.6 nats.
+contributors: ["tensorcircuit-bot"]

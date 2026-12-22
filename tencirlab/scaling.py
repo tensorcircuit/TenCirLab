@@ -62,3 +62,20 @@ def bootstrap_resample(samples: jax.Array, indices: jax.Array) -> jax.Array:
     picked = jnp.take_along_axis(values, draws, axis=-1, mode="fill", fill_value=0)
     count = (draws < values.shape[-1]).sum(axis=-1)
     return picked.sum(axis=-1) / count
+
+
+@jax.jit
+def neighbor_collapse(x: jax.Array, y: jax.Array) -> jax.Array:
+    """
+    Mean squared leave-one-point-out error of the sorted linear interpolant.
+
+    Each interior point is predicted from its two neighbors in x. Triples
+    with identical coordinates are omitted because they do not define a slope.
+    """
+    order = jnp.argsort(x)
+    x, y = x[order], y[order]
+    width = x[2:] - x[:-2]
+    defined = width > 0
+    t = (x[1:-1] - x[:-2]) / jnp.where(defined, width, 1)
+    residual = y[1:-1] - ((1 - t) * y[:-2] + t * y[2:])
+    return jnp.sum(jnp.where(defined, residual**2, 0)) / jnp.sum(defined)
