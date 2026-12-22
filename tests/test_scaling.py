@@ -1,11 +1,12 @@
 """Independent references for fixed-window collapse and grouped resampling."""
 
+import jax.numpy as jnp
 import numpy as np
 from scipy.interpolate import CubicSpline
 from scipy.optimize import minimize
 import tensorcircuit as tc
 
-from tencirlab.scaling import bootstrap_resample, spline_collapse
+from tencirlab.scaling import bootstrap_resample, neighbor_collapse, spline_collapse
 
 
 def test_leave_one_size_out_spline_on_common_support():
@@ -56,3 +57,15 @@ def test_bootstrap_shared_and_independent_units():
     ragged = np.array([[1, 3, 4, 4], [3, 0, 2, 4]])
     expected = [data[0, [1, 3]].mean(), data[1, [3, 0, 2]].mean()]
     np.testing.assert_allclose(bootstrap_resample(data, ragged), expected)
+
+
+def test_neighbor_collapse_matches_scalar_linear_interpolation():
+    x = np.array([0.5, 2.1, -1.0, 1.1, 0.0, 3.4], dtype=np.float32)
+    y = np.cos(x)
+    order = np.argsort(x)
+    expected = [
+        (y[b] - np.interp(x[b], x[[a, c]], y[[a, c]])) ** 2
+        for a, b, c in zip(order, order[1:], order[2:])
+    ]
+    actual = neighbor_collapse(jnp.array(x), jnp.array(y))
+    np.testing.assert_allclose(actual, np.mean(expected), rtol=2e-6)

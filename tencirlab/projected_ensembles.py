@@ -13,6 +13,8 @@ import jax
 import jax.numpy as jnp
 import tensorcircuit as tc
 
+from tencirlab.iqp import walsh
+
 
 def sector_haar_state(
     key: jax.Array, charges: jax.Array, weights: jax.Array
@@ -143,3 +145,62 @@ def charge_scrooge_spectrum(
     conditional = joint / jnp.where(probability > 0, probability, 1)[:, None]
     multiplicity = jnp.array([comb(bath, k) for k in range(bath + 1)])
     return (multiplicity * probability) @ jax.vmap(scrooge_second_spectrum)(conditional)
+
+
+@partial(jax.jit, static_argnames=("n_rungs", "n_keep", "shots"))
+def sample_pauli_choi_projections(
+    key: jax.Array,
+    words: jax.Array,
+    coefficients: jax.Array,
+    angles: jax.Array,
+    n_rungs: int,
+    n_keep: int,
+    shots: int,
+) -> jax.Array:
+    """
+    Sample Choi projections onto rotated Pauli bases on the trailing rungs.
+
+    The sparse input is a normalized operator in the X^x Z^z basis, with
+    distinct words packed as (z << n_rungs) | x. The retained rungs occupy
+    the low bits. Bath rung j is measured in the basis |Rz(angles[j]) P>,
+    for P in {I, X, Y, Z}. Return Born-sampled normalized statevectors with
+    left-copy bits followed by right-copy bits.
+
+    Measure the bath X masks first. The basis rotation mixes Z masks only,
+    so only the sectors selected by the first draw need dense storage.
+    """
+    kept = 1 << n_keep
+    bath = 1 << (n_rungs - n_keep)
+    x = words & ((1 << n_rungs) - 1)
+    z = words >> n_rungs
+    bath_x, bath_z = x >> n_keep, z >> n_keep
+    tail_key, phase_key = jax.random.split(key)
+    weights = jnp.bincount(bath_x, jnp.abs(coefficients) ** 2, length=bath)
+    chosen = jax.random.categorical(
+        tail_key, jnp.log(weights), shape=(shots,), mode="high"
+    )
+
+    groups, inverse = jnp.unique(
+        chosen, size=min(shots, words.size, bath), fill_value=bath, return_inverse=True
+    )
+    lookup = jnp.full((bath + 1,), groups.size).at[groups].set(jnp.arange(groups.size))
+    head = (x & (kept - 1)) * kept + (z & (kept - 1))
+    states = jnp.zeros((groups.size, bath, kept**2), dtype=coefficients.dtype)
+    states = states.at[lookup[bath_x], bath_z, head].set(coefficients, mode="drop")
+
+    for j in range(n_rungs - n_keep):
+        flip = jnp.arange(bath) ^ (1 << j)
+        sign = 1 - 2 * ((groups >> j) & 1)
+        c, s = jnp.cos(angles[j] / 2), jnp.sin(angles[j] / 2)
+        states = c * states + (1j * s * sign[:, None, None]) * states[:, flip, :]
+
+    phase_weights = jnp.sum(jnp.abs(states) ** 2, axis=-1)[inverse]
+    outcome = jax.random.categorical(phase_key, jnp.log(phase_weights), mode="high")
+    result = states[inverse, outcome].reshape(shots, kept, kept)
+
+    indices = jnp.arange(kept, dtype=jnp.uint32)
+    amplitudes = jax.vmap(walsh)(result.reshape(-1, kept)).reshape(result.shape)
+    left = indices[:, None]
+    matrices = amplitudes[:, left ^ indices, indices]
+    vectors = matrices.reshape(shots, kept**2)
+    return vectors / jnp.linalg.norm(vectors, axis=1, keepdims=True)
