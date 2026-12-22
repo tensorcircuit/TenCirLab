@@ -21,7 +21,7 @@ components:
   - "tencirlab.nqs"
   - "tencirlab.rbm"
   - "tencirlab.vmc"
-status: "qualitative"
+status: "partial"
 scales:
   test: {device: cpu, runtime: "11 s", memory: "660 MiB"}
   default: {device: cpu, runtime: "210 s", memory: "823 MiB"}
@@ -34,15 +34,25 @@ setup: >-
   evolution for Pauli Z and the vertical bond spin correlation, respectively.
 description: >-
   Both panels use the paper's system sizes, sample counts and time windows.
-  The blurred curves agree with the respective exact evolutions to maximum
-  absolute errors of $4.1\times10^{-15}$ and $4.8\times10^{-6}$. The standard
-  four-spin curve separates near plotted time 0.73 and later differs from both
-  the published and migrated traces. Both panels evaluate exact expectations
-  on the sampled variational states, which omits the observable sampling
-  noise present in the published Monte Carlo measurements. JAX stochastic
-  reconfiguration regenerates the four-spin initial state with energy error
-  0.00410 and infidelity 0.00138.
-  The Markov chains and random streams differ from the authors' implementation.
+  Marked partial because the standard four-spin curve in panel (b) does not
+  match the published trace quantitatively. Both implementations estimate
+  the TDVP metric and force by Monte Carlo. Ordinary tVMC breaks down at the
+  same onset as the authors' driver, first exceeding absolute error 0.05 near
+  plotted time 0.729, compared with 0.7275 in the authors' driver and
+  0.72525 in the migration source, but after breakdown the biased trajectory
+  depends strongly on the stochastic realization. Its largest error from
+  exact evolution is 0.111 here versus 0.499 in the migration source, and
+  the published trace later resumes larger oscillations. The trajectories
+  differ because the samples, random streams, MCMC proposals, and
+  regenerated initial state differ; our JAX stochastic reconfiguration
+  preparation stops after 76 updates with energy error 0.00410 and
+  infidelity 0.00138, versus 39 updates and energy error 0.00375 in the
+  migration source. The blurred curves agree with the respective exact
+  evolutions to maximum absolute errors of $4.1\times10^{-15}$ and
+  $4.8\times10^{-6}$. Both panels evaluate exact expectations on the evolved
+  variational states, whereas the companion notebook measures them by Monte
+  Carlo; that removes only measurement noise from the plotted curves and
+  does not change the trajectories.
   Like the public driver, panel (a) uses fixed-step Dormand–Prince, whereas
   Table II describes adaptive RK45. We use Table II's 8,192 chains for (a).
   The companion notebook and its stored log use 16,384. This changes the

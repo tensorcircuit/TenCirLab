@@ -38,7 +38,7 @@ REQUIRED = [
     "outputs",
     "contributors",
 ]
-STATUS = {"reproduced", "partial", "qualitative"}
+STATUS = {"reproduced", "partial"}
 SIZE_LIMIT = 400
 MAX_FILE_BYTES = 2 * 1024 * 1024
 MODULES = {"main.py", "figures.py", "verify.py"}

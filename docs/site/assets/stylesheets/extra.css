@@ -7,7 +7,6 @@
   --tl-card: #ffffff;
   --tl-reproduced: #1f7a4a;
   --tl-partial: #a35f00;
-  --tl-qualitative: #4b5fa8;
 }
 
 [data-md-color-scheme="default"] {
@@ -29,7 +28,6 @@
   --tl-card: #1d2730;
   --tl-reproduced: #5cc98d;
   --tl-partial: #e0a040;
-  --tl-qualitative: #8fa2ea;
 }
 
 .md-header,
@@ -257,10 +255,6 @@
 
 .tl-partial {
   color: var(--tl-partial);
-}
-
-.tl-qualitative {
-  color: var(--tl-qualitative);
 }
 
 /* Reproduction pages */

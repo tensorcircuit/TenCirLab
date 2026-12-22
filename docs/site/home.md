@@ -20,7 +20,7 @@ Recent quantum computing and quantum information papers, reproduced on [TensorCi
 
 ## Gallery { #gallery }
 
-Every card links to the reproduced figure, its setup, how it compares with the paper and at what scale, the components it uses, the code, and its review history. Status is stated honestly: *reproduced* means quantitative agreement with a design that reaches the paper's scale, *partial* that some targets are missing or the design does not yet reach the paper's scale, *qualitative* that only trends can be compared.
+Every card links to the reproduced figure, its setup, how it compares with the paper and at what scale, the components it uses, the code, and its review history. Status is stated honestly: *reproduced* means quantitative agreement with a design that reaches the paper's scale, and *partial* that some targets are missing or disagree with the paper, or the design does not yet reach the paper's scale.
 
 <!-- gallery -->
 

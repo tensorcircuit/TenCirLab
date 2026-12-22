@@ -6,7 +6,7 @@ authors: ["Sam Slezak", "Omar Fawzi", "Tony Jin", "Daniel Stilck França", "Misc
 tags: ["classical-simulation", "open-quantum-system", "many-body-physics"]
 features: ["jit", "vmap", "circuit", "pauli-operator"]
 components: ["tencirlab.graph_states", "tencirlab.pauli_jump"]
-status: qualitative
+status: partial
 scales:
   test: {device: cpu, runtime: "1.2 s", memory: "328 MiB peak process RSS"}
   default: {device: cpu, runtime: "7.9 s", memory: "645 MiB peak process RSS"}
@@ -21,16 +21,23 @@ setup: >-
   batches, sharing the word paths between times and noise ratios.
 description: >-
   Reproduces Figure 2(a) at all five published noise ratios and shows one
-  Monte Carlo standard error around each curve. The graph, couplings and
-  positive-response edge are drawn from a fixed seed because the paper
-  does not specify its realization. The five peaks occur in the same order,
-  and all curves relax to zero within one standard error at t=0.5.
-  The largest peak is 0.0145 at t=0.10, compared with approximately 0.025
-  at t=0.12 in the published realization. A four-site density-matrix
-  check agrees within 1.65 standard errors and confirms the analytic
-  initial slope. Because the disorder realization is unspecified, the
-  comparison supports qualitative agreement rather than quantitative
-  reproduction. Figure 2(b) is outside the target.
+  Monte Carlo standard error around each curve. Marked partial because the
+  paper does not give the random regular graph, couplings, or measured edge
+  behind Figure 2(a), and the response peak scales with the selected edge
+  coupling $J_{ij}$. The fixed seed draws a positive-coupling edge with
+  $J_{ij}=0.178$, so the weakest-noise curve peaks at 0.0145 near $t=0.10$,
+  about 42% below the published peak of approximately 0.0248 near $t=0.12$.
+  With the same graph and that edge's coupling set to 0.30, the five peaks
+  are 0.0243, 0.0171, 0.0131, 0.0105, and 0.0088, against approximately
+  0.0248, 0.0172, 0.0135, 0.0108, and 0.0089 in the paper; four other
+  random graph seeds give peaks from 0.025 to 0.035 at peak times from
+  0.10 to 0.14. The five peaks retain the published ordering, and by $t=0.5$
+  every curve is within one standard error of zero. The four-site
+  density-matrix check agrees with exact Lindblad evolution within 1.65
+  standard errors and confirms the analytic initial slope $2J_{ij}$ of
+  Eq. (60). The discrepancy is therefore the unspecified disorder
+  realization and selected edge, not the code or the model. Figure 2(b)
+  is outside the target.
 paper_scale: >-
   The default uses the published 10,000 sites and 500,000 paths per time
   point across the published interval and noise sweep. It evaluates 51
