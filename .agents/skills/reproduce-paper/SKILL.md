@@ -159,7 +159,7 @@ out = args.out or Path(__file__).resolve().parent / "outputs"
 - Compare with the paper figure by figure, quantitatively where the paper gives numbers.
 - Put each output next to the paper's figure and check it against the panel list of step 2: labels, order, what each panel shows. Check the figure and panel descriptions in `meta.yaml` and `README.md` against the paper's captions. Then check that the overall look is close; fix what makes it read as a different figure, and state any large departure you keep on purpose. When the published figure is not available, say so in `description`.
 - When the result disagrees, find out why before changing anything. Do not tune parameters until the plot looks right; a disagreement that is understood and stated is an acceptable result.
-- Set `status` honestly and write every simplification and disagreement into `description`. `reproduced` also requires a design that reaches the paper's scale, stated in `paper_scale`.
+- Set `status` honestly to `reproduced` or `partial`, and write every simplification and disagreement into `description`. `reproduced` requires quantitative agreement and a design that reaches the paper's scale, stated in `paper_scale`. Use `partial` when a target is missing or disagrees, when only trends agree, or when there is an algorithm gap.
 - Add `verify.py` when there is an independent check worth keeping.
 
 ## 7. Check

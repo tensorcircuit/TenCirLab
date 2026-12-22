@@ -87,7 +87,7 @@ features:                  # upstream capabilities used, keys from taxonomy.yaml
   - "jit"
 components:                # tencirlab components imported by the code, by dotted name; checked by CI
   - "tencirlab.nqs"
-status: "reproduced"       # reproduced | partial | qualitative
+status: "reproduced"       # reproduced | partial
 scales:
   test: {device: cpu, runtime: "40 s"}
   default: {device: gpu, runtime: "35 min", memory: "8 GB"}
@@ -119,7 +119,7 @@ contributors: ["tensorcircuit-bot"]  # GitHub accounts that wrote the reproducti
 
 `scripts/check_meta.py` checks the taxonomy keys, component imports, output declarations, folder contents, reference declarations, file sizes, and line counts. Across the repository it checks that imports only go downward and that no tracked file contains a local home-directory path.
 
-- `status` is honest. `reproduced` means quantitative agreement on the targets at the declared scale and a design that meets [Paper Scale](#paper-scale). Use `partial` when a target is missing or disagrees, or when there is an algorithm gap. Use `qualitative` when the result supports only agreement in trends. GPU timing and the reference budget are independent of status.
+- `status` is honest and has two values. `reproduced` means quantitative agreement on the targets at the declared scale and a design that meets [Paper Scale](#paper-scale). Use `partial` when a target is missing or disagrees, when only trends agree, or when there is an algorithm gap. GPU timing and the reference budget are independent of status.
 - Single files in `outputs/` and `reference/` are at most 2 MiB (2,097,152 bytes). Prefer PNG or WebP for figures and compressed `.npz` or `.json` for data, so the weekly rerun can compare numbers.
 
 ## Size Budget

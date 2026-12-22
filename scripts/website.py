@@ -33,7 +33,6 @@ DOCUMENTS = {
 STATUS = {
     "reproduced": "Reproduced",
     "partial": "Partial",
-    "qualitative": "Qualitative",
 }
 FACETS = {
     "tags": "Topic",
