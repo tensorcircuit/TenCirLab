@@ -8,8 +8,8 @@ features: ["jit", "vmap", "scan"]
 components: ["tencirlab.clifford", "tencirlab.projected_ensembles", "tencirlab.scaling"]
 status: reproduced
 scales:
-  test: {device: cpu, runtime: "52 s", memory: "1183 MiB peak process RSS"}
-  default: {device: cpu, runtime: "969 s", memory: "2955 MiB peak process RSS"}
+  test: {device: cpu, runtime: "57 s", memory: "1143 MiB peak process RSS"}
+  default: {device: cpu, runtime: "983 s", memory: "2938 MiB peak process RSS"}
 card_title: "Figure 10 · Magic transition in projected Choi ensembles"
 summary: "The finite-size crossover sharpens as a larger share of the initial Choi rungs carries magic."
 setup: >-
@@ -32,9 +32,9 @@ description: >-
   on the same grid. The paper reports 0.60(1) and 0.8(1).
 paper_scale: >-
   The default retains the full published N and active-rung grids. The
-  synchronized sweep used 11.47 s at N=8 over nine fractions, 48.02 s at
-  N=10 over eleven fractions, and 245.94 s at N=12 over thirteen fractions.
-  All sizes took 445.75 s after compilation and warm-up, and the largest
+  synchronized sweep used 12.53 s at N=8 over nine fractions, 49.23 s at
+  N=10 over eleven fractions, and 248.52 s at N=12 over thirteen fractions.
+  All sizes took 454.27 s after compilation and warm-up, and the largest
   compiled point used 202.08 MiB of array storage. Batching four Cliffords
   keeps this workspace independent of the total draw count. For fixed shot
   count, expanding the unitary is proportional to the number of supported
