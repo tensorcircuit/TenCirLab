@@ -12,7 +12,13 @@ from tencirlab.excitation_propagation import (
     control_pairing,
     excitation_branch_deltas,
 )
-from tencirlab.fermion import slater_amplitude, slater_sample
+from tencirlab.fermion import (
+    anderson_lyapunov,
+    slater_amplitude,
+    slater_distance_to_vacuum,
+    slater_sample,
+    slater_vacuum_probability,
+)
 
 
 def test_slater_born_distribution():
@@ -40,6 +46,20 @@ def test_slater_born_distribution():
     np.testing.assert_array_equal(samples.sum(axis=1), 2)
     histogram = (samples[:, None] == states).all(axis=2).mean(axis=0)
     np.testing.assert_allclose(histogram, np.abs(expected) ** 2, atol=0.012)
+
+
+def test_slater_vacuum_probability():
+    orbitals = jnp.array([[0.5, 0.0], [0.0, 0.5], [0.0, 0.0]])
+    np.testing.assert_allclose(slater_vacuum_probability(orbitals), 0.5625)
+    np.testing.assert_allclose(slater_distance_to_vacuum(orbitals), 0.4375)
+
+
+def test_anderson_lyapunov_clean_chain():
+    energies = jnp.array([0.0, 1.0])
+    disorder = jnp.zeros((2, 64))
+    exponents = anderson_lyapunov(energies, disorder, 4.0)
+    np.testing.assert_allclose(exponents[:, 0], 0.0, atol=0.04)
+    assert np.all(np.isfinite(exponents))
 
 
 def _factor_matrix(labels, factor, control=False, minus=False):

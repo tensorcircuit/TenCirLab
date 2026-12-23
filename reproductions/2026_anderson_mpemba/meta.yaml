@@ -1,0 +1,43 @@
+title: "Exponential Pontus-Mpemba Acceleration from Spin-Selective Anderson Localization"
+arxiv_id: "2612.36939"
+url: "https://arxiv.org/abs/2612.36939"
+year: 2026
+authors:
+  - "Yefeng Song"
+  - "Junxiao Chen"
+  - "Xiangyu Yang"
+  - "Mingdi Xu"
+  - "Xiang-Ping Jiang"
+  - "Lei Pan"
+tags: [many-body-physics, open-quantum-system, classical-simulation]
+features: [fermionic-gaussian-state, jit, vmap, scan]
+components: [tencirlab.fermion]
+status: partial
+scales:
+  test: {device: cpu, runtime: "under 2 min"}
+  default: {device: cpu, runtime: "under 20 min", memory: "under 2 GB"}
+  paper: {device: gpu, runtime: "not run", memory: "not measured"}
+card_title: "Figure 2 · Anderson-localized Mpemba acceleration"
+summary: "Free-fermion escape curves show a controlled path overtaking direct relaxation and an exponential gain from localization."
+setup: >-
+  A half-filled far-end Slater cloud evolves in a one-dimensional chain with boundary loss.
+  The mobile spin is clean and the other spin has uniform disorder. The controlled path
+  exchanges the spin channels, holds for the clean cubic relaxation time, and exchanges them back.
+description: >-
+  Figures 2 and 4 are reproduced from the paper's limiting determinant and transfer-matrix
+  formulas. Figure 3 uses a finite-chain closed-Hamiltonian mode estimate for the direct
+  relaxation time, so its points show the scaling and are labelled partial rather than an
+  exact reproduction of the paper's non-Hermitian interval calculation. The sweep is treated
+  as an ideal spin exchange because its loss correction vanishes in the thermodynamic limit.
+paper_scale: >-
+  The paper uses 32 disorder realizations through L=128 and 32 additional realizations for
+  the end-spin panel through L=512. The default uses eight realizations through L=128 and
+  4096-site transfer products. Dense finite-chain mode estimates scale as O(L^3) per sample,
+  while the transfer calculation is streamed over energy and disorder products. Exact
+  time-dependent sweep propagation and end-to-end residue integration remain an algorithm gap.
+outputs:
+  - {target: "Figure 2(a,b) · Relaxation curves", path: outputs/figure2.png}
+  - {target: "Figure 3(a–c) · Gain and relaxation scaling", path: outputs/figure3.png}
+  - {target: "Figure 4(a,b) · Lyapunov exponent and end-spin scaling", path: outputs/figure4.png}
+  - {target: "Numerical observables", path: outputs/observables.npz}
+contributors: ["tensorcircuit-bot"]
