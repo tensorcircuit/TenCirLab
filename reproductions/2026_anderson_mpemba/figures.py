@@ -1,123 +1,126 @@
-"""Plot the relaxation, gain, and localization panels from the paper."""
+"""Plot the relaxation, gain proxy, and Lyapunov exponent."""
 
 import matplotlib.pyplot as plt
 import numpy as np
 
+BLUE = "#1261a0"
+ORANGE = "#d9542b"
+INK = "#233d5a"
 STYLE = {
     "font.family": "serif",
     "mathtext.fontset": "cm",
     "font.size": 10,
     "axes.linewidth": 1.2,
-    "xtick.major.width": 1.0,
-    "ytick.major.width": 1.0,
+    "xtick.direction": "in",
+    "ytick.direction": "in",
+    "xtick.top": True,
+    "ytick.right": True,
 }
 
 
 def plot(out, data):
     with plt.rc_context(STYLE):
         relaxation(data, out / "figure2.png")
-        scaling(data, out / "figure3.png")
-        localization(data, out / "figure4.png")
+        scaling(data, out / "figure3a.png")
+        localization(data, out / "figure4a.png")
 
 
 def relaxation(data, path):
-    figure, axes = plt.subplots(1, 2, figsize=(8.2, 3.25), constrained_layout=True)
-    for axis, direct, controlled, title in (
-        (
-            axes[0],
-            data["disordered_direct"],
-            data["disordered_controlled"],
-            "Spin-selective disorder",
-        ),
-        (axes[1], data["clean"], data["clean"], "Clean chain"),
-    ):
-        x = data["time_ratio"]
-        axis.semilogy(
-            x,
-            direct,
-            color="#1261a0",
-            marker="o",
-            markevery=18,
-            ms=3,
-            lw=1.2,
-            label="Direct",
-        )
-        axis.semilogy(
-            x,
-            controlled,
-            color="#d9542b",
-            marker="s",
-            markevery=18,
-            ms=3,
-            lw=1.2,
-            label="Two sweeps",
-        )
-        axis.axvline(1, color="#233d5a", ls=":", lw=1.0)
-        axis.axhline(1e-4, color="#233d5a", ls="--", lw=0.8)
-        axis.set_xlim(0, 2.35 if axis is axes[0] else 1.25)
-        axis.set_ylim(3e-5, 1.1)
-        axis.set_xlabel(r"Time $t/\tau$")
+    figure, axes = plt.subplots(
+        1, 2, figsize=(8.2, 3.05), width_ratios=(1.54, 1), layout="constrained"
+    )
+    curves = data["curves"]
+    panels = (
+        (axes[0], curves[:, :2].T, data["finite"], "(a)  Spin-selective disorder", 2.3),
+        (axes[1], (curves[:, 2],) * 2, data["clean"], "(b)  Clean chain", 1.23),
+    )
+    for axis, limits, finite, title, stop in panels:
+        for i, (limit, points, color, marker, label) in enumerate(
+            zip(limits, finite, (BLUE, ORANGE), ("o", "s"), ("Direct", "Two sweeps"))
+        ):
+            axis.semilogy(data["times"], limit, color=color, lw=1.5)
+            # Alternate the overlapping markers in the clean panel.
+            select = slice(i, None, 2) if axis is axes[1] else slice(None)
+            axis.semilogy(
+                data["markers"][select],
+                points[select],
+                ls="none",
+                marker=marker,
+                ms=3.1,
+                mfc="white",
+                mec=color,
+                label=label,
+            )
+        axis.axvline(1, color=INK, ls=":", lw=1)
+        axis.axhline(1e-4, color=INK, ls="--", lw=0.8)
+        axis.set(xlim=(0, stop), ylim=(3e-5, 1.4), xlabel=r"Time $t/\tau$")
         axis.set_title(title, loc="left", fontsize=11)
     axes[0].set_ylabel(r"Distance to vacuum $D$")
-    axes[0].legend(frameon=False, loc="lower left")
-    axes[0].text(
-        0.58,
-        0.015,
-        "Release",
-        transform=axes[0].transAxes,
-        rotation=90,
-        color="#233d5a",
+    axes[0].legend(
+        title=f"$L={data['length']}$",
+        loc="lower left",
+        bbox_to_anchor=(0.05, 0.12),
+        frameon=False,
     )
-    axes[1].text(0.62, 0.74, r"$D_d=D_p$", transform=axes[1].transAxes, color="#087f5b")
+    axes[0].annotate(
+        rf"$t_\times/\tau={data['crossing']:.3f}$",
+        (data["crossing"], 0.1),
+        (1.55, 0.27),
+        arrowprops={"arrowstyle": "->", "lw": 0.8},
+        color=INK,
+    )
+    axes[0].annotate(
+        rf"$T_p/\tau={data['completion']:.3f}$",
+        (data["completion"], 1e-4),
+        (1.42, 5e-4),
+        arrowprops={"arrowstyle": "->", "lw": 0.8, "color": ORANGE},
+        color=ORANGE,
+    )
+    axes[0].text(1.02, 2.1e-4, "Release", rotation=90, color=INK)
+    axes[1].text(0.59, 0.75, r"$D_d=D_p$", transform=axes[1].transAxes, color="#007c73")
     figure.savefig(path, dpi=180)
     plt.close(figure)
 
 
 def scaling(data, path):
-    figure, axes = plt.subplots(2, 2, figsize=(8.2, 5.6), constrained_layout=True)
-    sizes = data["sizes"]
-    axes[0, 0].plot(
-        sizes, np.median(data["log_gains"], axis=1) / np.log(10), "o-", color="#123f68"
+    figure, ax = plt.subplots(figsize=(4.4, 3.5), layout="constrained")
+    sizes, gain, secondary = (data[name] for name in ("sizes", "gain", "secondary"))
+    main = ~secondary
+    ax.scatter(
+        sizes[main], gain[main], s=7, color=BLUE, alpha=0.65, label="Main sample"
     )
-    axes[0, 0].scatter(
-        np.repeat(sizes, data["log_gains"].shape[1]),
-        data["log_gains"].ravel() / np.log(10),
-        s=5,
-        color="#4c8fca",
-        alpha=0.65,
+    ax.scatter(
+        sizes[secondary],
+        gain[secondary],
+        s=18,
+        color=ORANGE,
+        marker="_",
+        label="New sequences",
     )
-    axes[0, 0].set_xlabel("Chain length $L$")
-    axes[0, 0].set_ylabel(r"Logarithmic gain $\log_{10} S_L$")
-    axes[0, 0].set_title("(a)", loc="left")
-    axes[0, 1].plot(sizes, data["scaled_crossing"], "o-", color="#007c73", ms=4)
-    axes[0, 1].axhline(data["scaled_crossing"][-1], color="#233d5a", ls="--", lw=0.8)
-    axes[0, 1].set_ylabel(r"$t_\times/M^3$")
-    axes[0, 1].set_title("(b)", loc="left")
-    axes[1, 1].plot(sizes, data["scaled_completion"], "s-", color="#d9542b", ms=4)
-    axes[1, 1].axhline(data["scaled_completion"][-1], color="#233d5a", ls="--", lw=0.8)
-    axes[1, 1].set_xlabel("Chain length $L$")
-    axes[1, 1].set_ylabel(r"$T_p/M^3$")
-    axes[1, 1].set_title("(c)", loc="left")
-    axes[1, 0].axis("off")
+    lengths = np.unique(sizes)
+    median = [np.median(gain[main & (sizes == length)]) for length in lengths]
+    ax.plot(lengths, median, "o-", color=INK, mfc="white", ms=3.3, label="Main median")
+    ax.set_xlabel(r"Chain length $L$")
+    ax.set_ylabel(r"Estimated logarithmic gain $\log_{10} S_L$")
+    ax.set_title("(a)  Closed-chain single-mode estimate", loc="left", fontsize=11)
+    ax.legend(loc="upper left", frameon=False)
     figure.savefig(path, dpi=180)
     plt.close(figure)
 
 
 def localization(data, path):
-    figure, axes = plt.subplots(2, 1, figsize=(4.4, 6.0), constrained_layout=True)
-    axes[0].plot(data["energies"], data["gamma_curve"], color="#175ea8", lw=1.8)
-    axes[0].set_xlabel("Energy $E$")
-    axes[0].set_ylabel(r"$\gamma(E)$")
-    axes[0].set_title("(a)", loc="left")
-    sizes = data["sizes"]
-    factor = 4 * np.pi**2 * 0.5 / 1.25
-    value = 2 * np.median(data["gamma_min_samples"]) / factor
-    axes[1].plot(
-        sizes, np.full_like(sizes, value, dtype=float), "s-", color="#6d3c7d", ms=4
-    )
-    axes[1].axhline(value, color="#233d5a", ls="--", lw=0.8)
-    axes[1].set_xlabel("Chain length $L$")
-    axes[1].set_ylabel(r"$T_d/L^4$")
-    axes[1].set_title(r"(b)  $q=\epsilon$", loc="left")
+    figure, ax = plt.subplots(figsize=(4.4, 2.8), layout="constrained")
+    energies, gamma = data["energies"], data["gamma"]
+    ax.plot(energies, gamma, color=BLUE, lw=1.6)
+    for i, label, x in ((gamma.argmin(), "min", 1), (gamma.argmax(), "max", 4.4)):
+        ax.annotate(
+            rf"$\gamma_{{\rm {label}}}$",
+            (energies[i], gamma[i]),
+            (x, gamma[i] + (0.2 if label == "min" else -0.13)),
+            arrowprops={"arrowstyle": "->", "lw": 0.75},
+            color=INK,
+        )
+    ax.set(xlabel=r"Energy $E$", ylabel=r"$\gamma(E)$")
+    ax.set_title("(a)", loc="left", fontsize=11)
     figure.savefig(path, dpi=180)
     plt.close(figure)

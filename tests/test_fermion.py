@@ -55,11 +55,16 @@ def test_slater_vacuum_probability():
 
 
 def test_anderson_lyapunov_clean_chain():
-    energies = jnp.array([0.0, 1.0])
-    disorder = jnp.zeros((2, 64))
+    energies = jnp.array([0.0, 1.0, 3.0])
+    disorder = jnp.zeros((64, 2))
     exponents = anderson_lyapunov(energies, disorder, 4.0)
-    np.testing.assert_allclose(exponents[:, 0], 0.0, atol=0.04)
-    assert np.all(np.isfinite(exponents))
+    initial = np.array([1.0, 0.0])
+    expected = [
+        np.log(np.linalg.norm(np.linalg.matrix_power([[e, -1], [1, 0]], 64) @ initial))
+        / 64
+        for e in (0.0, 1.0, 3.0)
+    ]
+    np.testing.assert_allclose(exponents, np.tile(expected, (2, 1)), atol=1e-6)
 
 
 def _factor_matrix(labels, factor, control=False, minus=False):

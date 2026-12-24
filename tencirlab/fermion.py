@@ -44,7 +44,8 @@ def slater_sample(orbitals: jax.Array, key: jax.Array) -> jax.Array:
 
 
 def slater_vacuum_probability(orbitals: jax.Array) -> jax.Array:
-    """Return the probability that a lossy Slater state has emptied.
+    """
+    Return the probability that a lossy Slater state has emptied.
 
     ``orbitals`` contains the evolved occupied orbitals as columns.  Linear
     loss makes the one-body covariance ``X X†`` and the vacuum probability is
@@ -60,41 +61,26 @@ def slater_distance_to_vacuum(orbitals: jax.Array) -> jax.Array:
     return 1.0 - slater_vacuum_probability(orbitals)
 
 
+@jax.jit
 def anderson_lyapunov(
     energies: jax.Array, disorder: jax.Array, strength: float
 ) -> jax.Array:
-    """Estimate amplitude Lyapunov exponents by normalized transfer products.
+    """
+    Estimate amplitude Lyapunov exponents by normalized transfer products.
 
     ``energies`` has shape ``(n_energy,)`` and ``disorder`` has shape
-    ``(n_samples, n_sites)``.  The transfer matrix at site ``j`` is
-    ``[[E - strength * eta_j, -1], [1, 0]]``.  The returned array has shape
-    ``(n_samples, n_energy)`` and uses the logarithm of the norm accumulated
-    at every step, which avoids overflow for long products.
+    ``(n_sites, n_samples)``. The transfer matrix at site j maps (x,y) to
+    ((E - strength * eta_j) * x - y, x). Return the mean log growth per
+    site with shape ``(n_samples, n_energy)``.
     """
-    energies = jnp.asarray(energies)
-    disorder = jnp.asarray(disorder)
+    shape = (disorder.shape[1], energies.size)
+    initial = jnp.broadcast_to(jnp.array([1, 0, 0], energies.dtype), (*shape, 3))
 
-    def one_sample(eta):
-        def step(vector, value):
-            transfer = jnp.stack(
-                (
-                    jnp.stack(
-                        (energies - strength * value, -jnp.ones_like(energies)), axis=-1
-                    ),
-                    jnp.stack(
-                        (jnp.ones_like(energies), jnp.zeros_like(energies)), axis=-1
-                    ),
-                ),
-                axis=-2,
-            )
-            updated = jnp.einsum("eij,ej->ei", transfer, vector)
-            norm = jnp.linalg.norm(updated, axis=-1)
-            return updated / norm[:, None], jnp.log(norm)
+    def step(carry, site):
+        x, y, total = jnp.moveaxis(carry, -1, 0)
+        updated = (energies - strength * site[:, None]) * x - y
+        norm = jnp.hypot(updated, x)
+        return jnp.stack((updated / norm, x / norm, total + jnp.log(norm)), -1), None
 
-        initial = jnp.tile(
-            jnp.array([1.0, 0.0], dtype=energies.dtype), (energies.size, 1)
-        )
-        _, logs = jax.lax.scan(step, initial, eta)
-        return logs.sum(axis=0) / eta.size
-
-    return jax.vmap(one_sample)(disorder)
+    result, _ = jax.lax.scan(step, initial, disorder)
+    return result[..., 2] / disorder.shape[0]
