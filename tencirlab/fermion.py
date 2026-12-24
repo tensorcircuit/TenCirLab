@@ -41,3 +41,46 @@ def slater_sample(orbitals: jax.Array, key: jax.Array) -> jax.Array:
 
     _, s = jax.lax.scan(measure, orbitals @ orbitals.conj().T, jnp.arange(size))
     return s
+
+
+def slater_vacuum_probability(orbitals: jax.Array) -> jax.Array:
+    """
+    Return the probability that a lossy Slater state has emptied.
+
+    ``orbitals`` contains the evolved occupied orbitals as columns.  Linear
+    loss makes the one-body covariance ``X X†`` and the vacuum probability is
+    ``det(I - X† X)``.  This is the Gram-determinant formula for free-fermion
+    loss channels.
+    """
+    gram = orbitals.conj().T @ orbitals
+    return jnp.linalg.det(jnp.eye(gram.shape[0], dtype=gram.dtype) - gram).real
+
+
+def slater_distance_to_vacuum(orbitals: jax.Array) -> jax.Array:
+    """Return ``1 - Pr(vacuum)`` for evolved occupied Slater orbitals."""
+    return 1.0 - slater_vacuum_probability(orbitals)
+
+
+@jax.jit
+def anderson_lyapunov(
+    energies: jax.Array, disorder: jax.Array, strength: float
+) -> jax.Array:
+    """
+    Estimate amplitude Lyapunov exponents by normalized transfer products.
+
+    ``energies`` has shape ``(n_energy,)`` and ``disorder`` has shape
+    ``(n_sites, n_samples)``. The transfer matrix at site j maps (x,y) to
+    ((E - strength * eta_j) * x - y, x). Return the mean log growth per
+    site with shape ``(n_samples, n_energy)``.
+    """
+    shape = (disorder.shape[1], energies.size)
+    initial = jnp.broadcast_to(jnp.array([1, 0, 0], energies.dtype), (*shape, 3))
+
+    def step(carry, site):
+        x, y, total = jnp.moveaxis(carry, -1, 0)
+        updated = (energies - strength * site[:, None]) * x - y
+        norm = jnp.hypot(updated, x)
+        return jnp.stack((updated / norm, x / norm, total + jnp.log(norm)), -1), None
+
+    result, _ = jax.lax.scan(step, initial, disorder)
+    return result[..., 2] / disorder.shape[0]

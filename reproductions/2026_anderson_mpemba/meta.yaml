@@ -1,0 +1,55 @@
+title: "Exponential Pontus-Mpemba Acceleration from Spin-Selective Anderson Localization"
+arxiv_id: "2612.36939"
+url: "https://arxiv.org/abs/2612.36939"
+year: 2026
+authors:
+  - "Yefeng Song"
+  - "Junxiao Chen"
+  - "Xiangyu Yang"
+  - "Mingdi Xu"
+  - "Xiang-Ping Jiang"
+  - "Lei Pan"
+tags: [many-body-physics, open-quantum-system, classical-simulation]
+features: [jit, vmap, scan]
+components: [tencirlab.fermion]
+status: partial
+scales:
+  test: {device: cpu, runtime: "2.0 s", memory: "332 MiB peak RSS"}
+  default: {device: cpu, runtime: "2.9 s", memory: "379 MiB peak RSS"}
+  paper: {device: cpu, runtime: "7.4 s", memory: "359 MiB peak RSS"}
+card_title: "Figure 2 · Anderson-localized Mpemba acceleration"
+summary: "A spin-selective loss protocol overtakes direct relaxation after releasing a cloud trapped by Anderson localization."
+setup: >-
+  A half-filled far-end Slater cloud evolves in an open chain with loss at site 1.
+  Spin up sees uniform random on-site disorder and spin down is mobile.
+  The two finite spin sweeps use adaptive eighth-order Runge–Kutta integration.
+  A static lossy propagator evolves the occupied orbitals during the hold and
+  after release, and their Gram determinant gives the probability of an empty chain.
+description: >-
+  Figure 2(a,b) uses the published length 32 and disorder seed 20000 for the open
+  symbols and 64 modes per band edge for the limiting curves. The limiting
+  crossing and completion ratios are 1.25474 and 2.09521. Figure 3(a) uses a
+  closed-chain single-mode estimate with boundary weights recovered by a
+  tridiagonal recurrence, ensemble weight p=0.1 and the limiting controlled time.
+  At length 128 its median log10 gain is 117.263 versus 117.27 in the paper.
+  Figure 4(a) estimates the Lyapunov exponents by streaming the log growth of
+  transfer products. The paper-grid result gives extrema 0.5295 and 1.6609.
+  The status is partial because Figure 3(a) uses approximate times and the
+  finite-chain medians in Figures 3(b,c) and 4(b) remain open in issue #163.
+paper_scale: >-
+  The default uses eight transfer products of 4,096 sites at 121 energies.
+  The paper scale uses 32 products of 65,536 sites at 301 energies and all 344
+  gain-proxy samples from the paper. At eight products and 121 energies, warm
+  CPU times were 3.7 ms and 29.8 ms for 512 and 4,096 sites, with 45 KiB of XLA
+  temporary memory in each case excluding inputs and outputs. The full grid
+  measured 4.66 s, 16.0 MiB of inputs and 452 KiB of temporaries.
+  The gain proxy takes 0.09 ms at length 32 and 1.95 ms at length 128 per sample.
+  Finite-sweep trajectories with 24 readouts took 0.50 s and 5.7 s at those two
+  lengths including compilation. Exact direct-time intervals and the 448
+  last-site threshold solves up to length 512 remain outside the implemented scope.
+outputs:
+  - {target: "Figure 2(a,b) · Relaxation curves", path: outputs/figure2.png}
+  - {target: "Figure 3(a) · Single-mode estimate of the gain", path: outputs/figure3a.png}
+  - {target: "Figure 4(a) · Lyapunov exponent", path: outputs/figure4a.png}
+  - {target: "Numerical observables", path: outputs/observables.npz}
+contributors: ["tensorcircuit-bot"]
