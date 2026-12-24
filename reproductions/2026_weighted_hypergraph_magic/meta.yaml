@@ -1,0 +1,43 @@
+title: "An Efficient Classical Algorithm for Computing Magic in Weighted Hypergraph States, with Applications to T-Count Estimation"
+arxiv_id: "2612.38655"
+url: "https://arxiv.org/abs/2612.38655"
+year: 2026
+authors: ["Fansen Candra Funata", "William E. Salazar", "Kwek Leong Chuan"]
+tags: ["classical-simulation", "quantum-algorithm"]
+features: ["jit"]
+components: ["tencirlab.magic"]
+status: reproduced
+scales:
+  test: {device: cpu, runtime: "1.9 s", memory: "438 MiB peak process RSS"}
+  default: {device: cpu, runtime: "13.6 s", memory: "4.04 MiB compiled arrays at n=20"}
+card_title: "Figure 5 · Peak magic in weighted hypergraph states"
+summary: "The best sampled magic per qubit falls below 0.5 bits at fourteen qubits on the published size grid."
+setup: >-
+  Represent complete weighted hypergraph states in the Dicke basis. Contract
+  signed binomial tables for each Pauli count class and evaluate the second
+  stabilizer Rényi entropy over an evenly spaced phase grid.
+description: >-
+  Figure 5(a) shows the sampled entropy maximum for every qubit count n and
+  hyperedge size k, with the maximizing k marked at each n. Figure 5(b) shows
+  the best sampled maximum per qubit. This reproduces the full phase grid
+  and agrees with all 19 maximizing k values. The largest deviation from
+  the digitized curve is 0.00029 bits per qubit. The implementation groups
+  Hamming weights on the flipped and unflipped subsets of each Pauli
+  representative to compute the same expectations as the paper.
+paper_scale: >-
+  The default scale evaluates all 57,000 states (2 <= k <= n <= 20 and 300
+  phases). The synchronized CPU sweep took 4.88 s after compilation and
+  warm-up. The n=20 row took 1.03 s and used 4.04 MiB of compiled array
+  storage with batches of 12 phases. Padded batched matrix products require
+  O(n^4) arithmetic and O(n^3) workspace per state. The paper does not report
+  a runtime for this sweep.
+outputs:
+  - {target: "Figure 5(a–b) · Sampled peak magic and best peak per qubit", path: outputs/figure5.png}
+  - {target: "Figure 5 sampled peak entropies by qubit count and uniformity", path: outputs/figure5.npz}
+references:
+  - path: reference/figure5.csv
+    source: >-
+      Funata et al., https://arxiv.org/html/2612.38655v1#S4.F5, Figure 5.
+      The maximizing k is read from the outlined cells in (a). The centers
+      of the 19 markers in (b) are calibrated against the y-axis grid.
+contributors: ["tensorcircuit-bot"]

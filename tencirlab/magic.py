@@ -1,7 +1,8 @@
-"""Exact robustness of magic from stabilizer-polytope dual constraints."""
+"""Stabilizer Rényi entropy and robustness of magic."""
 
 from functools import lru_cache, partial
 from itertools import combinations
+from math import comb, sqrt
 
 import highspy
 import jax
@@ -12,6 +13,60 @@ from scipy.optimize import linprog
 from stim import PauliString, Tableau  # pylint: disable=no-name-in-module
 
 from tencirlab.iqp import walsh
+
+
+@lru_cache(maxsize=None)
+def _symmetric_pauli_tables(n):
+    # Row s contains coefficients of (1 - x)**s (1 + x)**(m - s).
+    signed = np.zeros((n + 1, n + 1, n + 1))
+    multiplicities = np.zeros_like(signed)
+    for m in range(n + 1):
+        for s in range(m + 1):
+            for w in range(m + 1):
+                signed[m, s, w] = sum(
+                    (-1) ** j * comb(s, j) * comb(m - s, w - j)
+                    for j in range(max(0, w - m + s), min(w, s) + 1)
+                )
+        # Indices count X+Y, Y, and Z. The leftover sites carry I.
+        for y in range(m + 1):
+            for z in range(n - m + 1):
+                multiplicities[m, y, z] = (
+                    comb(n, m) * comb(m, y) * comb(n - m, z) / 2**n
+                )
+    scales = np.array([sqrt(comb(n, w)) for w in range(n + 1)])
+    return signed, multiplicities, scales
+
+
+@partial(jax.jit, static_argnames=("alpha",))
+def symmetric_stabilizer_renyi_entropy(
+    dicke_coefficients: jax.Array, alpha: int = 2
+) -> jax.Array:
+    """
+    Return stabilizer Rényi entropy in bits for a symmetric pure qubit state.
+
+    The input is the length n+1 vector of normalized Dicke-basis coefficients
+    in ascending Hamming weight. The Rényi order is an integer at least two.
+    As in arXiv:2612.38655, one expectation per Pauli count class suffices.
+    For a class with m flipped sites, contract over weights on the flipped
+    and unflipped subsets separately, in O(n**4) time and O(n**3) space.
+    """
+    n = dicke_coefficients.size - 1
+    signed, multiplicities, scales = _symmetric_pauli_tables(n)
+    real_dtype = dicke_coefficients.real.dtype
+    signed = jnp.asarray(signed, dtype=real_dtype)
+    multiplicities = jnp.asarray(multiplicities, dtype=real_dtype)
+    amplitudes = dicke_coefficients / jnp.asarray(scales, dtype=real_dtype)
+
+    flipped = jnp.arange(n + 1)[:, None, None]
+    before = jnp.arange(n + 1)[None, :, None]
+    unflipped = jnp.arange(n + 1)[None, None, :]
+    left = jnp.take(amplitudes, before + unflipped, mode="clip")
+    right = jnp.take(amplitudes, flipped - before + unflipped, mode="clip")
+    # Zero padding in the signed tables selects weights in the physical range.
+    # The factor i**Y drops out when taking the absolute value.
+    paulis = signed @ (left * right.conj()) @ signed[::-1].swapaxes(-1, -2)
+    moment = jnp.sum(multiplicities * jnp.abs(paulis) ** (2 * alpha))
+    return jnp.log2(moment) / (1 - alpha)
 
 
 def _subset_masks(member, generators):

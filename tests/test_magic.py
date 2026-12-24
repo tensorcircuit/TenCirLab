@@ -1,13 +1,16 @@
 """Robustness of stabilizer extensions and independently solved mixed states."""
 
 from functools import reduce
+from math import comb
+
+import jax.numpy as jnp
 import numpy as np
 from scipy import sparse
 from scipy.optimize import linprog
 from stim import PauliString, Tableau  # pylint: disable=no-name-in-module
 import tensorcircuit as tc
 
-from tencirlab.magic import RobustnessSolver
+from tencirlab.magic import RobustnessSolver, symmetric_stabilizer_renyi_entropy
 
 
 def clifford_orbit_atoms(n):
@@ -53,6 +56,21 @@ def clifford_orbit_atoms(n):
         ),
         shape=(d * d, len(seen)),
     )
+
+
+def test_symmetric_entropy_against_full_statevector():
+    n = 5
+    rng = np.random.default_rng(503)
+    dicke = rng.normal(size=n + 1) + 1j * rng.normal(size=n + 1)
+    dicke /= np.linalg.norm(dicke)
+    weights = np.array([i.bit_count() for i in range(2**n)])
+    dense = dicke[weights] / np.sqrt([comb(n, w) for w in weights])
+    with tc.runtime_backend("jax"), tc.runtime_dtype("complex128"):
+        np.testing.assert_allclose(
+            symmetric_stabilizer_renyi_entropy(jnp.asarray(dicke)),
+            tc.quantum.stabilizer_renyi_entropy(dense),
+            atol=1e-12,
+        )
 
 
 def test_two_magic_qubits():
