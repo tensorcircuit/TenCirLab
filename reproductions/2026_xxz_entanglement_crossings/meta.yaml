@@ -10,8 +10,8 @@ features: [jit, vmap, pauli-operator]
 components: [tencirlab.level_crossings]
 status: reproduced
 scales:
-  test: {device: cpu, runtime: "10 s", memory: "567 MiB peak RSS"}
-  default: {device: cpu, runtime: "120 s", memory: "1304 MiB peak RSS"}
+  test: {device: cpu, runtime: "19 s", memory: "615 MiB peak RSS"}
+  default: {device: cpu, runtime: "121 s", memory: "1274 MiB peak RSS"}
 card_title: "Figure 1(d) · Entanglement-spectrum gap opening"
 summary: >-
   A moving entanglement-spectrum gap reveals the number of charge transfers
@@ -24,8 +24,10 @@ setup: >-
   grids. The gap scan follows the same adjacent ranks at each strength.
 description: >-
   Figure 1(d) shows six median minimum-gap traces from the 10-spin XXZ chain,
-  including the parity-protected control at the display floor. The reference
-  counts are 179, 65, and 5 for charge differences one, two, and three.
+  including the parity-protected control at the display floor. The paper's
+  protected trace sits slightly above the floor at about 5–6 × 10⁻¹², also
+  below the 10⁻⁹ fitting threshold. The reference counts are 179, 65,
+  and 5 for charge differences one, two, and three.
   Table S1's finite event-wise median exponents agree within 0.0042. Disorder
   uses NumPy's default generator with the paper's seeds, and the gap windows
   use nine-point refinements. Figure 1(a–c), Figures 2–3, and the size scan

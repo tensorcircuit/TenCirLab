@@ -14,7 +14,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import tensorcircuit as tc
-from tencirpauli import PauliOperator
+from tencirpauli import PauliOperator, U1Sector
 
 from figures import plot_gaps
 from tencirlab._reproduction_io import add_output_argument, output_directory
@@ -51,7 +51,21 @@ def xxz(fields):
     zeeman = [
         local_term(length, site, "Z", value / 2) for site, value in enumerate(fields)
     ]
-    return dense(bonds + zeeman)
+    return PauliOperator.from_strings(bonds + zeeman)
+
+
+def restricted_xxz(fields, down):
+    """Construct the XXZ matrix directly in the ascending fixed-charge basis."""
+    sector = U1Sector(len(fields), down)
+    basis = sector.basis_words_packed()[:, 0]
+    restricted = xxz(fields).restrict_charge(sector)
+    return basis, jnp.asarray(restricted.dense().real)
+
+
+def modular_basis(length, modulus):
+    """Join the magnetization sectors in the initial state's residue class."""
+    counts = range((length // 2) % modulus, length + 1, modulus)
+    return np.sort(np.concatenate([tc.quantum.u1_inds(length, n) for n in counts]))
 
 
 def breaking_terms(length):
@@ -70,8 +84,8 @@ def breaking_terms(length):
 
 def half_preparations(fields, down):
     """The f=0.5 and f=0.25 energy ranks in one half-chain sector."""
-    indices = tc.quantum.u1_inds(len(fields), down)
-    _, eigenvectors = jnp.linalg.eigh(xxz(fields)[jnp.ix_(indices, indices)])
+    indices, hamiltonian = restricted_xxz(fields, down)
+    _, eigenvectors = jnp.linalg.eigh(hamiltonian)
     ranks = jnp.asarray([int(f * (len(indices) - 1)) for f in (0.5, 0.25)])
     return jnp.zeros((1 << len(fields), 2)).at[indices].set(eigenvectors[:, ranks])
 
@@ -186,26 +200,23 @@ def broken_gaps(events, evolution):
 def run_disorder(length, seed, times, spacing, breaking):
     """Get events and collect their gaps for all four perturbations."""
     fields = 3 + np.random.default_rng(seed).uniform(-1, 1, size=length)
-    base = xxz(fields)
     states = initial_states(fields)
     half = length // 2
     charges = jax.lax.population_count(jnp.arange(1 << half, dtype=jnp.uint32))
-    sector = jnp.asarray(tc.quantum.u1_inds(length, half))
-    energies, vectors, initial = spectral_preparation(
-        base[jnp.ix_(sector, sector)], states[:, sector]
-    )
+    sector, conserved = restricted_xxz(fields, half)
+    energies, vectors, initial = spectral_preparation(conserved, states[:, sector])
     events = [
         reference_events(times, (energies, vectors, coeff, sector, charges), spacing)
         for coeff in initial
     ]
     all_indices = jnp.arange(1 << length)
-    parity = np.concatenate(
-        [tc.quantum.u1_inds(length, n) for n in range(half % 2, length + 1, 2)]
+    bases = (
+        all_indices,
+        modular_basis(length, 2),
+        modular_basis(length, 3),
+        all_indices,
     )
-    mod_three = np.concatenate(
-        [tc.quantum.u1_inds(length, n) for n in range(half % 3, length + 1, 3)]
-    )
-    bases = (all_indices, parity, mod_three, all_indices)
+    base = jnp.asarray(xxz(fields).dense().real)
     gaps = [[[] for _ in breaking] for _ in events]
     for op, (perturbation, basis) in enumerate(zip(breaking, bases)):
         restricted = base[jnp.ix_(basis, basis)]
