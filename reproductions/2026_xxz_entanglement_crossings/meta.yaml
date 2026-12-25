@@ -1,0 +1,45 @@
+title: "Symmetry Spectroscopy from Dynamical Entanglement-Spectrum Crossings"
+arxiv_id: "2612.40495v1"
+url: "https://arxiv.org/abs/2612.40495v1"
+year: 2026
+authors:
+  - "Yu-Qin Chen"
+  - "Xiaoting Wang"
+tags: [many-body-physics, entanglement, classical-simulation]
+features: [jit, vmap, pauli-operator]
+components: [tencirlab.level_crossings]
+status: reproduced
+scales:
+  test: {device: cpu, runtime: "10 s", memory: "567 MiB peak RSS"}
+  default: {device: cpu, runtime: "120 s", memory: "1304 MiB peak RSS"}
+card_title: "Figure 1(d) · Entanglement-spectrum gap opening"
+summary: >-
+  A moving entanglement-spectrum gap reveals the number of charge transfers
+  needed to connect its two branches.
+setup: >-
+  Two half-chain eigenstate products per disorder sample evolve under the
+  disordered open XXZ Hamiltonian and its four cut perturbations. Exact
+  eigensystems provide real-time states. Adjacent Schmidt-weight crossings
+  are identified by eigenvector exchange and refined on successive time
+  grids. The gap scan follows the same adjacent ranks at each strength.
+description: >-
+  Figure 1(d) shows six median minimum-gap traces from the 10-spin XXZ chain,
+  including the parity-protected control at the display floor. The reference
+  counts are 179, 65, and 5 for charge differences one, two, and three.
+  Table S1's finite event-wise median exponents agree within 0.0042. Disorder
+  uses NumPy's default generator with the paper's seeds, and the gap windows
+  use nine-point refinements. Figure 1(a–c), Figures 2–3, and the size scan
+  in Figure S1 are outside the target.
+paper_scale: >-
+  The default covers the target's full 10-spin scale, eight preparations,
+  4,001 coarse times, and four breaking strengths. At 8 and 10 spins on CPU,
+  warm full-Hilbert-space diagonalizations took 5.1 and 120.5 ms, the 4,001-point
+  conserved-sector spectral grids took 94.7 and 399.1 ms per preparation,
+  and the full-space refinement batches of 16 events took 85.4 and 415.7 ms.
+  At 10 spins, compiled temporaries for these three kernels were 8.0, 20.4,
+  and 6.8 MiB, respectively. The coarse grid retains 17.9 MiB of leading
+  eigenpairs. The paper does not report hardware or runtime for the target.
+outputs:
+  - {target: "Figure 1(d) · Median minimum Schmidt-weight gap", path: outputs/figure1d.png}
+  - {target: "Table S1 exponents and event-level gap data", path: outputs/observables.npz}
+contributors: ["tensorcircuit-bot"]
