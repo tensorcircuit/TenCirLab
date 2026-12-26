@@ -83,6 +83,20 @@ The table gives median signed Gaussian transfers per second on one A800 80 GB (J
 
 The full benchmark took 63.32 s, including compilation (1.06–1.60 s per shape) and 960 transfers. The JAX allocator high-water mark was 40.63 MiB, with 24.19 MiB of temporary storage reported by XLA for the largest compiled shape. Increasing the batch from 8 to 32 at $d=128$ raised throughput by 3.52–3.54 times. Attributing the gain to launch or arithmetic costs would require kernel-level profiling. Applying the measured batch-32 rates to the 44 and 31 published fields in the two QR groups (200,000 records per field) gives about 216 A800 hours for the $d=128$ transfers alone. Batch 8 gives about 764 hours. Prior sampling, bond generation, reductions, fits and other sizes are additional work.
 
+### QR kernel attribution and full counts
+
+Run `python scripts/profile_ising.py --trace new_trace_dir` with one visible accelerator and GPU profiling enabled. Omit `--trace` for timings only. The driver uses the same signed strip transfer on paired critical-prior inputs. At each width and batch it warms the compiled executable, takes two synchronized measurements on resident couplings and traces one additional batch separately. The QR interval is shared by all records in a batch. A strip performs $\lfloor(d-2)/w\rfloor$ orthogonalizations of a $2(d+1)\times(d+1)$ frame per record.
+
+The raw XProf timeline and compressed Perfetto trace retain the kernel names, launches and annotated calls. The summary intersects GPU events with each synchronized host interval and takes their union so overlapping streams count once. The QR-labelled subset is a lower bound on attributed work. A zero GPU coverage or missing labels cannot establish a bottleneck. Inspect the runtime and stream tracks for launch gaps, copies and synchronization before assigning the unoccupied time. Even a busy stream alone cannot establish arithmetic saturation.
+
+| Cut | Full record count | Scope |
+| --- | ---: | --- |
+| Fig. 2 | 72,000,000 | 200,000 per field across widths 8 through 128 |
+| Fig. 3 | 12,520,000 | 50 focused fields per width at 50,000 plus 25, 59, 79 and 89 wide fields at 10,000 |
+| Nishimori | 9,150,000 | 38, 45, 50 and 50 fields at 50,000 |
+
+For Fig. 2 the driver reports $200000 (n_4/r_4+n_1/r_1)/3600$ hours at the measured transfer rates in records/s. The respective field counts $(n_4,n_1)$ are $(43,32)$ at width 64 and $(44,31)$ at 128. They include the additional near-cancellation guard. The previously measured 216 hours for width 128 alone already exceed the 48-hour budget even with all other work free. The full counts remain an extrapolation. No fit or stored result changes.
+
 The default writes one array archive for both figures and the Nishimori cut. The columns in each `*_value` entry are $I_c$, $[C_s]$, $[C_s^2]$, and $[|C_s|]$, with corresponding `*_sem` entries. The reference archive extracts numerical values and standard errors from `betac.jld2`, `sweep_pd_vertical.jld2` and `sweep_pd_singlespinupdates.jld2` at $\gamma=0.30$, and `sweep_pd_horizontal.jld2` at $\beta=0$. The [Zenodo record](https://doi.org/10.5281/zenodo.15227834) makes these data available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ```bash
