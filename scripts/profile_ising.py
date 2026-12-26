@@ -3,6 +3,7 @@ Profile the Gaussian Ising transfer on resident float64 couplings.
 
 Run python scripts/profile_ising.py [--trace NEW_DIRECTORY] on one device.
 The trace records an extra synchronized batch per case, outside the timings.
+Use --report TRACE.json.gz on a CPU host to summarize the saved XProf events.
 """
 
 import argparse
@@ -19,10 +20,25 @@ import tensorcircuit as tc
 
 from tencirlab.ising import ising_boundary_correlation, sample_ising_spins, stripe_edges
 
+# Fields in the archived grids after applying both QR guards, and records per field.
+# Each row is (cut, fields at interval 4, fields at interval 1, records).
+PUBLISHED = {
+    64: (
+        ("Fig. 2", 43, 32, 200_000),
+        ("Fig. 3 focused", 50, 0, 50_000),
+        ("Fig. 3 wide", 74, 15, 10_000),
+        ("Nishimori", 2, 48, 50_000),
+    ),
+    128: (("Fig. 2", 44, 31, 200_000),),
+}
 
-def transfer_hours(rates, fields, records=200_000):
-    """Extrapolate transfer time by QR interval, including every field."""
-    return sum(count * records / rates[w] for w, count in fields.items()) / 3600
+
+def transfer_hours(size, rates):
+    """Estimate transfer hours by cut and QR interval at this width."""
+    return {
+        cut: (n4 * records / rates[4] / 3600, n1 * records / rates[1] / 3600)
+        for cut, n4, n1, records in PUBLISHED[size]
+    }
 
 
 def covered(intervals):
@@ -69,7 +85,7 @@ def device_times(events, start, stop, *, cpu=False):
                 if "synchronize" in name:
                     waits.append(interval)
             continue
-        elif streams and (event["pid"], event["tid"]) not in streams:
+        elif (event["pid"], event["tid"]) not in streams:
             continue
         all_work.append(interval)
         label = (event["name"] + str(event.get("args", {}))).lower()
@@ -87,29 +103,36 @@ def device_times(events, start, stop, *, cpu=False):
 
 
 def trace_batches(directory, jobs):
-    """Record warmed calls only. Keep the raw XProf trace for kernel inspection."""
-    with jax.profiler.trace(str(directory), create_perfetto_trace=True):
+    """Record warmed calls only. Defer JSON analysis until the device is free."""
+    backend = jax.default_backend()
+    with jax.profiler.trace(str(directory)):
         for name, run, args in jobs:
-            with jax.profiler.TraceAnnotation(name):
+            with jax.profiler.TraceAnnotation(name, backend=backend):
                 run(*args).block_until_ready()
 
-    (path,) = directory.rglob("perfetto_trace.json.gz")
+    (path,) = directory.rglob("*.trace.json.gz")
+    print("Analyze the saved trace with --report", path)
+
+
+def report_trace(path):
+    """Summarize XProf or Perfetto events without initializing an accelerator."""
     with gzip.open(path, "rt", encoding="utf-8") as stream:
         events = json.load(stream)["traceEvents"]
-    cpu = jax.default_backend() == "cpu"
-    names = {name for name, _, _ in jobs}
     for event in events:
-        if event.get("name") in names and event.get("ph") == "X":
-            t, duration = event["ts"], event["dur"]
-            busy, qr, launch, sync = device_times(events, t, t + duration, cpu=cpu)
-            print(event["name"], f"trace {duration:g} us")
-            if not cpu:
-                print("GPU coverage", f"{busy:g} us" if busy else "unavailable")
-                for label, us in (("launch", launch), ("synchronize", sync)):
-                    value = "unavailable" if us is None else f"{us:g} us"
-                    print(label, "outside recorded GPU work", value)
-            share = f"{100 * qr / duration:.2f}%" if qr else "unavailable"
-            print("QR-labelled share", share)
+        if event.get("ph") != "X" or not event["name"].startswith("strip_d"):
+            continue
+        t, duration = event["ts"], event["dur"]
+        cpu = event.get("args", {}).get("backend") == "cpu"
+        busy, qr, launch, sync = device_times(events, t, t + duration, cpu=cpu)
+        print(event["name"], f"trace {duration:g} us")
+        if not cpu:
+            coverage = f"{100 * busy / duration:.2f}%" if busy else "unavailable"
+            print("GPU coverage", coverage)
+            for label, us in (("launch", launch), ("synchronize", sync)):
+                value = "unavailable" if us is None else f"{us:g} us"
+                print(label, "outside recorded GPU work", value)
+        share = f"{100 * qr / duration:.2f}%" if qr else "unavailable"
+        print("QR-labelled share", share)
 
 
 def couplings(size, count):
@@ -144,7 +167,7 @@ def couplings(size, count):
     return inputs
 
 
-def profile(size, batches, fields):
+def profile(size, batches):
     inputs = couplings(size, max(batches))
     jobs = []
 
@@ -167,18 +190,29 @@ def profile(size, batches, fields):
             print(name, rates[window], "records/s", (size - 2) // window, "QRs/record")
             print("max |correlation|", float(jnp.max(jnp.abs(output))))
             jobs.append((name, run, args))
-        print(size, batch, transfer_hours(rates, fields), "Fig. 2 transfer hours")
+        for cut, (h4, h1) in transfer_hours(size, rates).items():
+            print(
+                size,
+                batch,
+                cut,
+                f"{h4:.2f} + {h1:.2f} = {h4+h1:.2f} transfer hours (w4 + w1)",
+            )
     return jobs
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--trace", type=Path)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--trace", type=Path)
+    mode.add_argument("--report", type=Path)
     args = parser.parse_args()
+    if args.report:
+        report_trace(args.report)
+        return
     with tc.runtime_backend("jax"), tc.runtime_dtype("complex128"):
         print(jax.__version__, jax.devices()[0].device_kind)
-        jobs = profile(64, (16, 64), {4: 43, 1: 32})
-        jobs += profile(128, (8, 32), {4: 44, 1: 31})
+        jobs = profile(64, (16, 64))
+        jobs += profile(128, (8, 32))
         if args.trace:
             trace_batches(args.trace, jobs)
 

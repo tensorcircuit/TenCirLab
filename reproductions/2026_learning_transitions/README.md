@@ -87,7 +87,7 @@ The full benchmark took 63.32 s, including compilation (1.06–1.60 s per shape)
 
 Run `python scripts/profile_ising.py --trace new_trace_dir` with one visible accelerator and GPU profiling enabled. Omit `--trace` for timings only. The driver uses the same signed strip transfer on paired critical-prior inputs. At each width and batch it warms the compiled executable, takes two synchronized measurements on resident couplings and traces one additional batch separately. The QR interval is shared by all records in a batch. A strip performs $\lfloor(d-2)/w\rfloor$ orthogonalizations of a $2(d+1)\times(d+1)$ frame per record.
 
-The raw XProf timeline and compressed Perfetto trace retain the kernel names, launches and annotated calls. The summary intersects GPU events with each synchronized host interval and takes their union so overlapping streams count once. When stream tracks are present the summary skips aggregate GPU tracks. It reports the portion of host launch and synchronization calls outside the device intervals separately, leaving a metric unavailable if the trace lacks either side. These host measurements may overlap and should not be added. The QR-labelled subset is a lower bound on attributed work. A zero GPU coverage or missing labels cannot establish a bottleneck. Inspect the runtime and stream tracks for launch gaps, copies and synchronization before assigning the unoccupied time. Even a busy stream alone cannot establish arithmetic saturation.
+The driver saves the XProf timeline and prints the path to its compressed JSON trace. Release the accelerator, then run `python scripts/profile_ising.py --report TRACE.json.gz` on a CPU host. The report uses the backend recorded with each synchronized call. GPU coverage counts the union of recorded stream intervals within that call, so concurrent kernels count once. Aggregate GPU tracks alone yield unavailable coverage. The report separates host launch and synchronization times outside recorded stream work. These host times may overlap and should not be added. QR labels give a lower bound on attributed time. Inspect stream gaps, copies and host calls before attributing the rest. A busy stream alone cannot establish arithmetic saturation.
 
 On four shared CPU cores with JAX 0.12.1 in float64, the profile recorded one batched `geqrf` and one `householder_product` per scheduled QR. These are fractions of a single synchronized trace interval. In particular, copies, transfers between layouts and thread scheduling can affect these fractions. They do not measure GPU occupancy.
 
@@ -106,7 +106,17 @@ At width 128 and batch 8, the measured interval-4 and interval-1 calls took 1.16
 | Fig. 3 | 12,520,000 | 50 focused fields per width at 50,000 plus 25, 59, 79 and 89 wide fields at 10,000 |
 | Nishimori | 9,150,000 | 38, 45, 50 and 50 fields at 50,000 |
 
-For Fig. 2 the driver reports $200000 (n_4/r_4+n_1/r_1)/3600$ hours at the measured transfer rates in records/s. The respective field counts $(n_4,n_1)$ are $(43,32)$ at width 64 and $(44,31)$ at 128. They include the additional near-cancellation guard. The previously measured 216 hours for width 128 alone already exceed the 48-hour budget even with all other work free. The full counts remain an extrapolation. No fit or stored result changes.
+For each cut and width the driver estimates $N(n_4/r_4 + n_1/r_1)/3600$ transfer hours for $N$ records per field. The field counts $n_w$ include both QR guards on the archived grids. The estimates below use the earlier A800 rates $r_w$ at batch 64 for width 64 and batch 32 for width 128. They use the two critical-prior timings as proxies for all fields with the same width and QR interval, including the other cuts.
+
+| Cut | Width | Fields at intervals 4 / 1 | Hours at interval 4 | Hours at interval 1 |
+| --- | ---: | ---: | ---: | ---: |
+| Fig. 2 | 64 | 43 / 32 | 4.77 | 14.09 |
+| Fig. 2 | 128 | 44 / 31 | 56.68 | 159.61 |
+| Fig. 3 focused | 64 | 50 / 0 | 1.39 | 0 |
+| Fig. 3 wide | 64 | 74 / 15 | 0.41 | 0.33 |
+| Nishimori | 64 | 2 / 48 | 0.06 | 5.28 |
+
+Together these widths project to **242.6 A800 hours** before smaller widths, sampling, bond generation, reductions and fits. At width 128 each QR group alone exceeds 48 hours. Fitting both groups into that budget would require a combined throughput improvement of at least $4.5\times$ even if all other work were free. The full scan was not run. No fit or stored result changes.
 
 The default writes one array archive for both figures and the Nishimori cut. The columns in each `*_value` entry are $I_c$, $[C_s]$, $[C_s^2]$, and $[|C_s|]$, with corresponding `*_sem` entries. The reference archive extracts numerical values and standard errors from `betac.jld2`, `sweep_pd_vertical.jld2` and `sweep_pd_singlespinupdates.jld2` at $\gamma=0.30$, and `sweep_pd_horizontal.jld2` at $\beta=0$. The [Zenodo record](https://doi.org/10.5281/zenodo.15227834) makes these data available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
