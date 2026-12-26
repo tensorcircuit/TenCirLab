@@ -206,7 +206,7 @@ def optimize(
         w = jax.random.normal(init_key, (model.nparams,)) / model.bond_dim
 
     def unpack(x):
-        return (x[idx] * sign if tied else x).astype(complex)
+        return (x[idx] * sign).astype(complex) if tied else x
 
     def sample(params, c):
         diagonal, elements, flips = vmc.connected(h, c)
