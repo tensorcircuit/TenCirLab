@@ -1,0 +1,56 @@
+title: "Unsupervised Generative Modeling Using Matrix Product States"
+arxiv_id: "1709.01662"
+journal: "Phys. Rev. X 8, 031012 (2018)"
+url: "https://doi.org/10.1103/PhysRevX.8.031012"
+year: 2018
+authors: ["Zhao-Yu Han", "Jun Wang", "Heng Fan", "Lei Wang", "Pan Zhang"]
+tags: ["generative-model", "matrix-product-state", "quantum-machine-learning"]
+features: ["jit", "scan"]
+components: ["tencirlab.born_machine", "tencirlab.mps_sampling"]
+status: partial
+scales:
+  test: {device: cpu, runtime: "12 s"}
+  default: {device: cpu, runtime: "51 min", memory: "5.9 GiB peak RSS"}
+card_title: "Figure 3 · MPS Born machine on MNIST"
+summary: "The NLL of 1000 MNIST images falls from 94.8 to 32.3 as the maximum bond dimension grows from 10 to 150."
+setup: >-
+  A real 784-site MPS gives each binary 28x28 image, read row by row, the probability
+  psi(v)^2/Z. Two-site sweeps minimize the mean negative log-likelihood (NLL) of 1000
+  binarized MNIST images. Each visit takes one full-batch gradient step on the merged
+  tensor of a bond, with a gradient of norm below n^(1/4) rescaled to that norm for n
+  elements, and splits it by a truncated decomposition. Bonds start at 2 and can double
+  per visit up to the maximum. The rate starts at 0.005, falls by a factor 5 when the NLL
+  rises, and training stops when a loop gains at most 0.002. Direct sampling of the
+  trained MPS draws the inset images.
+description: >-
+  The default scale covers 8 of the 15 bond dimensions in Figure 3, from 10 to 150, with
+  the paper's images and system size. The final NLL is within 0.5% of the published values
+  up to bond dimension 100 and 1.0% above at 150 (32.28 against 31.96), where training
+  stopped after 26 loops against the authors' 90. The approach to ln|T| = 6.91 above
+  bond dimension 150, and the third inset, at 750, are not run, hence the partial status.
+  The paper does not give the training schedule or the plotted numbers. Both come from the
+  authors' public repository, as do the binarized images, which the default scale downloads
+  at a pinned commit and checks by hash. No code was copied from it. Simplifications: one
+  random initialization per point; each loop runs left to right and back, the mirror image
+  of the paper's order, so that the center ends where sampling needs it; the split
+  diagonalizes a Gram matrix in 64-bit in place of an SVD. The null vectors of the split
+  are kept, as in a full SVD. Dropping them stops bonds from growing across pixels that are
+  blank in all images and left the NLL at 64 after six loops at bond dimension 100, against 43 with them. The test scale
+  trains on the 30 images of 4x4 Bars and Stripes and needs no download.
+paper_scale: >-
+  Figure 3 uses 784 sites, 1000 images, and bond dimensions up to 1300, for 14 to 148 loops.
+  The authors' logs show about 2000 s per loop at bond dimension 1000. On two CPU cores in
+  64-bit, a loop here takes 13 s at 100 and 27 s at 150. One bond update, timed separately
+  at 400, 750, and 1000, takes 0.17, 0.97, and 2.3 s, or 4.5, 25, and 60 min per loop.
+  With the authors' loop counts the whole figure extrapolates to about three days on these
+  two cores, dominated by the eigendecomposition of matrices of twice the bond dimension. GPU
+  time was not measured. The compiler reports a peak of 35 GiB at 750 and 94 GiB at 1300 in
+  64-bit; 32-bit halves this, and at 100 the NLL after 12 loops in 32-bit is 0.5%
+  above the authors' value. No algorithm is missing.
+outputs:
+  - {target: "Figure 3 · NLL against maximum bond dimension, with generated images", path: outputs/figure3.png}
+  - {target: "NLL after every training loop", path: outputs/metrics.json}
+  - {target: "Generated images of the insets", path: outputs/samples.npz}
+references:
+  - {path: reference/figure3.csv, source: "Lowest NLL in MNIST/capacity/D*.dat of https://github.com/congzlwag/UnsupGenModbyMPS at commit 2fe52f2 (MIT license), the authors' data for Figure 3 of arXiv:1709.01662"}
+contributors: ["miguelgarciamier"]
