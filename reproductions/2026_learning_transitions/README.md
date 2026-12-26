@@ -89,6 +89,17 @@ Run `python scripts/profile_ising.py --trace new_trace_dir` with one visible acc
 
 The raw XProf timeline and compressed Perfetto trace retain the kernel names, launches and annotated calls. The summary intersects GPU events with each synchronized host interval and takes their union so overlapping streams count once. The QR-labelled subset is a lower bound on attributed work. A zero GPU coverage or missing labels cannot establish a bottleneck. Inspect the runtime and stream tracks for launch gaps, copies and synchronization before assigning the unoccupied time. Even a busy stream alone cannot establish arithmetic saturation.
 
+On four shared CPU cores with JAX 0.12.1 in float64, the profile recorded one batched `geqrf` and one `householder_product` per scheduled QR. These are fractions of a single synchronized trace interval. In particular, copies, transfers between layouts and thread scheduling can affect these fractions. They do not measure GPU occupancy.
+
+| Width | Batch | QR count per strip at intervals 4 / 1 | QR-labelled share at intervals 4 / 1 |
+| ---: | ---: | ---: | ---: |
+| 64 | 16 | 15 / 62 | 28.89% / 53.75% |
+| 64 | 64 | 15 / 62 | 17.63% / 43.25% |
+| 128 | 8 | 31 / 126 | 35.24% / 65.36% |
+| 128 | 32 | 31 / 126 | 15.79% / 43.48% |
+
+At width 128 and batch 8, the measured interval-4 and interval-1 calls took 1.164 s and 2.544 s. On this host the two QR operations accounted for most of the traced time only at the shorter interval. A GPU kernel trace is still needed to explain the batch scaling on the A800.
+
 | Cut | Full record count | Scope |
 | --- | ---: | --- |
 | Fig. 2 | 72,000,000 | 200,000 per field across widths 8 through 128 |

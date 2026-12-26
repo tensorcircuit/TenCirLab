@@ -17,6 +17,15 @@ def test_concurrent_streams():
         kernel("solve", 12, 6),
     ]
     assert device_times(events, 2, 16) == (12, 8)
+    hlo = {"hlo_module": "jit_strip"}
+    events.extend(
+        [
+            {**kernel("geqrf.6", 2, 3, pid=2), "args": hlo},
+            {**kernel("householder_product.2", 5, 4, pid=2), "args": hlo},
+            {**kernel("end: geqrf.6", 9, 3, pid=2), "args": hlo},
+        ]
+    )
+    assert device_times(events, 2, 16, cpu=True) == (7, 7)
 
 
 def test_published_width_128_cost():

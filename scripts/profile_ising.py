@@ -34,8 +34,8 @@ def covered(intervals):
     return total
 
 
-def device_times(events, start, stop):
-    """Return GPU coverage and its explicitly QR-labelled subset in microseconds."""
+def device_times(events, start, stop, *, cpu=False):
+    """Device and QR-labelled intervals in microseconds for a synchronized call."""
     devices = {
         e["pid"]
         for e in events
@@ -43,7 +43,14 @@ def device_times(events, start, stop):
     }
     all_work, qr = [], []
     for event in events:
-        if event.get("pid") not in devices or event.get("ph") != "X":
+        if event.get("ph") != "X":
+            continue
+        if cpu:
+            if event.get("args", {}).get("hlo_module") != "jit_strip":
+                continue
+            if event["name"].startswith("end:"):
+                continue
+        elif event.get("pid") not in devices:
             continue
         t = event["ts"]
         interval = max(t, start), min(t + event["dur"], stop)
@@ -51,7 +58,8 @@ def device_times(events, start, stop):
             continue
         all_work.append(interval)
         label = (event["name"] + str(event.get("args", {}))).lower()
-        if any(tag in label for tag in ("ising_qr", "geqrf", "orgqr", "ungqr")):
+        tags = ("ising_qr", "geqrf", "orgqr", "ungqr", "householder_product")
+        if any(tag in label for tag in tags):
             qr.append(interval)
     return covered(all_work), covered(qr)
 
@@ -66,13 +74,17 @@ def trace_batches(directory, jobs):
     (path,) = directory.rglob("perfetto_trace.json.gz")
     with gzip.open(path, "rt", encoding="utf-8") as stream:
         events = json.load(stream)["traceEvents"]
+    cpu = jax.default_backend() == "cpu"
     names = {name for name, _, _ in jobs}
     for event in events:
         if event.get("name") in names and event.get("ph") == "X":
             t, duration = event["ts"], event["dur"]
-            busy, qr = device_times(events, t, t + duration)
-            print(event["name"], f"trace {duration:g} us", f"GPU {busy:g} us")
-            print("QR-labelled GPU time", f"{qr:g} us" if qr else "unavailable")
+            busy, qr = device_times(events, t, t + duration, cpu=cpu)
+            print(event["name"], f"trace {duration:g} us")
+            if not cpu:
+                print("GPU coverage", f"{busy:g} us" if busy else "unavailable")
+            share = f"{100 * qr / duration:.2f}%" if qr else "unavailable"
+            print("QR-labelled share", share)
 
 
 def couplings(size, count):
