@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from profile_ising import device_times, report_trace, transfer_hours
+from profile_ising import Timings, device_times, report_trace, transfer_hours
 
 
 def test_concurrent_streams(tmp_path, capsys):
@@ -27,7 +27,7 @@ def test_concurrent_streams(tmp_path, capsys):
         kernel("solve", 12, 6),
     ]
     # GPU process metadata alone cannot distinguish stream work from summaries.
-    assert device_times(events, 2, 16) == (0, 0, None, None)
+    assert device_times(events, 2, 16) == Timings(0, 0, 0, None, None, 0, 0)
     events.extend(
         [
             {"name": "thread_name", "pid": 1, "tid": 3, "args": {"name": "Stream #3"}},
@@ -37,7 +37,7 @@ def test_concurrent_streams(tmp_path, capsys):
             kernel("cudaStreamSynchronize", 13, 8, pid=2),
         ]
     )
-    assert device_times(events, 2, 20) == (14, 8, 2, 2)
+    assert device_times(events, 2, 20) == Timings(14, 8, 5, 2, 2, 0, 1)
     hlo = {"hlo_module": "jit_strip"}
     events.extend(
         [
@@ -46,7 +46,7 @@ def test_concurrent_streams(tmp_path, capsys):
             {**kernel("end: geqrf.6", 9, 3, pid=2), "args": hlo},
         ]
     )
-    assert device_times(events, 2, 16, cpu=True) == (7, 7, None, None)
+    assert device_times(events, 2, 16, cpu=True) == Timings(7, 7, 3, None, None, 0, 0)
 
     trace = tmp_path / "strip.trace.json.gz"
     events.append(
@@ -58,6 +58,31 @@ def test_concurrent_streams(tmp_path, capsys):
     report = capsys.readouterr().out
     assert "GPU coverage 77.78%" in report
     assert "QR-labelled share 44.44%" in report
+
+
+def test_xprof_named_launch_and_conditional_copy():
+    def event(pid, name, start, duration, link, context=1, **args):
+        return {
+            "ph": "X",
+            "pid": pid,
+            "tid": 5,
+            "name": name,
+            "ts": start,
+            "dur": duration,
+            "args": dict(args, context_id=context, correlation_id=link),
+        }
+
+    events = [
+        {"name": "process_name", "pid": 1, "args": {"name": "/device:GPU:0"}},
+        {"name": "thread_name", "pid": 1, "tid": 5, "args": {"name": "Stream #5"}},
+        event(2, "factor", 0, 2, 10),
+        event(2, "factor", 2, 1, 10, context=2),
+        event(2, "MemcpyD2H", 3, 1, 11),
+        event(2, "cuStreamSynchronize", 4, 8, 12),
+        event(1, "factor", 5, 5, 10, hlo_op="ising_qr/geqrf"),
+        event(1, "MemcpyD2H", 10, 1, 11, hlo_op="conditional.0.clone"),
+    ]
+    assert device_times(events, 0, 12) == Timings(6, 5, 5, 2, 2, 1, 1)
 
 
 def test_published_width_128_cost():

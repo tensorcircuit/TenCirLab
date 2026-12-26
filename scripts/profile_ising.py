@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 from statistics import median
 from time import perf_counter
+from typing import NamedTuple
 
 import jax
 import jax.numpy as jnp
@@ -50,6 +51,23 @@ def covered(intervals):
     return total
 
 
+class Timings(NamedTuple):
+    """Stream and host interval unions in microseconds, followed by event counts."""
+
+    busy: float
+    qr: float
+    geqrf: float
+    launch: float | None
+    sync: float | None
+    predicates: int
+    waits: int
+
+
+def correlation(event):
+    args = event.get("args", {})
+    return args.get("context_id"), args.get("correlation_id")
+
+
 def device_times(events, start, stop, *, cpu=False):
     """Union times for device work, QR, exposed launch and synchronization (us)."""
     devices = {
@@ -64,7 +82,9 @@ def device_times(events, start, stop, *, cpu=False):
         and e["pid"] in devices
         and e["args"]["name"].lower().startswith("stream")
     }
-    all_work, qr, launches, waits = [], [], [], []
+    all_work, qr, geqrf, host = [], [], [], []
+    kernel_ids = set()
+    predicates = 0
     for event in events:
         if event.get("ph") != "X":
             continue
@@ -78,20 +98,34 @@ def device_times(events, start, stop, *, cpu=False):
             if event["name"].startswith("end:"):
                 continue
         elif event.get("pid") not in devices:
-            name = event["name"].lower()
-            if name.startswith(("cu", "hip")):
-                if "launch" in name:
-                    launches.append(interval)
-                if "synchronize" in name:
-                    waits.append(interval)
+            host.append((event, interval))
             continue
         elif (event["pid"], event["tid"]) not in streams:
             continue
+        elif event["name"].startswith("MemcpyD2H"):
+            if event.get("args", {}).get("hlo_op", "").startswith("conditional"):
+                predicates += 1
+        elif not event["name"].startswith(("Memcpy", "Memset")):
+            key = correlation(event)
+            if key[1] is not None:
+                kernel_ids.add(key)
         all_work.append(interval)
         label = (event["name"] + str(event.get("args", {}))).lower()
         tags = ("ising_qr", "geqrf", "orgqr", "ungqr", "householder_product")
         if any(tag in label for tag in tags):
             qr.append(interval)
+        if "geqrf" in label:
+            geqrf.append(interval)
+
+    # XProf often names a host launch after its kernel. Match after seeing all streams.
+    launches, waits = [], []
+    for event, interval in host:
+        name = event["name"].lower()
+        runtime = name.startswith(("cu", "hip"))
+        if correlation(event) in kernel_ids or (runtime and "launch" in name):
+            launches.append(interval)
+        if runtime and "synchronize" in name:
+            waits.append(interval)
     busy = covered(all_work)
 
     def exposed(calls):
@@ -99,7 +133,15 @@ def device_times(events, start, stop, *, cpu=False):
             return None
         return covered(all_work + calls) - busy
 
-    return busy, covered(qr), exposed(launches), exposed(waits)
+    return Timings(
+        busy,
+        covered(qr),
+        covered(geqrf),
+        exposed(launches),
+        exposed(waits),
+        predicates,
+        len(waits),
+    )
 
 
 def trace_batches(directory, jobs):
@@ -123,16 +165,19 @@ def report_trace(path):
             continue
         t, duration = event["ts"], event["dur"]
         cpu = event.get("args", {}).get("backend") == "cpu"
-        busy, qr, launch, sync = device_times(events, t, t + duration, cpu=cpu)
+        times = device_times(events, t, t + duration, cpu=cpu)
         print(event["name"], f"trace {duration:g} us")
+
+        def share(us, total=duration):
+            return f"{100 * us / total:.2f}%" if us is not None else "unavailable"
+
         if not cpu:
-            coverage = f"{100 * busy / duration:.2f}%" if busy else "unavailable"
-            print("GPU coverage", coverage)
-            for label, us in (("launch", launch), ("synchronize", sync)):
-                value = "unavailable" if us is None else f"{us:g} us"
-                print(label, "outside recorded GPU work", value)
-        share = f"{100 * qr / duration:.2f}%" if qr else "unavailable"
-        print("QR-labelled share", share)
+            print("GPU coverage", share(times.busy or None))
+            print("conditional D2H copies", times.predicates, "host waits", times.waits)
+            for label, us in (("launch", times.launch), ("synchronize", times.sync)):
+                print(label, "outside recorded GPU work", share(us))
+        print("QR-labelled share", share(times.qr or None))
+        print("geqrf share", share(times.geqrf or None))
 
 
 def couplings(size, count):
