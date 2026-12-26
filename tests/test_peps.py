@@ -5,6 +5,7 @@ from itertools import product
 import jax
 import jax.numpy as jnp
 import numpy as np
+import tensorcircuit as tc
 
 from tencirlab.peps import PEPS, BoundaryMPS, _absorb
 from tencirlab.vmc import sample_sweeps, scores
@@ -138,3 +139,63 @@ def test_sequential_sweep_samples_born_distribution():
     np.testing.assert_array_equal(sampled.sum(axis=1), 4)
     np.testing.assert_allclose(sampled.mean(axis=0), exact, atol=0.04)
     assert 0 < accepted < 1
+
+
+def test_real_bands_and_padded_scores():
+    model = PEPS(3, 2, 2, fermionic=False)
+    boundary = BoundaryMPS(model, 4)
+    theta = jnp.linspace(0.3, 1.1, model.nparams)
+    state = jnp.array([0, 1, 1, 0, 0, 1])
+    # Unsorted, repeated flips, including the last row and a vertical edge.
+    flips = jnp.array(
+        [
+            [0, 0, 0, 0, 1, 1],
+            [0, 1, 0, 1, 0, 0],
+            [0, 0, 0, 0, 1, 1],
+        ]
+    )
+    value, grad = jax.value_and_grad(model.amplitude)(theta, state)
+    exact = jax.vmap(model.amplitude, (None, 0))(theta, state ^ flips) / value
+    evaluate = jax.jit(boundary.estimators)
+    for params, expected in (
+        (theta, grad / value),
+        (boundary.padded(theta), boundary.padded(grad / value)),
+    ):
+        score, ratios = evaluate(params, state, flips)
+        assert score.dtype == theta.dtype
+        np.testing.assert_allclose(score, expected, rtol=2e-4, atol=2e-5)
+        np.testing.assert_allclose(ratios, exact, rtol=2e-4, atol=2e-5)
+
+
+def test_boundary_fit_across_real_and_complex_dtypes():
+    """Two rows fit (3, 9), the third needs truncation (27 > 12)."""
+    model = PEPS(6, 6, 3, fermionic=False)
+    boundary = BoundaryMPS(model, 12)
+    state = jnp.indices((6, 6)).sum(axis=0).ravel() % 2
+    flips = jnp.zeros((2, 36), state.dtype).at[0, :2].set(1).at[1, -7::6].set(1)
+    with tc.runtime_backend("jax"), tc.runtime_dtype("complex128"):
+        theta = jnp.asarray(np.random.default_rng(123).normal(size=model.nparams) / 3)
+        estimate = jax.jit(boundary.estimators)
+        amplitude = jax.jit(boundary.amplitude)
+        complex_theta = theta.astype(jnp.complex128)
+        np.testing.assert_allclose(
+            amplitude(theta, state), amplitude(complex_theta, state), rtol=1e-9
+        )
+        real = estimate(theta, state, flips)
+        reference = estimate(complex_theta, state, flips)
+        for actual, expected in zip(real, reference):
+            np.testing.assert_allclose(actual, expected, rtol=1e-9, atol=1e-9)
+
+
+def test_paper_size_layout(monkeypatch):
+    def unexpected_search(*args, **kwargs):
+        raise AssertionError("boundary contraction requested an exact path")
+
+    monkeypatch.setattr("opt_einsum.contract_path", unexpected_search)
+    model = PEPS(32, 32, 8, fermionic=False)
+    assert model.nparams == 7_496_192
+    boundary = BoundaryMPS(model, 24)
+    shape = jax.eval_shape(
+        boundary.padded, jax.ShapeDtypeStruct((model.nparams,), jnp.float32)
+    )
+    assert shape.shape == (32, 32, 2, 8, 8, 8, 8)

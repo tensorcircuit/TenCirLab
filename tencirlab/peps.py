@@ -6,6 +6,7 @@ with boundary MPS.
 
 import itertools
 import math
+from functools import cached_property
 
 import jax
 import jax.numpy as jnp
@@ -18,16 +19,16 @@ class PEPS:
     PEPS on an open ``rows x columns`` square lattice, site ``i = y * columns + x``.
 
     Site tensors have legs ``(physical, left, right, down, up)``; legs on the
-    boundary have dimension one. The parameters are one flat complex vector holding
-    the free tensor entries site by site. A bosonic PEPS has all entries free. A
+    boundary have dimension one. The parameters are a flat real or complex vector
+    of free entries in site order. A bosonic PEPS has all entries free. A
     fermionic PEPS keeps only parity-even entries, where physical index ``p`` and
     virtual index ``k`` carry parity ``p % 2`` and ``k % 2``, and absorbs the swap of
     each occupied physical leg with the up legs it crosses on its way to the left
     boundary of its row, the convention of arXiv:2506.20106.
 
     The sampled single-layer network is contracted exactly along a path searched
-    once at construction. Its cost grows exponentially with the shorter side, so
-    this suits lattices up to about 8 x 8 at D=4; larger ones use
+    on first use. Its cost grows exponentially with the shorter side, so this
+    suits lattices up to about 8 x 8 at D=4. Larger ones use
     :class:`BoundaryMPS`.
     """
 
@@ -43,6 +44,7 @@ class PEPS:
         self.nsites = rows * columns
         self.bond_dim, self.fermionic = bond_dim, fermionic
         self.shapes, self.coordinates, self.flat, self.offsets = [], [], [], [0]
+        layouts = {}
         for y in range(rows):
             for x in range(columns):
                 shape = (
@@ -52,14 +54,19 @@ class PEPS:
                     bond_dim if y > 0 else 1,
                     bond_dim if y < rows - 1 else 1,
                 )
-                coordinates = [
-                    c
-                    for c in itertools.product(*map(range, shape))
-                    if not fermionic or sum(c) % 2 == 0
-                ]
+                if shape not in layouts:
+                    coordinates = [
+                        c
+                        for c in itertools.product(*map(range, shape))
+                        if not fermionic or sum(c) % 2 == 0
+                    ]
+                    layouts[shape] = coordinates, np.ravel_multi_index(
+                        np.array(coordinates).T, shape
+                    )
+                coordinates, flat = layouts[shape]
                 self.shapes.append(shape)
                 self.coordinates.append(coordinates)
-                self.flat.append(np.ravel_multi_index(np.array(coordinates).T, shape))
+                self.flat.append(flat)
                 self.offsets.append(self.offsets[-1] + len(coordinates))
         self.nparams = self.offsets[-1]
         labels = [[None] * 4 for _ in range(self.nsites)]
@@ -74,15 +81,35 @@ class PEPS:
                 bond += 1
         self._labels = [[b for b in site if b is not None] for site in labels]
         self._squeezed = [[self.bond_dim] * len(site) for site in self._labels]
+
+    @cached_property
+    def _path(self):
         equation = (
             ",".join("".join(map(oe.get_symbol, site)) for site in self._labels) + "->"
         )
-        self._path, _ = oe.contract_path(
+        path, _ = oe.contract_path(
             equation,
             *self._squeezed,
             shapes=True,
             optimize=oe.RandomGreedy(max_repeats=128),
         )
+        return path
+
+    @cached_property
+    def padded_indices(self):
+        """Map the packed parameters to free entries of uniformly padded sites."""
+        shape = (self.shapes[0][0],) + (self.bond_dim,) * 4
+        stride = math.prod(shape)
+        positions = {}
+        indices = np.empty(self.nparams, np.int32)
+        for i, site in enumerate(self.shapes):
+            if site not in positions:
+                positions[site] = np.ravel_multi_index(
+                    np.array(self.coordinates[i]).T, shape
+                )
+            start, stop = self.offsets[i : i + 2]
+            indices[start:stop] = i * stride + positions[site]
+        return indices
 
     def random_parameters(self, key: jax.Array) -> jax.Array:
         k1, k2 = jax.random.split(key)
@@ -366,23 +393,56 @@ def _exchange_band(rows, occupation, bottom, top, uniforms, fermionic, upper):
     return occupation, accepted, proposed
 
 
+def _absorb_boundary(mps, row, depth, sweeps):
+    """Fuse untruncated boundary rows exactly before starting the variational fit."""
+    _, dimension, bond, _ = mps.shape
+    # At depth y the product width is at most D**(y+1). A wider QR
+    # completes a null space arbitrarily and seeds the next truncated fit
+    # with directions that depend on the scalar type.
+    width = dimension // bond
+    if width == 0:
+        return _absorb(mps, row, dimension, sweeps)
+
+    def exact():
+        edge = mps[:, :width, :, :width]
+        fused = jnp.einsum("xadb,xlrdu->xalubr", edge, row)
+        size = width * bond
+        sites = fused.reshape(len(mps), size, bond, size)
+        pad = (0, dimension - size)
+        return jnp.pad(sites, ((0, 0), pad, (0, 0), pad))
+
+    if bond == 1:
+        return exact()
+    layers = 0
+    rank = 1
+    while rank * bond <= dimension:
+        rank *= bond
+        layers += 1
+    return jax.lax.cond(
+        depth < layers, exact, lambda: _absorb(mps, row, dimension, sweeps)
+    )
+
+
 class BoundaryMPS:
     """
     Boundary-MPS contraction of the single-layer network of a :class:`PEPS`, with
     boundary bond dimension ``dimension`` (``D'`` in arXiv:2512.06768), for
     lattices beyond the reach of its exact path.
 
-    Each row is compressed by ``sweeps`` pairs of right-to-left and left-to-right
-    variational fits at fixed dimension, which start from the previous boundary.
-    Rows are absorbed into boundary MPS from the bottom and from the top (see
-    ``_absorb``); every leg is zero-padded to a uniform size so that rows and
-    columns run in ``scan``. A pair of adjacent rows is then contracted exactly
+    From either edge, rows are fused exactly while the product fits in
+    ``dimension``. Subsequent rows use the previous boundary as the trial
+    for ``_absorb``, with ``sweeps`` pairs of right-to-left and left-to-right
+    variational fits. Legs are zero-padded to a uniform size for ``scan``.
+    A pair of adjacent rows is contracted exactly
     between the two environments. ``amplitude`` absorbs all rows from the bottom.
     ``ratios`` and ``scores`` build both environments of a configuration once and
     reuse them: a connected configuration that differs from it within two adjacent
     rows is contracted in that band only, and the derivative with respect to a row
     is taken at fixed environments, as in arXiv:2512.06768. Use complex128 for
-    small amplitudes. At finite dimension the band estimators approximate
+    small amplitudes. Real bosonic tensors also support float64. Pass packed
+    parameters or the rank-seven array from ``padded`` with zero boundary
+    padding and any parity constraints already applied. Scores follow the
+    input layout. At finite dimension the band estimators approximate
     ratios and scores of the exact PEPS. They can differ from the quotient and
     derivative of the bottom-up sampling amplitude. The lattice needs at least
     two rows and two columns.
@@ -392,15 +452,16 @@ class BoundaryMPS:
         self.peps, self.dimension, self.sweeps = peps, dimension, sweeps
 
     def padded(self, theta: jax.Array) -> jax.Array:
-        """Site tensors ``(rows, columns, physical, left, right, down, up)``."""
-        d = self.peps.bond_dim
-        tensors = [
-            jnp.pad(t, [(0, 0)] + [(0, d - n) for n in t.shape[1:]])
-            for t in self.peps.tensors(theta)
-        ]
-        return jnp.stack(tensors).reshape(
-            self.peps.rows, self.peps.columns, *tensors[0].shape
+        """Pack free entries or reuse a zero-padded rank-seven tensor directly."""
+        if theta.ndim == 7:
+            return theta
+        peps = self.peps
+        shape = (peps.rows, peps.columns, peps.shapes[0][0]) + (peps.bond_dim,) * 4
+        flat = jnp.zeros(math.prod(shape), theta.dtype)
+        data = flat.at[peps.padded_indices].set(
+            theta, indices_are_sorted=True, unique_indices=True
         )
+        return data.reshape(shape)
 
     def slice(self, padded: jax.Array, grid: jax.Array) -> jax.Array:
         """Rows of ``padded`` at the occupations ``grid`` of the same rows."""
@@ -422,11 +483,12 @@ class BoundaryMPS:
         """The trivial MPS followed by the MPS after absorbing each of ``rows``."""
         start = self.trivial(rows.dtype)
 
-        def body(mps, row):
-            mps = _absorb(mps, row, self.dimension, self.sweeps)
+        def body(mps, inputs):
+            depth, row = inputs
+            mps = _absorb_boundary(mps, row, depth, self.sweeps)
             return mps, mps
 
-        _, envs = jax.lax.scan(body, start, rows)
+        _, envs = jax.lax.scan(body, start, (jnp.arange(len(rows)), rows))
         return jnp.concatenate([start[None], envs])
 
     def _tops(self, grid: jax.Array) -> jax.Array:
@@ -437,9 +499,9 @@ class BoundaryMPS:
         shape = (self.peps.rows, self.peps.columns)
         grid = self.slice(self.padded(theta), occupation.reshape(shape))
         mps, _ = jax.lax.scan(
-            lambda m, row: (_absorb(m, row, self.dimension, self.sweeps), None),
+            lambda m, x: (_absorb_boundary(m, x[1], x[0], self.sweeps), None),
             self.trivial(theta.dtype),
-            grid[:-2],
+            (jnp.arange(len(grid) - 2), grid[:-2]),
         )
         return _band(mps, grid[-2], grid[-1], self.trivial(theta.dtype))
 
@@ -493,7 +555,7 @@ class BoundaryMPS:
                     b == rows - 2,
                 )
                 lower = self.slice(padded[b][None], pair[:1])[0]
-                bottom = _absorb(bottom, lower, self.dimension, self.sweeps)
+                bottom = _absorb_boundary(bottom, lower, b, self.sweeps)
                 grid = jax.lax.dynamic_update_slice_in_dim(grid, pair, b, 0)
                 return (bottom, grid, accepted + a, proposed + n), None
 
@@ -510,22 +572,6 @@ class BoundaryMPS:
         )
         return states, accepted.sum() / jnp.maximum(proposed.sum(), 1), key
 
-    def _band_environments(self, theta: jax.Array, occupation: jax.Array):
-        """
-        Sliced rows, boundary MPS, and left and right in-band environments of every
-        band; ``ratios`` and ``scores`` build the same ones so that they are shared
-        when both are evaluated together.
-        """
-        rows, columns = self.peps.rows, self.peps.columns
-        padded = self.padded(theta)
-        occ = occupation.reshape(rows, columns)
-        grid = self.slice(padded, occ)
-        bottom, top = self.environments(grid)
-        fixed = jax.lax.stop_gradient(grid)
-        lefts = jax.vmap(_lefts)(bottom, fixed[:-1], fixed[1:], top)
-        rights = jax.vmap(_rights)(bottom, fixed[:-1], fixed[1:], top)
-        return padded, occ, bottom, top, lefts, rights
-
     def ratios(
         self, theta: jax.Array, occupation: jax.Array, flips: jax.Array
     ) -> jax.Array:
@@ -536,7 +582,7 @@ class BoundaryMPS:
         column on between the band's left and right environments, and a vertical
         exchange reuses the left environment through ``_flip_left``.
         """
-        return self._ratios(self._band_environments(theta, occupation), flips)
+        return self._estimate(theta, occupation, flips, False)[1]
 
     def scores(self, theta: jax.Array, occupation: jax.Array) -> jax.Array:
         """
@@ -545,50 +591,28 @@ class BoundaryMPS:
         last band covers both its rows. The site environments come from the left
         and right in-band environments, shared with ``ratios``.
         """
-        return self._scores(theta, self._band_environments(theta, occupation))
+        return self._estimate(theta, occupation, None, True)[0]
 
     def estimators(
         self, theta: jax.Array, occupation: jax.Array, flips: jax.Array
     ) -> tuple[jax.Array, jax.Array]:
         """``scores`` and ``ratios`` from one set of environments."""
-        envs = self._band_environments(theta, occupation)
-        return self._scores(theta, envs), self._ratios(envs, flips)
+        return self._estimate(theta, occupation, flips, True)
 
-    def _ratios(self, envs, flips):
+    def _estimate(self, theta, occupation, flips, with_scores):
+        """Stream the two-row environments, retaining only the requested outputs."""
         rows, columns = self.peps.rows, self.peps.columns
-        padded, occ, bottom, top, lefts, rights = envs
-
-        def ratio(flip):
-            mask = flip.reshape(rows, columns)
-            b = jnp.minimum(jnp.argmax(mask.any(axis=1)), rows - 2)
-            x = jnp.minimum(jnp.argmax(mask.any(axis=0)), columns - 2)
-
-            def window(a):
-                return jax.lax.dynamic_slice_in_dim(a, x, 2, axis=1)
-
-            changed = jax.lax.dynamic_slice_in_dim(occ ^ mask, b, 2)
-            pair = window(jax.lax.dynamic_slice_in_dim(padded, b, 2))
-            cols = jnp.take_along_axis(
-                pair, window(changed)[:, :, None, None, None, None, None], axis=2
-            )[:, :, 0]
-            left = lefts[b, x]
-            if self.peps.fermionic:
-                signs = window(_swap_signs(changed, padded.shape[-1]))
-                cols = cols * signs[:, :, None, None, None, :]
-                vertical = mask[b].any() & mask[b + 1].any()
-                left = jnp.where(vertical, _flip_left(left, occ[b + 1], x), left)
-            for k in range(2):
-                left = _column(
-                    left, bottom[b, x + k], cols[0, k], cols[1, k], top[b, x + k]
-                )
-            return jnp.sum(left * rights[b, x + 2]) / lefts[b, -1, 0, 0, 0, 0]
-
-        return jax.vmap(ratio)(flips)
-
-    def _scores(self, theta, envs):
-        padded, occ, bottom, top, lefts, rights = envs
+        padded = self.padded(theta)
+        occ = occupation.reshape(rows, columns)
         grid = jax.lax.stop_gradient(self.slice(padded, occ))
-        value = lefts[:, -1, 0, 0, 0, 0]
+        bottoms, tops = self.environments(grid)
+        ratios = None
+        if flips is not None:
+            masks = flips.reshape(-1, rows, columns)
+            bands = jnp.minimum(jnp.argmax(masks.any(axis=2), axis=1), rows - 2)
+            order = jnp.argsort(bands)
+            starts = jnp.searchsorted(bands[order], jnp.arange(rows))
+            ratios = jnp.zeros(len(flips), theta.dtype)
 
         def lower(left, b, up, t, right):
             return jnp.einsum(
@@ -612,21 +636,63 @@ class BoundaryMPS:
                 optimize="optimal",
             )
 
-        sites = (
-            jax.vmap(jax.vmap(lower))(
-                lefts[:, :-1], bottom, grid[1:], top, rights[:, 1:]
-            )
-            / value[:, None, None, None, None, None]
-        )
-        last = (
-            jax.vmap(upper)(
-                lefts[-1, :-1], bottom[-1], grid[-2], top[-1], rights[-1, 1:]
-            )
-            / value[-1]
-        )
+        def band(carry, b):
+            values, last = carry
+            bottom, top = bottoms[b], tops[b]
+            lo, up = grid[b], grid[b + 1]
+            lefts = _lefts(bottom, lo, up, top)
+            rights = _rights(bottom, lo, up, top)
+            value = lefts[-1, 0, 0, 0, 0]
+            if flips is not None:
+                pair = jax.lax.dynamic_slice_in_dim(padded, b, 2)
+                states = jax.lax.dynamic_slice_in_dim(occ, b, 2)
+
+                def update(j, out):
+                    i = order[j]
+                    flip = jax.lax.dynamic_slice_in_dim(masks[i], b, 2)
+                    x = jnp.minimum(jnp.argmax(flip.any(axis=0)), columns - 2)
+                    changed = states ^ flip
+
+                    def window(a):
+                        return jax.lax.dynamic_slice_in_dim(a, x, 2, axis=1)
+
+                    indices = window(changed)[:, :, None, None, None, None, None]
+                    cols = jnp.take_along_axis(window(pair), indices, axis=2)[:, :, 0]
+                    left = lefts[x]
+                    if self.peps.fermionic:
+                        signs = window(_swap_signs(changed, padded.shape[-1]))
+                        cols = cols * signs[:, :, None, None, None, :]
+                        vertical = flip[0].any() & flip[1].any()
+                        swapped = _flip_left(left, states[1], x)
+                        left = jnp.where(vertical, swapped, left)
+                    for k in range(2):
+                        left = _column(
+                            left, bottom[x + k], cols[0, k], cols[1, k], top[x + k]
+                        )
+                    return out.at[i].set(jnp.sum(left * rights[x + 2]) / value)
+
+                values = jax.lax.fori_loop(starts[b], starts[b + 1], update, values)
+
+            sites = None
+            if with_scores:
+                ll, rr = lefts[:-1], rights[1:]
+                sites = jax.vmap(lower)(ll, bottom, up, top, rr) / value
+                last = jax.lax.cond(
+                    b == rows - 2,
+                    lambda: jax.vmap(upper)(ll, bottom, lo, top, rr) / value,
+                    lambda: last,
+                )
+            return (values, last), sites
+
+        last = jnp.zeros_like(grid[0]) if with_scores else None
+        (ratios, last), sites = jax.lax.scan(band, (ratios, last), jnp.arange(rows - 1))
+        if not with_scores:
+            return None, ratios
         cotangent = jnp.concatenate([sites, last[None]])
-
-        def surrogate(parameters):
-            return jnp.sum(cotangent * self.slice(self.padded(parameters), occ))
-
-        return jax.grad(surrogate, holomorphic=True)(theta)
+        if self.peps.fermionic:
+            signs = _swap_signs(occ, self.peps.bond_dim)
+            cotangent = cotangent * signs[:, :, None, None, None, :]
+        index = (jnp.arange(rows)[:, None], jnp.arange(columns), occ)
+        scores = jnp.zeros_like(padded).at[index].set(cotangent)
+        packed = scores.ravel()[self.peps.padded_indices]
+        return (self.padded(packed) if theta.ndim == 7 else packed), ratios

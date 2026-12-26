@@ -23,6 +23,7 @@ from figures import plot
 from tencirlab import vmc
 from tencirlab._reproduction_io import add_output_argument, output_directory
 from tencirlab.peps import PEPS, BoundaryMPS
+from tencirlab.simple_update import square_peps
 
 SCALES = {
     "test": {
@@ -191,10 +192,33 @@ def coefficients(peps):
     return jnp.array(labels), jnp.array(signs)
 
 
+def heisenberg_start(model):
+    """Imaginary-time simple updates of an x-polarized Néel product state."""
+    parity = jnp.indices((model.rows, model.columns)).sum(axis=0) % 2
+    spinors = jnp.stack([jnp.ones_like(parity), 1 - 2 * parity], axis=-1) / jnp.sqrt(
+        2.0
+    )
+    step = jnp.array([0.2, 0.1, 0.05, 0.025])
+    unit = jnp.eye(4).reshape(2, 2, 2, 2)
+    gates = unit - jnp.tanh(step / 2)[:, None, None, None, None] * unit.swapaxes(0, 1)
+    sites = square_peps(spinors, gates, model.bond_dim, batch_size=8)
+    return sites.ravel()[model.padded_indices]
+
+
 def optimize(
-    model, boundary, h, states, key, iterations, burn, *, tied=True, chunk=None
+    model,
+    boundary,
+    h,
+    states,
+    key,
+    iterations,
+    burn,
+    *,
+    tied=True,
+    chunk=None,
+    real=False,
 ):
-    """One SR step for initialization, then the random sign update of Eq. (10)."""
+    """Initialize by SR or simple update, then apply Eq. (10)."""
     batch = states.shape[0]
     chunk = chunk or max(1, batch // 2)
     if tied:
@@ -202,11 +226,11 @@ def optimize(
         w = jnp.tile(jnp.array([1.0, 0.40, 0.09, 0.04, 0.01, 0.09]), 3)
     else:
         idx = sign = None
-        key, init_key = jax.random.split(key)
-        w = jax.random.normal(init_key, (model.nparams,)) / model.bond_dim
+        w = heisenberg_start(model)
 
     def unpack(x):
-        return (x[idx] * sign if tied else x).astype(complex)
+        params = x[idx] * sign if tied else x
+        return params if real else params.astype(complex)
 
     def sample(params, c):
         diagonal, elements, flips = vmc.connected(h, c)

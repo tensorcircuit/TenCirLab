@@ -165,18 +165,26 @@ def untied_step_check():
     h = vmc.pauli_local(operator(model.nsites, square(3)))
     boundary = BoundaryMPS(model, 3)
     states = jnp.tile(jnp.arange(9, dtype=jnp.int32) % 2, (4, 1))
-    theta, _, _, hist = optimize(
-        model,
-        boundary,
-        h,
-        states,
-        jax.random.key(19),
-        [1, 0, 0, 0],
-        1,
-        tied=False,
-        chunk=2,
-    )
+
+    def run(real):
+        return optimize(
+            model,
+            boundary,
+            h,
+            states,
+            jax.random.key(19),
+            [1, 0, 0, 0],
+            1,
+            tied=False,
+            chunk=2,
+            real=real,
+        )
+
+    theta, samples, _, hist = run(True)
+    _, reference, _, energies = run(False)
     assert theta.shape == (model.nparams,) and np.isfinite(hist).all()
+    np.testing.assert_array_equal(samples, reference)
+    np.testing.assert_allclose(hist, energies, atol=1e-10, rtol=1e-10)
 
 
 def main():
