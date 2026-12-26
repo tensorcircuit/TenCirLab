@@ -91,14 +91,19 @@ the wavefunction under global spin inversion. We omit a separate fit without
 spin inversion. Each coordination starts with weights
 $(1,0.40,0.09,0.04,0.01,0.09)$.
 
-We use eight burn-in sweeps with `sample_sweeps` and one stochastic
+For the tied reproduction we use eight burn-in sweeps with `sample_sweeps` and one stochastic
 reconfiguration step (`sr_solve`, shift 0.25, step 0.055) in place of the
 paper's simple-update initialization. The following 170 updates use the
 random sign-gradient rule in Eq. (10). `BoundaryMPS.estimators` computes
 scores and amplitude ratios together, and `vmc.energy_gradient` streams the
 energy-score covariance in chunks without forming a $P\times P$ metric matrix.
-`optimize(..., tied=False)` also supports independent site tensors for
-arbitrary $(L, D)$. Each parameter receives an independent uniform step
+For independent site tensors, `optimize(..., tied=False)` initializes a
+staggered product of $+x$ and $-x$ spinors with `simple_update.square_peps`.
+The four imaginary-time steps 0.2, 0.1, 0.05 and 0.025 are our choice.
+Each step applies $I-\tanh(\delta\tau/2)\,\mathrm{SWAP}$, proportional to
+the Heisenberg imaginary-time gate, on the two horizontal and two vertical
+bond colours. The bond weights are split equally between endpoints.
+Each parameter receives an independent uniform step
 multiplier. Step lengths 0.005, 0.002, 0.001 and 0.0005 last 25, 65, 60 and
 20 iterations respectively.
 
@@ -143,7 +148,7 @@ sweeps on CPU, sweep plus local energy takes 36.8 h sequential and 183.7 h
 random (57.3 h and 204.3 h when also evaluating 16-pair $M^2$ on every sweep).
 For Fig. 2 ($32\times32$, $D=8$, $P=7{,}496{,}192$), scaling the original compiled
 independent-parameter full step (`sweep` + `estimators` + `vmc.energy_gradient`)
-gives 115,000–128,000 unbatched CPU hours and ~13 GiB working memory per chunk
+originally suggested 115,000–128,000 unbatched CPU hours and ~13 GiB working memory per chunk
 sample (~36 GiB at `chunk=1`) due to unstreamed band environments. For
 Fig. 11(a), the 4-configuration $32\times32$, $D=8$, $D_{c1}=200$ reference
 extrapolates to 6.5–9.2 min on CPU (10–14 min with a $D_{c1}=16\dots128$ scan)
@@ -170,11 +175,49 @@ At side 8 the complex scores and ratios agree elementwise with the original
 implementation (maximum absolute difference zero). The timings were taken
 on a shared host under variable load. The comparison supports the memory
 reduction. It does not establish a throughput gain for the complex path.
-At finite cutoff the fitted real and complex boundaries can differ. On
-this random input the maximum absolute differences in scores and ratios
-were 13.03 and 11.74. The small untruncated real test checks the score
-against exact differentiation and the ratios against direct contractions.
-The reference plots still use the original tied parameterization.
+### Real and complex boundary fits
+
+`optimize` keeps complex contractions by default. Pass `real=True` for
+real-valued bosonic contractions. For the same random tensors at side 8,
+the maximum absolute score difference at cutoff 24 was 13.03. The table
+compares all 112 nearest-neighbour flip ratios and the resulting local
+energy per site on that one checkerboard. These are single configurations,
+not estimates of the ground-state energy.
+
+| Cutoff | Maximum ratio difference | Real local energy | Complex local energy |
+| ---: | ---: | ---: | ---: |
+| 24 | 11.74 | -0.908130 | -0.447456 |
+| 48 | 104.96 | -0.633019 | 0.731896 |
+| 64 | 3.46e-11 | 0.151597 | 0.151597 |
+| 96 | 12.90 | -0.290609 | -0.467633 |
+
+The discrepancy is sensitive to the fitted subspace. Increasing the cutoff
+from 24 to 48 made it larger. The close agreement at 64 did not persist
+at 96. After simple update on the
+same lattice, the maximum differences in scores and ratios were 5.57e-13
+and 2.59e-13 at cutoff 24, and 5.33e-15 and 1.05e-14 at cutoff 48.
+Both dtypes gave local energy -0.776619 per site at both cutoffs. The
+small untruncated test checks the score against exact differentiation
+and the ratios against direct contractions.
+
+### Streamed sign-gradient step
+
+The following float64 measurements include a sequential sweep on each of
+two opposite checkerboards, all local ratios and scores, streamed
+`vmc.energy_gradient` with chunk size one and a sign update. We ran two
+synchronized calls with the same initial parameters, fresh random keys,
+$D=8$, $D_c=24$ and four shared CPU cores. The first call includes
+compilation. Peak process RSS includes initialization and, for side 8,
+the preceding cutoff checks. Initialization is timed separately.
+
+| Side | Simple update (s) | First step (s) | Warm step (s) | Peak RSS (KiB) |
+| ---: | ---: | ---: | ---: | ---: |
+| 8 | 5.03 | 28.49 | 13.40 | 1,493,224 |
+| 32 | 12.64 | 379.24 | 365.87 | 2,039,004 |
+
+This measures a two-sample step. The reference plots still use tied
+parameters. The 170 updates of 45,000 sweeps, multiworker throughput
+and the full cutoff-200 reference remain open in #142.
 
 ## Checks and scope
 
@@ -191,7 +234,7 @@ python verify.py
 spin products and opposite-spin swaps. It compares `vmc.scores` with boundary
 scores on $3\times3$, verifies `cutoff_errors(..., reference_chi=...)` against
 exact-denominator errors, exercises an independent-tensor `optimize(..., tied=False)`
-step with `vmc.energy_gradient`, and checks four sampled local energies and
+step with `vmc.energy_gradient` in both dtypes, and checks four sampled local energies and
 amplitudes against exact contraction. The maximum local-energy difference is
 $8.87\times10^{-7}$ per site and the maximum relative amplitude difference is
 $5.42\times10^{-6}$ at the default scale.
