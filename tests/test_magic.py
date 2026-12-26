@@ -10,7 +10,11 @@ from scipy.optimize import linprog
 from stim import PauliString, Tableau  # pylint: disable=no-name-in-module
 import tensorcircuit as tc
 
-from tencirlab.magic import RobustnessSolver, symmetric_stabilizer_renyi_entropy
+from tencirlab.magic import (
+    RobustnessSolver,
+    certified_ensemble,
+    symmetric_stabilizer_renyi_entropy,
+)
 
 
 def clifford_orbit_atoms(n):
@@ -129,7 +133,14 @@ def test_four_qubit_mixed_state_against_full_primal():
             method="highs-ipm",
         )
         assert reference.success
-        np.testing.assert_allclose(solver(moments), reference.fun, rtol=0, atol=2e-6)
+        cert = solver.certificate(moments)
+        np.testing.assert_allclose(cert.lower, reference.fun, rtol=0, atol=2e-6)
+        np.testing.assert_allclose(moments @ cert.witness, cert.lower, atol=1e-12)
+        assert np.max(np.abs(atoms.T @ cert.witness)) <= 1 + 1e-10
+        assert reference.fun <= cert.upper + 1e-8
+        assert 0 <= cert.upper - cert.lower <= 2e-6
+        assert solver.stats.largest_block == 4
+        assert solver.stats.pricing_calls > 0
 
 
 def test_conserved_y_with_unequal_sector_probabilities():
@@ -144,9 +155,11 @@ def test_conserved_y_with_unequal_sector_probabilities():
     moments[8:, 8:] = prob * magic - (1 - prob) * mixed
     with tc.runtime_backend("jax"), tc.runtime_dtype("complex128"):
         reference = prob * RobustnessSolver(3)(magic.ravel()) + (1 - prob)
-        np.testing.assert_allclose(
-            RobustnessSolver(4)(moments.ravel()), reference, atol=2e-6, rtol=0
-        )
+        cert = RobustnessSolver(4).certificate(moments.ravel())
+        np.testing.assert_allclose(cert.lower, reference, atol=2e-6, rtol=0)
+        np.testing.assert_allclose(moments.ravel() @ cert.witness, reference, atol=2e-6)
+        assert np.max(np.abs(clifford_orbit_atoms(4).T @ cert.witness)) <= 1 + 1e-9
+        assert cert.upper - cert.lower <= 2e-6
 
 
 def test_streamed_pricing_with_bell_witness():
@@ -164,3 +177,18 @@ def test_streamed_pricing_with_bell_witness():
         ids, maximum = solver._price(dual)
         assert not ids.size
         np.testing.assert_allclose(maximum, 0.85, rtol=0, atol=1e-12)
+
+
+def test_censored_sweep_and_zero_success():
+    values = np.array([[1.0, 1.0, 1.0], [3.0, np.nan, np.nan]])
+    eligible = np.array([[True, True, True], [True, True, False]])
+    mean, sem, count = certified_ensemble(values, eligible)
+    np.testing.assert_array_equal(count, [2, 1, 1])
+    np.testing.assert_allclose(mean, [2, np.nan, 1])
+    np.testing.assert_allclose(sem, [1, np.nan, np.nan])
+    with tc.runtime_backend("jax"), tc.runtime_dtype("complex128"):
+        solver = RobustnessSolver(1)
+        bloch = np.array([1.0, 0.6, 0.8, 0.0])
+        with np.testing.assert_raises(TimeoutError):
+            solver.certificate(bloch, deadline=0.0)
+        np.testing.assert_allclose(solver(bloch), 1.4)

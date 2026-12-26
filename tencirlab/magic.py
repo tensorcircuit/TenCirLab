@@ -1,8 +1,10 @@
 """Stabilizer Rényi entropy and robustness of magic."""
 
+from dataclasses import dataclass
 from functools import lru_cache, partial
 from itertools import combinations
 from math import comb, sqrt
+from time import perf_counter
 
 import highspy
 import jax
@@ -201,6 +203,28 @@ def _flag_observables(d, flag):
     return np.array(indices).reshape(2, -1), np.array(signs).reshape(2, -1)
 
 
+@dataclass(frozen=True)
+class RobustnessCertificate:
+    """Feasible Pauli witness, its objective and a primal upper bound."""
+
+    witness: np.ndarray
+    lower: float
+    upper: float
+
+
+@dataclass
+class _SolveStats:
+    deadline: float = np.inf
+    master: float = 0.0
+    pricing: float = 0.0
+    pricing_calls: int = 0
+    largest_block: int = 0
+
+    def check_time(self):
+        if perf_counter() >= self.deadline:
+            raise TimeoutError("robustness sweep budget exhausted")
+
+
 class RobustnessSolver:
     """
     Exact signed stabilizer-decomposition norm in Hermitian (X mask, Z mask) order.
@@ -239,8 +263,10 @@ class RobustnessSolver:
 
     def reset(self) -> None:
         """Start a new noise sweep, retaining only state-independent group tables."""
+        self.stats = _SolveStats()
         self.cursor = 0
         self.witness = np.zeros(self.dimension**2)
+        self.witness[0] = 1.0
         self.master = None
         self.flag = None
         self.sectors = ()
@@ -270,6 +296,7 @@ class RobustnessSolver:
         largest = 0.0
         ntiles = (self.groups + self.block_groups - 1) // self.block_groups
         for _ in range(ntiles):
+            self.stats.check_time()
             start = self.cursor * self.block_groups
             self.cursor = (self.cursor + 1) % ntiles
             peak, overlaps = _tile_overlaps(
@@ -301,12 +328,37 @@ class RobustnessSolver:
 
     def __call__(self, paulis: np.ndarray) -> float:
         """Return the robustness with an absolute primal–dual gap of at most 2e-6."""
+        return self.certificate(paulis).lower
+
+    def certificate(
+        self, paulis: np.ndarray, *, deadline: float = np.inf
+    ) -> RobustnessCertificate:
+        """
+        Certify normalized logical moments, retaining the basis for the next call.
+
+        The optional perf_counter deadline is checked between native solves and
+        pricing tiles. On TimeoutError no estimate is returned. stats reports
+        master and pricing seconds for this call, including all flagged blocks.
+        """
+        self.stats = _SolveStats(deadline)
+        return self._solve(paulis, self.stats)
+
+    def _solve(self, paulis, stats):
+        self.stats = stats
+        stats.check_time()
         d = self.dimension
+        unit = np.zeros_like(paulis)
+        unit[0] = 1
+        if not np.any(paulis[d:]) or np.linalg.norm(paulis[1:], ord=1) <= 1.0:
+            return RobustnessCertificate(unit, 1.0, 1.0)
         if d == 2:
-            return max(1.0, np.linalg.norm(paulis[1:], ord=1))
-        if not np.any(paulis[d:]) or np.linalg.norm(paulis[1:], ord=1) <= 1 + 1e-10:
-            return 1.0
+            witness = np.sign(paulis)
+            witness[0] = 0
+            norm = float(paulis @ witness)
+            return RobustnessCertificate(witness, norm, norm)
         if self.small_polytope is not None:
+            stats.largest_block = max(stats.largest_block, d.bit_length() - 1)
+            start = perf_counter()
             result = linprog(
                 -paulis,
                 A_ub=self.small_polytope,
@@ -314,17 +366,23 @@ class RobustnessSolver:
                 bounds=(-1, 1),
                 method="highs",
             )
+            stats.master += perf_counter() - start
             if not result.success:
                 raise RuntimeError(result.message)
-            return max(1.0, -result.fun)
+            witness = result.x / max(1.0, np.max(self.small_polytope @ result.x))
+            if paulis @ witness < 1.0:
+                witness = unit
+            upper = max(1.0, -result.fun)
+            return RobustnessCertificate(witness, paulis @ witness, upper)
         flag = _commuting_pauli(paulis, d)
         if flag is not None:
             return self._flagged_norm(paulis, flag)
+        stats.largest_block = max(stats.largest_block, d.bit_length() - 1)
         return self._restricted_norm(paulis)
 
     def _flagged_norm(self, paulis, flag):
-        # Measuring a conserved Pauli is a free operation. Conversely the
-        # state is the mixture of its two flagged blocks, so the bound is tight.
+        # Measuring a conserved Pauli is free. Lift the two witnesses with
+        # (I +/- flag) / 2, including the signs of the Clifford frame.
         if flag != self.flag:
             self.flag = flag
             qubits = self.dimension.bit_length() - 2
@@ -333,13 +391,16 @@ class RobustnessSolver:
             )
         indices, signs = _flag_observables(self.dimension, flag)
         plain, signed = paulis[indices] * signs
-        total = 0.0
-        for sector, block in zip(
-            self.sectors, ((plain + signed) / 2, (plain - signed) / 2)
-        ):
+        witness = np.zeros_like(paulis)
+        upper = 0.0
+        for sector, sign in zip(self.sectors, (1, -1)):
+            block = (plain + sign * signed) / 2
             if block[0] > 0:
-                total += block[0] * sector(block / block[0])
-        return max(1.0, total)
+                cert = sector._solve(block / block[0], self.stats)
+                witness[indices[0]] += signs[0] * cert.witness / 2
+                witness[indices[1]] += sign * signs[1] * cert.witness / 2
+                upper += block[0] * cert.upper
+        return RobustnessCertificate(witness, paulis @ witness, upper)
 
     def _restricted_norm(self, paulis):
         # A tiny L1 penalty selects sparse witnesses on degenerate optimal faces.
@@ -358,27 +419,64 @@ class RobustnessSolver:
             )
         costs = np.concatenate((-paulis, paulis)) + penalty
         self.master.changeColsCost(costs.size, np.arange(costs.size), costs)
-        lower = max(1.0, paulis @ self.witness)
+        lower = paulis @ self.witness
+        if lower < 1.0:
+            self.witness = np.zeros_like(paulis)
+            self.witness[0] = 1.0
+            lower = 1.0
         while True:
+            self.stats.check_time()
+            start = perf_counter()
             self.master.run()
+            self.stats.master += perf_counter() - start
             if self.master.getModelStatus() != highspy.HighsModelStatus.kOptimal:
                 raise RuntimeError(
                     self.master.modelStatusToString(self.master.getModelStatus())
                 )
             upper = -self.master.getObjectiveValue() + 1e-6
             if upper - lower <= 2e-6:
-                return lower
+                return RobustnessCertificate(self.witness, lower, max(lower, upper))
             solution = self.master.getSolution()
             positive, negative = np.asarray(solution.col_value).reshape(2, -1)
             dual = positive - negative
             tolerance = min(1e-8, 5e-7 / max(1.0, paulis @ dual))
-            ids, largest = self._price(dual, tolerance)
+            start = perf_counter()
+            self.stats.pricing_calls += 1
+            try:
+                ids, largest = self._price(dual, tolerance)
+            finally:
+                self.stats.pricing += perf_counter() - start
             if not ids.size:
-                self.witness = dual / max(1.0, largest)
-                return max(1.0, paulis @ self.witness)
+                candidate = dual / max(1.0, largest)
+                if paulis @ candidate > lower:
+                    self.witness = candidate
+                    lower = paulis @ candidate
+                return RobustnessCertificate(self.witness, lower, max(lower, upper))
             if self.master.getNumRow() > 4 * paulis.size:
                 # Basic slack rows well inside both bounds have zero LP multiplier.
                 drop = np.flatnonzero(np.abs(solution.row_value) < 0.9)
                 if drop.size:
                     self.master.deleteRows(drop.size, drop.astype(np.int32))
             self._add(ids)
+
+
+def certified_ensemble(
+    values: np.ndarray, eligible: np.ndarray
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """
+    Mean, standard error and certified count over independent rows.
+
+    Missing eligible values suppress the corresponding mean and error. A zero
+    postselection probability makes a row ineligible for that column.
+    """
+    valid = eligible & np.isfinite(values)
+    count = valid.sum(axis=0)
+    complete = (count > 0) & (count == eligible.sum(axis=0))
+    mean = np.where(valid, values, 0).sum(axis=0) / np.maximum(count, 1)
+    variance = np.where(valid, (values - mean) ** 2, 0).sum(axis=0)
+    sem = np.sqrt(variance / np.maximum(count * (count - 1), 1))
+    return (
+        np.where(complete, mean, np.nan),
+        np.where(complete & (count > 1), sem, np.nan),
+        count,
+    )

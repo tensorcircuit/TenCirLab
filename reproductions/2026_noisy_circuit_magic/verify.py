@@ -140,12 +140,51 @@ def verify(data, ref):
             compare(f"Fig. 3C N={n}", entropy, ref["sre"][i - 1], 0.08)
 
 
+def verify_ensemble(out, n, source):
+    for cut, index in (("rom", n // 2 - 3), ("mixed", n // 2 - 2)):
+        reference = source[cut][index]
+        with np.load(out / f"{cut}_{n}.npz") as data:
+            lower, upper = data["lower"], data["upper"]
+            valid = np.isfinite(lower)
+            assert np.all(upper[valid] - lower[valid] <= 2e-6)
+            assert np.all(upper[valid] >= lower[valid] - 1e-12)
+            assert not np.any(valid & data["censored"])
+            for seed in data["seeds"]:
+                with np.load(out / f"{cut}_{n}_seed{seed}.npz") as record:
+                    rows = record["moments"]
+                    np.testing.assert_allclose(rows[:, 0], data["success"][seed])
+                    objective = (rows * record["witnesses"]).sum(axis=1)
+                    np.testing.assert_allclose(
+                        objective, rows[:, 0] * lower[seed], atol=1e-10, rtol=1e-10
+                    )
+            np.testing.assert_array_equal(data["kept"], valid.sum(axis=0))
+            eligible = data["success"] > 1e-12
+            complete = (eligible == valid).all(axis=0) & valid.any(axis=0)
+            np.testing.assert_array_equal(np.isfinite(data["mean"]), complete)
+            for j in np.flatnonzero(complete):
+                values = lower[valid[:, j], j]
+                np.testing.assert_allclose(data["mean"][j], np.mean(values))
+                if len(values) > 1:
+                    sem = np.std(values, ddof=1) / np.sqrt(len(values))
+                    np.testing.assert_allclose(data["sem"][j], sem)
+            print(cut, n, "retained", data["kept"], "timed out", data["censored"].sum())
+            if complete.any():
+                delta = data["mean"][complete] - reference[complete]
+                print("RMS on complete strengths", rms(delta), "points", complete.sum())
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--ensemble", type=int, choices=(10, 12))
     add_output_argument(parser)
     args = parser.parse_args()
-    out = output_directory(parser, __file__, args.out)
+    scale = "ensemble" if args.ensemble else "default"
+    out = output_directory(parser, __file__, args.out, scale=scale)
     reference = Path(__file__).resolve().parent / "reference" / "published.npz"
+    if args.ensemble:
+        with np.load(reference) as source:
+            verify_ensemble(out, args.ensemble, source)
+        return
     with np.load(out / "observables.npz") as data, np.load(reference) as source:
         verify(data, source)
     check_depolarizing()

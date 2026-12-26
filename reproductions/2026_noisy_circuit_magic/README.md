@@ -68,3 +68,21 @@ Run from the repository root with the project installed.
 python reproductions/2026_noisy_circuit_magic/main.py
 python reproductions/2026_noisy_circuit_magic/verify.py
 ~~~
+
+### Certified sweeps at larger sizes
+
+The optional pilot for [#99](https://github.com/tensorcircuit/TenCirLab/issues/99) takes the same predeclared encoder indices 0, 1 and 2 for each size and both cuts. This includes the difficult unsplit $N=12$ encoder 0 and the reduced encoder 2. The default and test scales do not run the pilot.
+
+~~~sh
+for n in 10 12
+do
+    python reproductions/2026_noisy_circuit_magic/main.py --ensemble "$n" --count 3 --seconds 120
+    python reproductions/2026_noisy_circuit_magic/verify.py --ensemble "$n"
+done
+~~~
+
+Each solver reuses its simplex basis along a cut and resets between encoders. Pure damping uses 21 strengths including the two endpoints. The competing channel uses the 20 published strengths through 0.95. The per-encoder, per-cut solver deadline is cooperative. A native solve or a pricing tile can run past it. The first timed-out point is marked in `censored`, and later eligible points on that sweep remain unattempted. The agreement checks compare only strengths with a complete eligible sample.
+
+The separate `ensemble_output` directory holds raw moments and witnesses by seed, lower and upper bounds, retained counts, sample means, standard errors, and solver, master and pricing seconds. The process RSS high-water mark is cumulative (KiB on Linux). The largest LP block records the actual logical width after symmetry reduction. A zero-probability postselection contributes no conditional state. One unfinished eligible solve suppresses both the mean and the error at that strength. With fewer than two retained encoders the error is undefined.
+
+Verification reconstructs every witness objective, checks gaps and recomputes the ensemble statistics. Independent tests check witness feasibility against the full four-qubit Clifford orbit, including for a lifted conserved-Pauli witness. The pilot does not establish feasibility of the 500 and 300 encoder counts. Complete sweep times for unsplit instances are needed before projecting that cost.
