@@ -342,8 +342,8 @@ class RobustnessSolver:
         """
         Certify normalized logical moments, retaining the basis for the next call.
 
-        The optional perf_counter deadline is checked between native solves and
-        pricing tiles. On TimeoutError no estimate is returned. stats reports
+        The optional perf_counter deadline limits the HiGHS master and is checked
+        between pricing tiles. TimeoutError discards incomplete results. stats reports
         master and pricing seconds for this call, including all flagged blocks.
         """
         self.stats = stats = _SolveStats(deadline)
@@ -380,7 +380,41 @@ class RobustnessSolver:
         if flag is not None:
             return self._flagged_norm(paulis, flag)
         stats.largest_block = max(stats.largest_block, d.bit_length() - 1)
+        pair = self._pair_certificate(paulis)
+        if pair is not None:
+            return pair
         return self._restricted_norm(paulis)
+
+    def _pair_certificate(self, paulis):
+        """Try a signed decomposition on basis states and two-term stabilizers."""
+        d = self.dimension
+        indices = np.arange(d)
+        phase = 1j ** np.bitwise_count(indices[:, None] & indices)
+        # entries[x, i] = rho[i xor x, i]. For each unordered pair use
+        # (|i> + phase |j>)/sqrt(2) with phase in {1,-1,i,-i} to pay for
+        # the real and imaginary parts separately. Pay the leftover diagonal
+        # in signed computational-basis states.
+        entries = (paulis.reshape(d, d) * phase) @ self.characters / d
+        diagonal = entries[0].real
+        cost = np.abs(entries[1:].real) + np.abs(entries[1:].imag)
+        upper = cost.sum() + np.abs(diagonal - cost.sum(axis=0)).sum()
+        # W = I - 2|i><i| + (u |j><i| + h.c.), where j = i xor x.
+        # A stabilizer is uniform on its support. When both indices occur,
+        # <W> lies in [1-4/support_size, 1], hence in [-1,1].
+        size = np.maximum(np.abs(entries.real), np.abs(entries.imag))
+        x, i = divmod(np.argmax(size - diagonal), d)
+        witness = np.zeros_like(paulis)
+        witness[0] = 1.0
+        if x and size[x, i] > diagonal[i]:
+            z = entries[x, i]
+            u = np.sign(z.real) if abs(z.real) >= abs(z.imag) else 1j * np.sign(z.imag)
+            scale = (2.0 / d) * self.characters[i]
+            witness[:d] -= scale
+            witness[x * d : (x + 1) * d] = scale * (phase[x].conj() * u).real
+        lower = paulis @ witness
+        if upper - lower <= 2e-6:
+            return RobustnessCertificate(witness, lower, max(lower, upper))
+        return None
 
     def _flagged_norm(self, paulis, flag):
         # Measuring a conserved Pauli is free. Lift the two witnesses with
@@ -434,8 +468,15 @@ class RobustnessSolver:
         while True:
             self.stats.check_time()
             start = perf_counter()
+            # HiGHS counts run time cumulatively on this warm-started model.
+            remaining = self.stats.deadline - start
+            self.master.setOptionValue(
+                "time_limit", self.master.getRunTime() + remaining
+            )
             self.master.run()
             self.stats.master += perf_counter() - start
+            if self.master.getModelStatus() == highspy.HighsModelStatus.kTimeLimit:
+                raise TimeoutError("robustness sweep budget exhausted")
             if self.master.getModelStatus() != highspy.HighsModelStatus.kOptimal:
                 raise RuntimeError(
                     self.master.modelStatusToString(self.master.getModelStatus())

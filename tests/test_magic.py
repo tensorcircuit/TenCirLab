@@ -7,59 +7,18 @@ import jax.numpy as jnp
 import numpy as np
 from scipy import sparse
 from scipy.optimize import linprog
-from stim import PauliString, Tableau  # pylint: disable=no-name-in-module
 import tensorcircuit as tc
 
+from tencirlab._stabilizer_check import (
+    _expectations,
+    clifford_orbit_atoms,
+    sector_bounds,
+)
 from tencirlab.magic import (
     RobustnessSolver,
     certified_ensemble,
     symmetric_stabilizer_renyi_entropy,
 )
-
-
-def clifford_orbit_atoms(n):
-    """Enumerate signed Pauli expectations in the Clifford orbit of |0...0>."""
-    d = 1 << n
-    bits = 1 << np.arange(n - 1, -1, -1)
-    paulis = [
-        PauliString.from_numpy(xs=(x & bits) != 0, zs=(z & bits) != 0)
-        for x in range(d)
-        for z in range(d)
-    ]
-    gates = [(name, [i]) for name in ("H", "S") for i in range(n)]
-    gates += [("CX", [i, i + 1]) for i in range(n - 1)]
-    permutations = []
-    for name, sites in gates:
-        tableau = Tableau(n)
-        tableau.append(Tableau.from_named_gate(name), sites)
-        positive = []
-        for pauli in paulis:
-            image = tableau(pauli)
-            xs, zs = image.to_numpy()
-            label = int(xs @ bits) * d + int(zs @ bits)
-            positive.append(label + (d * d if image.sign.real < 0 else 0))
-        permutations.append(positive + [label ^ (d * d) for label in positive])
-
-    zero_state = tuple(range(d))
-    seen = {zero_state}
-    pending = [zero_state]
-    while pending:
-        state = pending.pop()
-        for permutation in permutations:
-            other = tuple(sorted(permutation[label] for label in state))
-            if other not in seen:
-                seen.add(other)
-                pending.append(other)
-
-    labels = np.asarray(sorted(seen), dtype=np.int32).ravel()
-    return sparse.csc_matrix(
-        (
-            np.where(labels < d * d, 1.0, -1.0),
-            labels % (d * d),
-            np.arange(len(seen) + 1) * d,
-        ),
-        shape=(d * d, len(seen)),
-    )
 
 
 def test_symmetric_entropy_against_full_statevector():
@@ -192,3 +151,41 @@ def test_censored_sweep_and_zero_success():
         with np.testing.assert_raises(TimeoutError):
             solver.certificate(bloch, deadline=0.0)
         np.testing.assert_allclose(solver(bloch), 1.4)
+
+
+def test_sector_bounds_with_conserved_z():
+    # Flag 0 contains a magic qubit, flag 1 a maximally mixed state.
+    moments = np.zeros((4, 4))
+    moments[0, :2] = [1, 0.24]
+    moments[1, :2] = [0.32, 0.0]
+    moments[:, 2:] = moments[:, :2]
+    moments[0, 2] = -0.2
+    with tc.runtime_backend("jax"), tc.runtime_dtype("complex128"):
+        cert = RobustnessSolver(2).certificate(moments.ravel())
+    # Pinch the witness in the same Z sectors as the state.
+    witness = cert.witness.reshape(4, 4).copy()
+    witness[2:] = 0
+    bounds = sector_bounds(moments.ravel(), witness.ravel(), (2,))
+    np.testing.assert_allclose(bounds, [1.16, 1.16], atol=1e-8)
+
+
+def test_pair_certificate_against_all_four_qubit_stabilizers():
+    # The dominant coherence connects 3 to 12. Three stabilizer mixtures
+    # span the remaining directions so there is no conserved Pauli.
+    with tc.runtime_backend("jax"), tc.runtime_dtype("complex128"):
+        basis = np.eye(16)
+        atoms = clifford_orbit_atoms(4)
+        for phase in (-1, 1j):
+            ket = (3 * basis[3] + phase * basis[12]) / np.sqrt(10)
+            rho = 0.7 * np.outer(ket, ket.conj())
+            for flip in (1, 2, 4):
+                pair = basis[3] + basis[3 ^ flip]
+                rho += 0.05 * np.outer(pair, pair)
+            solver = RobustnessSolver(4)
+            moments = _expectations(rho)
+            cert = solver.certificate(moments)
+            assert solver.stats.largest_block == 4 and solver.stats.pricing_calls == 0
+            np.testing.assert_allclose(
+                [cert.lower, cert.upper], 1.28, atol=1e-12, rtol=0
+            )
+            assert np.max(np.abs(atoms.T @ cert.witness)) <= 1 + 1e-12
