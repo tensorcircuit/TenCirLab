@@ -86,3 +86,18 @@ Each solver reuses its simplex basis along a cut and resets between encoders. Pu
 The separate `ensemble_output` directory holds raw moments and witnesses by seed, lower and upper bounds, retained counts, sample means, standard errors, and solver, master and pricing seconds. The process RSS high-water mark is cumulative (KiB on Linux). The largest LP block records the actual logical width after symmetry reduction. A zero-probability postselection contributes no conditional state. One unfinished eligible solve suppresses both the mean and the error at that strength. With fewer than two retained encoders the error is undefined.
 
 Verification reconstructs every witness objective, checks gaps and recomputes the ensemble statistics. Independent tests check witness feasibility against the full four-qubit Clifford orbit, including for a lifted conserved-Pauli witness. The pilot does not establish feasibility of the 500 and 300 encoder counts. Complete sweep times for unsplit instances are needed before projecting that cost.
+
+#### Timed pilot
+
+We used the three indices above with `--seconds 35` on four shared CPU cores. The wall times include moment construction and saving the per-seed certificates. RSS includes prior cuts in the same process. The clock can overrun during a native LP solve. The certified counts below are strengths per encoder, in index order.
+
+| Cut | N | Certified strengths | Censored sweeps | Wall (s) | Peak RSS (MiB) |
+| --- | ---: | --- | ---: | ---: | ---: |
+| Pure damping | 10 | 21, 1, 1 | 2 | 94.86 | 496.3 |
+| Competing | 10 | 20, 0, 0 | 2 | 111.26 | 500.3 |
+| Pure damping | 12 | 1, 1, 21 | 2 | 111.75 | 524.6 |
+| Competing | 12 | 0, 0, 7 | 3 | 175.49 | 557.6 |
+
+The largest gap among all certified points was $1.04\times10^{-6}$ or less. The only point with a complete three-encoder sample was pure damping at $p=0$ for each size. Its absolute differences from the published curves were $3.86\times10^{-9}$ and $2.13\times10^{-9}$. Agreement at this stabilizer endpoint provides no test of the interior ensemble.
+
+For the unsplit $N=12$ encoder 0, the first interior damping solve at $p=0.05$ spent 55.46 s in the restricted master and 0.94 s in pricing before the timeout. On the competing cut at $p=0$ these times were 73.96 and 0.14 s. The next optimization target is the restricted LP for these cases. Using the censored times as complete solves would understate their cost.
