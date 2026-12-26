@@ -220,6 +220,12 @@ class _SolveStats:
     pricing_calls: int = 0
     largest_block: int = 0
 
+    def include(self, other):
+        self.master += other.master
+        self.pricing += other.pricing
+        self.pricing_calls += other.pricing_calls
+        self.largest_block = max(self.largest_block, other.largest_block)
+
     def check_time(self):
         if perf_counter() >= self.deadline:
             raise TimeoutError("robustness sweep budget exhausted")
@@ -340,11 +346,7 @@ class RobustnessSolver:
         pricing tiles. On TimeoutError no estimate is returned. stats reports
         master and pricing seconds for this call, including all flagged blocks.
         """
-        self.stats = _SolveStats(deadline)
-        return self._solve(paulis, self.stats)
-
-    def _solve(self, paulis, stats):
-        self.stats = stats
+        self.stats = stats = _SolveStats(deadline)
         stats.check_time()
         d = self.dimension
         unit = np.zeros_like(paulis)
@@ -396,7 +398,12 @@ class RobustnessSolver:
         for sector, sign in zip(self.sectors, (1, -1)):
             block = (plain + sign * signed) / 2
             if block[0] > 0:
-                cert = sector._solve(block / block[0], self.stats)
+                try:
+                    cert = sector.certificate(
+                        block / block[0], deadline=self.stats.deadline
+                    )
+                finally:
+                    self.stats.include(sector.stats)
                 witness[indices[0]] += signs[0] * cert.witness / 2
                 witness[indices[1]] += sign * signs[1] * cert.witness / 2
                 upper += block[0] * cert.upper

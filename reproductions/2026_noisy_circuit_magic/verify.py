@@ -140,37 +140,41 @@ def verify(data, ref):
             compare(f"Fig. 3C N={n}", entropy, ref["sre"][i - 1], 0.08)
 
 
+def load_arrays(path):
+    with np.load(path) as archive:
+        return dict(archive)
+
+
 def verify_ensemble(out, n, source):
     for cut, index in (("rom", n // 2 - 3), ("mixed", n // 2 - 2)):
         reference = source[cut][index]
-        with np.load(out / f"{cut}_{n}.npz") as data:
-            lower, upper = data["lower"], data["upper"]
-            valid = np.isfinite(lower)
-            assert np.all(upper[valid] - lower[valid] <= 2e-6)
-            assert np.all(upper[valid] >= lower[valid] - 1e-12)
-            assert not np.any(valid & data["censored"])
-            for seed in data["seeds"]:
-                with np.load(out / f"{cut}_{n}_seed{seed}.npz") as record:
-                    rows = record["moments"]
-                    np.testing.assert_allclose(rows[:, 0], data["success"][seed])
-                    objective = (rows * record["witnesses"]).sum(axis=1)
-                    np.testing.assert_allclose(
-                        objective, rows[:, 0] * lower[seed], atol=1e-10, rtol=1e-10
-                    )
-            np.testing.assert_array_equal(data["kept"], valid.sum(axis=0))
-            eligible = data["success"] > 1e-12
-            complete = (eligible == valid).all(axis=0) & valid.any(axis=0)
-            np.testing.assert_array_equal(np.isfinite(data["mean"]), complete)
-            for j in np.flatnonzero(complete):
-                values = lower[valid[:, j], j]
-                np.testing.assert_allclose(data["mean"][j], np.mean(values))
-                if len(values) > 1:
-                    sem = np.std(values, ddof=1) / np.sqrt(len(values))
-                    np.testing.assert_allclose(data["sem"][j], sem)
-            print(cut, n, "retained", data["kept"], "timed out", data["censored"].sum())
-            if complete.any():
-                delta = data["mean"][complete] - reference[complete]
-                print("RMS on complete strengths", rms(delta), "points", complete.sum())
+        data = load_arrays(out / f"{cut}_{n}.npz")
+        lower, upper = data["lower"], data["upper"]
+        valid = np.isfinite(lower)
+        assert np.all(upper[valid] - lower[valid] <= 2e-6)
+        assert np.all(upper[valid] >= lower[valid] - 1e-12)
+        assert not np.any(valid & data["censored"])
+        for seed in data["seeds"]:
+            record = load_arrays(out / f"{cut}_{n}_seed{seed}.npz")
+            rows = record["moments"]
+            np.testing.assert_allclose(rows[:, 0], data["success"][seed])
+            objective = (rows * record["witnesses"]).sum(axis=1)
+            expected = rows[:, 0] * lower[seed]
+            np.testing.assert_allclose(objective, expected, atol=1e-10, rtol=1e-10)
+        np.testing.assert_array_equal(data["kept"], valid.sum(axis=0))
+        eligible = data["success"] > 1e-12
+        complete = (eligible == valid).all(axis=0) & valid.any(axis=0)
+        np.testing.assert_array_equal(np.isfinite(data["mean"]), complete)
+        for j in np.flatnonzero(complete):
+            values = lower[valid[:, j], j]
+            np.testing.assert_allclose(data["mean"][j], np.mean(values))
+            if len(values) > 1:
+                sem = np.std(values, ddof=1) / np.sqrt(len(values))
+                np.testing.assert_allclose(data["sem"][j], sem)
+        print(cut, n, "retained", data["kept"], "timed out", data["censored"].sum())
+        if complete.any():
+            delta = data["mean"][complete] - reference[complete]
+            print("RMS on complete strengths", rms(delta), "points", complete.sum())
 
 
 def main():
