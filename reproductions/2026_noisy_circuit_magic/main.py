@@ -11,6 +11,7 @@ from concurrent.futures import ProcessPoolExecutor
 from functools import lru_cache
 from multiprocessing import get_context
 import os
+import resource
 from time import perf_counter
 
 import jax
@@ -20,7 +21,7 @@ from stim import Tableau  # pylint: disable=no-name-in-module
 import tensorcircuit as tc
 
 from figures import draw
-from tencirlab.magic import RobustnessSolver
+from tencirlab.magic import RobustnessSolver, certified_ensemble
 from tencirlab._reproduction_io import add_output_argument, output_directory
 from tencirlab.stabilizer_codes import (
     channel_paths,
@@ -132,6 +133,13 @@ def configure():
     jax.config.update("jax_enable_x64", True)
 
 
+def logical_moments(n, seed, transfer):
+    rng = np.random.default_rng([SEED, n, 2, int(seed)])
+    k = n // 2
+    paths = channel_paths(encoder(n, rng), k)
+    return np.asarray(logical_pauli_sums(paths, transfer, 4**k))
+
+
 def magic_chunk(task):
     n, indices, p = task
     k = n // 2
@@ -139,9 +147,7 @@ def magic_chunk(task):
     transfer = jnp.concatenate([transfers(p, angle) for angle in (0.0, ALPHA)])
     values = np.full((len(indices), 2, len(p)), np.nan)
     for i, seed in enumerate(indices):
-        rng = np.random.default_rng([SEED, n, 2, int(seed)])
-        paths = channel_paths(encoder(n, rng), k)
-        moments = np.asarray(logical_pauli_sums(paths, transfer, 4**k))
+        moments = logical_moments(n, seed, transfer)
         for cut, sweep in enumerate(moments.reshape(2, len(p), -1)):
             solver.reset()
             for j, row in enumerate(sweep):
@@ -309,14 +315,102 @@ def simulate(scale):
     return values
 
 
+def ensemble(out, n, count, seconds):
+    """Run a predeclared seed prefix on both published grids, with warm starts."""
+    solver = RobustnessSolver(n // 2)
+    grid = np.linspace(0, 1, 21)
+    for cut, alpha, p in (("rom", 0.0, grid), ("mixed", ALPHA, grid[:-1])):
+        start = perf_counter()
+        transfer = transfers(p, alpha)
+        shape = (count, len(p))
+        lower = np.full(shape, np.nan)
+        upper = np.full(shape, np.nan)
+        success = np.empty(shape)
+        censored = np.zeros(shape, bool)
+        timing = np.zeros((*shape, 3))
+        largest = np.zeros(shape, int)
+        peaks = np.zeros(count)
+        elapsed = np.zeros(count)
+        for seed in range(count):
+            before = perf_counter()
+            moments = logical_moments(n, seed, transfer)
+            success[seed] = moments[:, 0]
+            solver.reset()
+            witnesses = np.full_like(moments, np.nan)
+            deadline = perf_counter() + seconds
+            for j in np.flatnonzero(success[seed] > 1e-12):
+                row = moments[j] / moments[j, 0]
+                tick = perf_counter()
+                try:
+                    cert = solver.certificate(row, deadline=deadline)
+                except TimeoutError:
+                    censored[seed, j] = True
+                    break
+                finally:
+                    timing[seed, j] = (
+                        perf_counter() - tick,
+                        solver.stats.master,
+                        solver.stats.pricing,
+                    )
+                    largest[seed, j] = solver.stats.largest_block
+                lower[seed, j], upper[seed, j] = cert.lower, cert.upper
+                witnesses[j] = cert.witness
+            elapsed[seed] = perf_counter() - before
+            peaks[seed] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+            np.savez_compressed(
+                out / f"{cut}_{n}_seed{seed}.npz",
+                moments=moments,
+                witnesses=witnesses,
+            )
+            print(
+                cut,
+                n,
+                seed,
+                "certified",
+                np.isfinite(lower[seed]).sum(),
+                "timeout",
+                p[censored[seed]],
+                "seconds",
+                elapsed[seed],
+                flush=True,
+            )
+        eligible = success > 1e-12
+        mean, sem, kept = certified_ensemble(lower, eligible)
+        np.savez_compressed(
+            out / f"{cut}_{n}.npz",
+            p=p,
+            seeds=np.arange(count),
+            lower=lower,
+            upper=upper,
+            success=success,
+            censored=censored,
+            largest_block=largest,
+            solve_master_pricing=timing,
+            elapsed=elapsed,
+            maxrss=peaks,
+            wall=perf_counter() - start,
+            seconds_per_sweep=seconds,
+            mean=mean,
+            sem=sem,
+            kept=kept,
+        )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scale", choices=SCALES, default="default")
+    parser.add_argument("--ensemble", type=int, choices=(10, 12))
+    parser.add_argument("--count", type=int, default=3)
+    parser.add_argument("--seconds", type=float, default=120)
     add_output_argument(parser)
     args = parser.parse_args()
-    out = output_directory(parser, __file__, args.out, scale=args.scale)
+    scale = "ensemble" if args.ensemble else args.scale
+    out = output_directory(parser, __file__, args.out, scale=scale)
     out.mkdir(parents=True, exist_ok=True)
     configure()
+    if args.ensemble:
+        ensemble(out, args.ensemble, args.count, args.seconds)
+        return
     values = simulate(args.scale)
     np.savez_compressed(out / "observables.npz", **values)
     draw(out, values)

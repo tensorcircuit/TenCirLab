@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 import tensorcircuit as tc
 
+from tencirlab._stabilizer_check import sector_bounds
 from tencirlab._reproduction_io import add_output_argument, output_directory
 
 
@@ -140,12 +141,70 @@ def verify(data, ref):
             compare(f"Fig. 3C N={n}", entropy, ref["sre"][i - 1], 0.08)
 
 
+def load_arrays(path):
+    with np.load(path) as archive:
+        return dict(archive)
+
+
+def verify_ensemble(out, n, source):
+    for cut, index in (("rom", n // 2 - 3), ("mixed", n // 2 - 2)):
+        reference = source[cut][index]
+        data = load_arrays(out / f"{cut}_{n}.npz")
+        lower, upper = data["lower"], data["upper"]
+        valid = np.isfinite(lower)
+        np.testing.assert_array_equal(valid, np.isfinite(upper))
+        mid = np.flatnonzero(np.isclose(data["p"], 0.5)).item()
+        assert np.all(upper[valid] - lower[valid] <= 2e-6)
+        assert np.all(upper[valid] >= lower[valid] - 1e-12)
+        assert not np.any(valid & data["censored"])
+        for seed in data["seeds"]:
+            record = load_arrays(out / f"{cut}_{n}_seed{seed}.npz")
+            rows = record["moments"]
+            np.testing.assert_allclose(rows[:, 0], data["success"][seed])
+            objective = (rows * record["witnesses"]).sum(axis=1)
+            expected = rows[:, 0] * lower[seed]
+            np.testing.assert_allclose(objective, expected, atol=1e-10, rtol=1e-10)
+            # At p=1/2 these encoders conserve Z strings with the given masks.
+            sample, flags = (0, (18,)) if n == 10 else (2, (2, 60))
+            if cut == "rom" and seed == sample and valid[seed, mid]:
+                lo, hi = sector_bounds(
+                    rows[mid] / rows[mid, 0], record["witnesses"][mid], flags
+                )
+                np.testing.assert_allclose(lo, lower[seed, mid], atol=1e-9, rtol=0)
+                assert lo - 1e-9 <= hi <= lo + 2e-6
+                assert lo <= upper[seed, mid] + 1e-9
+                print("Sector bounds", n, seed, lo, hi)
+        np.testing.assert_array_equal(data["kept"], valid.sum(axis=0))
+        eligible = data["success"] > 1e-12
+        complete = (eligible == valid).all(axis=0) & valid.any(axis=0)
+        np.testing.assert_array_equal(np.isfinite(data["mean"]), complete)
+        np.testing.assert_array_equal(
+            np.isfinite(data["sem"]), complete & (valid.sum(axis=0) > 1)
+        )
+        for j in np.flatnonzero(complete):
+            values = lower[valid[:, j], j]
+            np.testing.assert_allclose(data["mean"][j], np.mean(values))
+            if len(values) > 1:
+                sem = np.std(values, ddof=1) / np.sqrt(len(values))
+                np.testing.assert_allclose(data["sem"][j], sem)
+        print(cut, n, "retained", data["kept"], "timed out", data["censored"].sum())
+        if complete.any():
+            delta = data["mean"][complete] - reference[complete]
+            print("RMS on complete strengths", rms(delta), "points", complete.sum())
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--ensemble", type=int, choices=(10, 12))
     add_output_argument(parser)
     args = parser.parse_args()
-    out = output_directory(parser, __file__, args.out)
+    scale = "ensemble" if args.ensemble else "default"
+    out = output_directory(parser, __file__, args.out, scale=scale)
     reference = Path(__file__).resolve().parent / "reference" / "published.npz"
+    if args.ensemble:
+        with np.load(reference) as source:
+            verify_ensemble(out, args.ensemble, source)
+        return
     with np.load(out / "observables.npz") as data, np.load(reference) as source:
         verify(data, source)
     check_depolarizing()
