@@ -449,19 +449,12 @@ class BoundaryMPS:
         grid = jax.lax.stop_gradient(grid)
         return self._stack(grid[:-2]), self._tops(grid)
 
-    def _advance(self, mps, row):
-        # The final site carries the accumulated norm. Its scale cancels in band
-        # ratios and log derivatives, but can underflow on long strips.
-        fitted = _absorb(mps, row, self.dimension, self.sweeps)
-        scale = jnp.max(jnp.abs(fitted[-1]))
-        return fitted.at[-1].set(fitted[-1] / jnp.where(scale > 0, scale, 1))
-
     def _stack(self, rows: jax.Array) -> jax.Array:
         """The trivial MPS followed by the MPS after absorbing each of ``rows``."""
         start = self.trivial(rows.dtype)
 
         def body(mps, row):
-            mps = self._advance(mps, row)
+            mps = _absorb(mps, row, self.dimension, self.sweeps)
             return mps, mps
 
         _, envs = jax.lax.scan(body, start, rows)
@@ -531,7 +524,7 @@ class BoundaryMPS:
                     b == rows - 2,
                 )
                 lower = self.slice(padded[b][None], pair[:1])[0]
-                bottom = self._advance(bottom, lower)
+                bottom = _absorb(bottom, lower, self.dimension, self.sweeps)
                 grid = jax.lax.dynamic_update_slice_in_dim(grid, pair, b, 0)
                 return (bottom, grid, accepted + a, proposed + n), None
 

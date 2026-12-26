@@ -63,18 +63,17 @@ paper_scale: >-
   L^2 to L(L-1) (16x–17.7x) gives 54–60 s/sample, or 115,000–128,000
   unbatched CPU hours (the paper reports four days on 500 cores). While
   vmc.energy_gradient keeps the three O(P) gradient vectors at 0.34 GiB,
-  unstreamed BoundaryMPS band environments (1.12 GiB/sample analytically for
-  lefts+rights) scale working memory to ~13 GiB per chunk sample (~36 GiB at
-  chunk=1). For Fig. 11(a), sequential four-configuration BoundaryMPS.amplitude
+  the old unstreamed implementation projected ~13 GiB per chunk sample.
+  With band streaming, a single 32×32 float64 score and all nearest-neighbour
+  ratios at D=8, Dc=24 took 104.14 s warm on four shared CPU cores and
+  peaked at 1,233,800 KiB RSS. This excludes sampling and gradient reduction.
+  For Fig. 11(a), sequential four-configuration BoundaryMPS.amplitude
   (real float64) on 8×8, D=8 takes 0.225, 0.676, 1.41, 3.18 and 7.21 s at
   Dc1=24, 48, 64, 96 and 128 (0.37–0.56 GiB peak RSS). Scaling from Dc1=128
   to 32×32, D=8, Dc1=200 gives 6.5–9.2 min on CPU for the four-configuration
   reference (10–14 min including a Dc1=16..128 scan) and ~2.6 GiB peak RSS
-  (78 MiB per boundary MPS). GPU throughput is unmeasured. Remaining
-  large-lattice gaps—lazy exact path and flat padded tensors in PEPS,
-  band-streamed environments, real-valued bosonic scores without
-  holomorphic=True, simple-update initialization and batched sampling—are
-  tracked in #142.
+  (78 MiB per boundary MPS). GPU throughput is unmeasured. Simple-update
+  initialization and multiworker throughput remain open in #142.
 outputs:
   - {target: "Figure 1 · Random and sequential visits", path: outputs/figure1.png}
   - {target: "Figure 2(a,b) · Sign-gradient optimization", path: outputs/figure2.png}

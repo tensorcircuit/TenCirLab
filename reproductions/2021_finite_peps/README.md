@@ -141,7 +141,7 @@ At $8\times8$, $D=8$, $D_c=24$, sequential sampling is $9.4\times$ faster than
 random boundary-MPS proposals ($10.1\times$ at $D=4, D_c=12$). Over 160,000
 sweeps on CPU, sweep plus local energy takes 36.8 h sequential and 183.7 h
 random (57.3 h and 204.3 h when also evaluating 16-pair $M^2$ on every sweep).
-For Fig. 2 ($32\times32$, $D=8$, $P=7{,}496{,}192$), scaling the compiled
+For Fig. 2 ($32\times32$, $D=8$, $P=7{,}496{,}192$), scaling the original compiled
 independent-parameter full step (`sweep` + `estimators` + `vmc.energy_gradient`)
 gives 115,000–128,000 unbatched CPU hours and ~13 GiB working memory per chunk
 sample (~36 GiB at `chunk=1`) due to unstreamed band environments. For
@@ -149,6 +149,32 @@ Fig. 11(a), the 4-configuration $32\times32$, $D=8$, $D_{c1}=200$ reference
 extrapolates to 6.5–9.2 min on CPU (10–14 min with a $D_{c1}=16\dots128$ scan)
 and ~2.6 GiB peak RSS. Remaining large-lattice component gaps are tracked in
 [#142](https://github.com/tensorcircuit/TenCirLab/issues/142).
+
+### Streamed estimator measurements
+
+A separate four-core CPU test uses one checkerboard configuration, all
+nearest-neighbour flips and independent site entries from
+`np.random.default_rng(123).normal(size=model.nparams) / 8`. The table
+times the second synchronized call to `jax.jit(boundary.estimators)` at
+$D=8$, $D_c=24$ and one fit sweep. RSS is the process high-water mark.
+These runs exclude Markov sampling and gradient reduction.
+
+| Side | Storage | Parameter type | Seconds | Peak RSS (KiB) |
+| ---: | --- | --- | ---: | ---: |
+| 8 | All bands | complex128 | 24.63 | 4,277,860 |
+| 8 | One band | complex128 | 28.63 | 602,784 |
+| 8 | One band | float64 | 8.80 | 465,336 |
+| 32 | One band | float64 | 104.14 | 1,233,800 |
+
+At side 8 the complex scores and ratios agree elementwise with the original
+implementation (maximum absolute difference zero). The timings were taken
+on a shared host under variable load. The comparison supports the memory
+reduction. It does not establish a throughput gain for the complex path.
+At finite cutoff the fitted real and complex boundaries can differ. On
+this random input the maximum absolute differences in scores and ratios
+were 13.03 and 11.74. The small untruncated real test checks the score
+against exact differentiation and the ratios against direct contractions.
+The reference plots still use the original tied parameterization.
 
 ## Checks and scope
 
