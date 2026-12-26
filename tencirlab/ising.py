@@ -48,6 +48,7 @@ def _vertical_frame(frame, coupling):
     return jnp.concatenate((plus + minus, plus - minus))
 
 
+@partial(jax.named_call, name="ising_qr")
 def _orthogonalize(frame):
     simulator = tc.FGSSimulator(frame.shape[1], alpha=frame)
     simulator.orthogonal()

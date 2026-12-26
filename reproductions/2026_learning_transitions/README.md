@@ -81,7 +81,54 @@ The table gives median signed Gaussian transfers per second on one A800 80 GB (J
 | 128 | 8 | 12.27 | 3.05 |
 | 128 | 32 | 43.13 | 10.79 |
 
-The full benchmark took 63.32 s, including compilation (1.06–1.60 s per shape) and 960 transfers. The JAX allocator high-water mark was 40.63 MiB, with 24.19 MiB of temporary storage reported by XLA for the largest compiled shape. Increasing the batch from 8 to 32 at $d=128$ raised throughput by 3.52–3.54 times. Attributing the gain to launch or arithmetic costs would require kernel-level profiling. Applying the measured batch-32 rates to the 44 and 31 published fields in the two QR groups (200,000 records per field) gives about 216 A800 hours for the $d=128$ transfers alone. Batch 8 gives about 764 hours. Prior sampling, bond generation, reductions, fits and other sizes are additional work.
+The full benchmark took 63.32 s, including compilation (1.06–1.60 s per shape) and 960 transfers. The JAX allocator high-water mark was 40.63 MiB, with 24.19 MiB of temporary storage reported by XLA for the largest compiled shape. Increasing the batch from 8 to 32 at $d=128$ raised throughput by 3.52–3.54 times. Applying the measured batch-32 rates to the 44 and 31 published fields in the two QR groups (200,000 records per field) gives about 216 A800 hours for the $d=128$ transfers alone. Batch 8 gives about 764 hours. Prior sampling, bond generation, reductions, fits and other sizes are additional work.
+
+### QR kernel attribution and full counts
+
+Run `python scripts/profile_ising.py --trace new_trace_dir` with one visible accelerator and GPU profiling enabled. Omit `--trace` for timings only. The driver uses the same signed strip transfer on paired critical-prior inputs. At each width and batch it warms the compiled executable, takes two synchronized measurements on resident couplings and traces one additional batch separately. The QR interval is shared by all records in a batch. A strip performs $\lfloor(d-2)/w\rfloor$ orthogonalizations of a $2(d+1)\times(d+1)$ frame per record.
+
+The driver prints the XProf trace path. Run `python scripts/profile_ising.py --report TRACE.json.gz` on a CPU host after releasing the accelerator. XProf can use a kernel name for its host launch. The report matches those events by CUDA context and correlation ID and also includes explicit launch calls. GPU coverage counts the union of stream intervals, with summary tracks excluded. The QR and `geqrf` shares are nested subsets of GPU coverage. Launch and sync show only the portions of those host calls outside recorded GPU work. Host categories can overlap.
+
+#### Shared A800 measurements
+
+The float64 run used JAX 0.7.0 on one shared A800. It took 120.00 s including compilation, warm-up, timings and trace collection, with a peak of 62.63 MiB allocated by JAX. Records/s uses the two untraced calls. All percentages use the duration of the separately traced batch. Device sharing and profiler overhead affect the durations, so the percentages describe this capture only.
+
+| d | Batch | w | Records/s | Trace (ms) | GPU % | QR % | geqrf % | Launch % | Sync % |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 64 | 16 | 4 | 209.47 | 283.1 | 41.59 | 40.80 | 31.72 | 6.32 | 45.32 |
+| 64 | 16 | 1 | 52.87 | 770.6 | 65.55 | 65.10 | 50.61 | 8.31 | 17.99 |
+| 64 | 64 | 4 | 521.08 | 420.8 | 42.89 | 41.83 | 22.27 | 5.74 | 46.29 |
+| 64 | 64 | 1 | 128.77 | 1294.7 | 61.10 | 60.36 | 30.55 | 6.92 | 26.11 |
+| 128 | 8 | 4 | 12.33 | 1789.4 | 82.20 | 81.88 | 80.47 | 2.19 | 13.21 |
+| 128 | 8 | 1 | 1.33 | 6311.7 | 94.65 | 94.48 | 93.02 | 2.16 | 1.01 |
+| 128 | 32 | 4 | 15.84 | 2037.7 | 78.32 | 77.61 | 70.95 | 2.39 | 17.06 |
+| 128 | 32 | 1 | 4.42 | 7312.9 | 88.20 | 87.86 | 80.50 | 2.28 | 7.60 |
+
+At $d=128$, labelled QR work covered 77.6–94.5% of the traced batch, with just 2.2–2.4% in exposed launches. The `geqr2_batch_kernel` ran once per scheduled QR. Its median duration was about 47 ms at both batch sizes, so four times as many records shared a similar factorization time. The main cost here is device-side factorization. Stream durations alone cannot establish arithmetic saturation or separate time lost to other workloads.
+
+At $d=64$ and $w=4$, exposed synchronization took 45–46%, slightly more than QR. The dynamic window condition produced one four-byte device-to-host predicate copy and one `cuStreamSynchronize` per interior step at **both** intervals. Each batch had 62 such pairs at width 64 and 126 at width 128. At $w=1$, QR dominated at both widths. An independent sweep over host and device intervals confirmed the reported shares and matched all 752 copies to waits by scope. Grouping columns into fixed QR windows would be worth testing at width 64. This profiler leaves the transfer and its numerical guards unchanged.
+
+On four CPU cores with JAX 0.12.1, two captures each contained the same 468 scheduled factorizations and 468 Householder products across the eight batches. At width 128 and batch 32 the QR share ranged from 15.79–17.39% for interval 4 and 43.48–48.07% for interval 1.
+
+#### Full-statistics estimates
+
+| Cut | Full record count | Scope |
+| --- | ---: | --- |
+| Fig. 2 | 72,000,000 | 200,000 per field across widths 8 through 128 |
+| Fig. 3 | 12,520,000 | 50 focused fields per width at 50,000 plus 25, 59, 79 and 89 wide fields at 10,000 |
+| Nishimori | 9,150,000 | 38, 45, 50 and 50 fields at 50,000 |
+
+For each cut and width the driver estimates $N(n_4/r_4 + n_1/r_1)/3600$ transfer hours for $N$ records per field. The field counts $n_w$ include both QR guards on the archived grids. The estimates below use the earlier A800 rates $r_w$ at batch 64 for width 64 and batch 32 for width 128. They use the two critical-prior timings as proxies for all fields with the same width and QR interval, including the other cuts.
+
+| Cut | Width | Fields at intervals 4 / 1 | Hours at interval 4 | Hours at interval 1 |
+| --- | ---: | ---: | ---: | ---: |
+| Fig. 2 | 64 | 43 / 32 | 4.77 | 14.09 |
+| Fig. 2 | 128 | 44 / 31 | 56.68 | 159.61 |
+| Fig. 3 focused | 64 | 50 / 0 | 1.39 | 0 |
+| Fig. 3 wide | 64 | 74 / 15 | 0.41 | 0.33 |
+| Nishimori | 64 | 2 / 48 | 0.06 | 5.28 |
+
+Together these widths project to **242.6 A800 hours** before smaller widths, sampling, bond generation, reductions and fits. At width 128 each QR group alone exceeds 48 hours. Fitting both groups into that budget would require a combined throughput improvement of at least $4.5\times$ even if all other work were free. At the slower shared-device rates in the trace run, the width-128 projection alone rises from 216.3 to about 544 hours. Both projections use untraced calls. The full scan was not run. No fit or stored result changes.
 
 The default writes one array archive for both figures and the Nishimori cut. The columns in each `*_value` entry are $I_c$, $[C_s]$, $[C_s^2]$, and $[|C_s|]$, with corresponding `*_sem` entries. The reference archive extracts numerical values and standard errors from `betac.jld2`, `sweep_pd_vertical.jld2` and `sweep_pd_singlespinupdates.jld2` at $\gamma=0.30$, and `sweep_pd_horizontal.jld2` at $\beta=0$. The [Zenodo record](https://doi.org/10.5281/zenodo.15227834) makes these data available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
