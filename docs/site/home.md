@@ -20,7 +20,7 @@ Recent quantum computing and quantum information papers, reproduced on [TensorCi
 
 ## Gallery { #gallery }
 
-Every card links to the reproduced figure, its setup, how it compares with the paper and at what scale, the components it uses, the code, and its review history. Status is stated honestly: *reproduced* means quantitative agreement with a design that reaches the paper's scale, and *partial* that some targets are missing or disagree with the paper, or the design does not yet reach the paper's scale.
+Every card links to the reproduced figure, its setup, how it compares with the paper and at what scale, the components it uses, the code, and its review history. A *reproduced* result has quantitative support for every target and a design that reaches the paper's scale. A *partial* result has a missing target, an unresolved discrepancy, agreement only in trends or a gap at the paper's scale. When a published figure conflicts with the paper's equations, look for independent evidence that rules out the plotted value and confirms the calculation.
 
 <!-- gallery -->
 

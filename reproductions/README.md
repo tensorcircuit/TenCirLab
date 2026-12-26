@@ -119,8 +119,17 @@ contributors: ["tensorcircuit-bot"]  # GitHub accounts that wrote the reproducti
 
 `scripts/check_meta.py` checks the taxonomy keys, component imports, output declarations, folder contents, reference declarations, file sizes, and line counts. Across the repository it checks that imports only go downward and that no tracked file contains a local home-directory path.
 
-- `status` is honest and has two values. `reproduced` means quantitative agreement on the targets at the declared scale and a design that meets [Paper Scale](#paper-scale). Use `partial` when a target is missing or disagrees, when only trends agree, or when there is an algorithm gap. GPU timing and the reference budget are independent of status.
+- Choose `reproduced` or `partial` using the [status criteria](#status-criteria).
 - Single files in `outputs/` and `reference/` are at most 2 MiB (2,097,152 bytes). Prefer PNG or WebP for figures and compressed `.npz` or `.json` for data, so the weekly rerun can compare numbers.
+
+## Status Criteria
+
+Check every declared target at the declared scale. Use `reproduced` when all agree quantitatively and the design meets [Paper Scale](#paper-scale). Use `partial` for any missing target, unresolved disagreement, trend-only match or algorithm gap. GPU timing and the reference budget are independent of status.
+
+- **A figure conflicts with the paper's equations.** A target can still qualify if the paper specifies the calculation unambiguously, the reproduction runs it at the published scale for that target, and an independent check in `verify.py` both rules out the plotted value and confirms the computed result. An exact identity, a rigorous bound paired with an independent calculation, or a separately derived reference can supply that evidence. Account for reading precision and statistical uncertainty. A bound that only excludes a marker leaves the computed result unverified.
+- **The paper omits a parameter.** Document the value used and why. For a choice that can affect agreement, show a sensitivity or convergence check against the target's precision. A converged equivalent integrator or an unspecified convention is compatible with `reproduced` when the targets still agree. If plausible choices change the conclusion and the ambiguity remains, use `partial`.
+
+Give the panel, published and computed values, uncertainty and evidence in `description` and `README.md`. Keep the original comparison visible. For instance, a plotted bar below an exact lower bound calls for an independent check of the estimate too. Agreement after fitting an undocumented normalization to the same bar does not qualify. See [decision 0025](../docs/records/decisions/0025-status-evidence.md).
 
 ## Size Budget
 
