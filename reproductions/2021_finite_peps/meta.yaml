@@ -9,8 +9,8 @@ features: [jit, vmap, scan, autodiff]
 components: [tencirlab.peps, tencirlab.simple_update, tencirlab.vmc]
 status: partial
 scales:
-  test: {device: cpu, runtime: "13 s on CPU", memory: "642 MiB peak RSS"}
-  default: {device: cpu, runtime: "3 min 49 s on CPU", memory: "798 MiB peak RSS"}
+  test: {device: cpu, runtime: "1 min 37 s on four shared CPU cores", memory: "596 MiB peak RSS"}
+  default: {device: cpu, runtime: "15 min 16 s on four shared CPU cores", memory: "721 MiB peak RSS"}
 card_title: "Figure 1 · Random and sequential PEPS sampling"
 summary: >-
   Random and sequential finite-PEPS samplers agree on an 8×8 square, and projected PEPS match ED on frustrated clusters.
@@ -27,13 +27,13 @@ setup: >-
   diagonalization.
 description: >-
   On the open 4×4 triangular lattice at D=8, all eight energies per site are
-  within 1.9e-6 of the published PEPS values and 7.53e-10 of independent ED.
+  within 1.9e-6 of the published PEPS values and 6.24e-10 of independent ED.
   We use exact summation, symmetry projection and L-BFGS-B. On the 12-site kagome
-  torus D=3 reaches -0.4537396014, while D=2 gives -0.4535193959 versus the
+  torus D=3 reaches -0.4537396014, while D=2 gives -0.4535127111 versus the
   paper's -0.4519551985. D=4 through 8 on kagome are omitted.
   Fig. 1 uses 32 chains of 320 sweeps on an 8×8 square at D=2 and Dc=3 with
   BoundaryMPS amplitudes on both arms. Random and sequential energies are
-  -0.607896 and -0.607973 versus -0.619019 at D=8. Staggered M² is 0.15332
+  -0.607875 and -0.607973 versus -0.619019 at D=8. Staggered M² is 0.15352
   and 0.15233 versus 0.13503. Fig. 2 keeps all 170 steps on this smaller
   square with 18 tied coefficients, one SR initialization step, O(P)
   energy_gradient accumulation and 32 draws per update (with simple-update initialization for
@@ -42,7 +42,8 @@ description: >-
   cutoff). The Table I extrapolation uses published Table IV data. The large
   square-lattice scans remain open.
 paper_scale: >-
-  Fig. 1 runs 160,000 sweeps on 8×8 at D=8 and Dc=24 (real float64 bosonic
+  Earlier measurements used a variational fit even for rows that fit
+  exactly. Fig. 1 runs 160,000 sweeps on 8×8 at D=8 and Dc=24 (real float64 bosonic
   PEPS, single chain warmed medians on CPU). At D=4, Dc=12: sequential sweep
   0.0144 s (0.38 GiB), random boundary-MPS sweep 0.146 s (0.35 GiB), local
   energy 0.0113 s (0.42 GiB) and 16-pair M² 0.0344 s (0.40 GiB). At D=8,
@@ -72,11 +73,12 @@ paper_scale: >-
   Dc1=24, 48, 64, 96 and 128 (0.37–0.56 GiB peak RSS). Scaling from Dc1=128
   to 32×32, D=8, Dc1=200 gives 6.5–9.2 min on CPU for the four-configuration
   reference (10–14 min including a Dc1=16..128 scan) and ~2.6 GiB peak RSS
-  (78 MiB per boundary MPS). For a direct 32×32 float64 check at D=8, Dc=24
-  on four shared CPU cores, simple-update initialization took 12.64 s.
+  (78 MiB per boundary MPS). After exact boundary initialization,
+  for a direct 32×32 float64 check at D=8, Dc=24
+  on four shared CPU cores, simple-update initialization took 15.31 s.
   A two-chain step including the sweep, estimators, streamed energy gradient
-  and sign update took 379.24 s including compilation and 365.87 s warm,
-  with 2,039,004 KiB peak process RSS. This is a two-sample measurement.
+  and sign update took 336.22 s including compilation and 304.75 s warm,
+  with 2,030,808 KiB peak process RSS. This is a two-sample measurement.
   GPU and multiworker throughput remain open in #142.
 outputs:
   - {target: "Figure 1 · Random and sequential visits", path: outputs/figure1.png}

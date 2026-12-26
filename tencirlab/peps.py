@@ -393,17 +393,47 @@ def _exchange_band(rows, occupation, bottom, top, uniforms, fermionic, upper):
     return occupation, accepted, proposed
 
 
+def _absorb_boundary(mps, row, depth, sweeps):
+    """Fuse untruncated boundary rows exactly before starting the variational fit."""
+    _, dimension, bond, _ = mps.shape
+    # At depth y the product width is at most D**(y+1). A wider QR
+    # completes a null space arbitrarily and seeds the next truncated fit
+    # with directions that depend on the scalar type.
+    width = dimension // bond
+    if width == 0:
+        return _absorb(mps, row, dimension, sweeps)
+
+    def exact():
+        edge = mps[:, :width, :, :width]
+        fused = jnp.einsum("xadb,xlrdu->xalubr", edge, row)
+        size = width * bond
+        sites = fused.reshape(len(mps), size, bond, size)
+        pad = (0, dimension - size)
+        return jnp.pad(sites, ((0, 0), pad, (0, 0), pad))
+
+    if bond == 1:
+        return exact()
+    layers = 0
+    rank = 1
+    while rank * bond <= dimension:
+        rank *= bond
+        layers += 1
+    return jax.lax.cond(
+        depth < layers, exact, lambda: _absorb(mps, row, dimension, sweeps)
+    )
+
+
 class BoundaryMPS:
     """
     Boundary-MPS contraction of the single-layer network of a :class:`PEPS`, with
     boundary bond dimension ``dimension`` (``D'`` in arXiv:2512.06768), for
     lattices beyond the reach of its exact path.
 
-    Each row is compressed by ``sweeps`` pairs of right-to-left and left-to-right
-    variational fits at fixed dimension, which start from the previous boundary.
-    Rows are absorbed into boundary MPS from the bottom and from the top (see
-    ``_absorb``); every leg is zero-padded to a uniform size so that rows and
-    columns run in ``scan``. A pair of adjacent rows is then contracted exactly
+    From either edge, rows are fused exactly while the product fits in
+    ``dimension``. Subsequent rows use the previous boundary as the trial
+    for ``_absorb``, with ``sweeps`` pairs of right-to-left and left-to-right
+    variational fits. Legs are zero-padded to a uniform size for ``scan``.
+    A pair of adjacent rows is contracted exactly
     between the two environments. ``amplitude`` absorbs all rows from the bottom.
     ``ratios`` and ``scores`` build both environments of a configuration once and
     reuse them: a connected configuration that differs from it within two adjacent
@@ -453,11 +483,12 @@ class BoundaryMPS:
         """The trivial MPS followed by the MPS after absorbing each of ``rows``."""
         start = self.trivial(rows.dtype)
 
-        def body(mps, row):
-            mps = _absorb(mps, row, self.dimension, self.sweeps)
+        def body(mps, inputs):
+            depth, row = inputs
+            mps = _absorb_boundary(mps, row, depth, self.sweeps)
             return mps, mps
 
-        _, envs = jax.lax.scan(body, start, rows)
+        _, envs = jax.lax.scan(body, start, (jnp.arange(len(rows)), rows))
         return jnp.concatenate([start[None], envs])
 
     def _tops(self, grid: jax.Array) -> jax.Array:
@@ -468,9 +499,9 @@ class BoundaryMPS:
         shape = (self.peps.rows, self.peps.columns)
         grid = self.slice(self.padded(theta), occupation.reshape(shape))
         mps, _ = jax.lax.scan(
-            lambda m, row: (_absorb(m, row, self.dimension, self.sweeps), None),
+            lambda m, x: (_absorb_boundary(m, x[1], x[0], self.sweeps), None),
             self.trivial(theta.dtype),
-            grid[:-2],
+            (jnp.arange(len(grid) - 2), grid[:-2]),
         )
         return _band(mps, grid[-2], grid[-1], self.trivial(theta.dtype))
 
@@ -524,7 +555,7 @@ class BoundaryMPS:
                     b == rows - 2,
                 )
                 lower = self.slice(padded[b][None], pair[:1])[0]
-                bottom = _absorb(bottom, lower, self.dimension, self.sweeps)
+                bottom = _absorb_boundary(bottom, lower, b, self.sweeps)
                 grid = jax.lax.dynamic_update_slice_in_dim(grid, pair, b, 0)
                 return (bottom, grid, accepted + a, proposed + n), None
 
