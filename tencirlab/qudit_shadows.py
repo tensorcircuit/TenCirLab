@@ -20,6 +20,7 @@ import numpy as np
 import tensorcircuit as tc
 
 from tencirlab import qudit_clifford
+from tencirlab._sampling import index_from_weights
 
 
 def _fourier(d: int) -> jax.Array:
@@ -486,8 +487,7 @@ def _sample_p1(probs_tbl: jax.Array, key: jax.Array, bs: int, unif: bool) -> jax
     if unif:
         x = jax.random.randint(ko, (bs,), 0, d)
     else:
-        u = jax.random.uniform(ko, (bs, 1), dtype=jnp.float64)
-        x = jnp.sum(u >= jnp.cumsum(rows, axis=-1)[:, :-1], axis=-1)
+        x = index_from_weights(rows, jax.random.uniform(ko, (bs,), dtype=jnp.float64))
     return float(d) * rows[jnp.arange(bs), x]
 
 
@@ -539,8 +539,7 @@ def _sample_p2(
     if unif:
         oi = jax.random.randint(k7, (bs,), 0, d * d)
     else:
-        u = jax.random.uniform(k7, (bs, 1), dtype=jnp.float64)
-        oi = jnp.sum(u >= jnp.cumsum(probs, axis=-1)[:, :-1], axis=-1)
+        oi = index_from_weights(probs, jax.random.uniform(k7, (bs,), dtype=jnp.float64))
     return float(d * d) * probs[jnp.arange(bs), oi]
 
 

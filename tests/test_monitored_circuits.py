@@ -42,6 +42,39 @@ def test_bell_probe_conditioning_and_conditional_moments():
     )
 
 
+def test_padded_float32_route_matches_dense_conditional_moments():
+    rng = np.random.default_rng(5)
+    state = rng.normal(size=(2, 8)) + 1j * rng.normal(size=(2, 8))
+    state = (state / np.linalg.norm(state)).astype(np.complex64)
+    mask = 0b010
+    # Reduced probe states of the two outcomes of the middle site.
+    branches = [state[:, (np.arange(8) & mask) == bit] for bit in (0, mask)]
+    rho = np.stack([a @ a.conj().T for a in branches])
+    mass = np.trace(rho, axis1=1, axis2=2).real
+    bloch = (
+        np.stack(
+            [2 * rho[:, 0, 1].real, -2 * rho[:, 0, 1].imag, rho[:, 0, 0] - rho[:, 1, 1]]
+        ).real
+        / mass
+    )
+    powers = np.array(bloch_operators(4)[0])
+    moments = np.prod(bloch.T[:, None, :] ** powers, axis=-1)
+
+    edge = np.float32(mass[0] / mass.sum())
+    # The last draw stands for one that rounds up to the total mass. Repeating the
+    # measurement checks the normalized conditional states of the first one.
+    uniforms = np.array([0, edge - 1e-5, edge + 1e-5, 1 - 2**-23, 1], np.float32)
+    direct, conditional = conditional_fourth_moments(
+        jnp.asarray(state),
+        jnp.broadcast_to(jnp.eye(4, dtype=jnp.complex64), (2, 1, 4, 4)),
+        measurement_routes(3, np.array([mask, mask])),
+        jnp.broadcast_to(uniforms, (2, 1, 5)),
+        0,
+    )
+    np.testing.assert_allclose(direct, moments[[0, 0, 1, 1, 1]].mean(axis=0), atol=2e-6)
+    np.testing.assert_allclose(conditional, mass @ moments / mass.sum(), atol=2e-6)
+
+
 def test_unmeasured_pure_probe_retains_bloch_moments():
     state = jnp.eye(1, 8, dtype=jnp.complex64).reshape(2, 4)
     gates = jnp.eye(4, dtype=state.dtype)[None, None]

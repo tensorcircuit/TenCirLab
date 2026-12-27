@@ -9,6 +9,7 @@ import jax.numpy as jnp
 from jax.typing import ArrayLike
 import numpy as np
 
+from tencirlab._sampling import index_from_weights
 from tencirlab.random_circuits import brickwork_layer
 
 
@@ -133,9 +134,7 @@ def conditional_fourth_moments(
             probs = mass / jnp.sum(mass, axis=1, keepdims=True)
             vec = stats[:, :, 1:] / jnp.where(mass > 0, mass, 1.0)[:, :, None]
             moments = _monomials(vec, degrees)
-            cdf = jnp.cumsum(mass, axis=1)
-            cdf = cdf / cdf[:, -1:]
-            choice = jnp.sum((u[:, None] >= cdf[:, :-1]).astype(jnp.int32), axis=1)
+            choice = index_from_weights(mass, u)
             picked = moments[ids, choice]
             innovation = jnp.sum(probs[:, :, None] * moments, axis=1) - picked
             keep = (basis & mask)[None, :] == physical[choice, None]

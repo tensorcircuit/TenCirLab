@@ -7,6 +7,7 @@ import jax.numpy as jnp
 import tensorcircuit as tc
 
 from tencirlab import _mps
+from tencirlab._sampling import index_from_weights
 
 
 def _index_dtype(count):
@@ -52,18 +53,13 @@ def _sample_rotated_sites(rotated, bases, uniforms):
     """Draw conditional Born outcomes carrying one bond vector per shot."""
     shots = bases.shape[0]
     rows = jnp.arange(shots)
-    labels = jnp.arange(1, rotated.shape[2], dtype=jnp.int32)
     initial = jnp.zeros((shots, rotated.shape[-1]), rotated.dtype).at[:, 0].set(1)
 
     def measure(left, inputs):
         site, basis, uniform = inputs
         states = jnp.einsum("bl,bdlr->bdr", left, site[basis])
         weights = jnp.sum(states.real**2 + states.imag**2, axis=-1)
-        cumulative = jnp.cumsum(weights, axis=-1)
-        draw = uniform[:, None] * cumulative[:, -1:]
-        # Choose the last occupied bin whose lower edge is at or below the draw.
-        occupied = (weights[:, 1:] > 0) & (cumulative[:, :-1] <= draw)
-        outcome = jnp.max(jnp.where(occupied, labels, 0), axis=-1, initial=0)
+        outcome = index_from_weights(weights, uniform)
         return states[rows, outcome] / jnp.sqrt(weights[rows, outcome, None]), outcome
 
     _, outcomes = jax.lax.scan(measure, initial, (rotated, bases.T, uniforms.T))
