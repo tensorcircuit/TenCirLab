@@ -5,7 +5,7 @@ url: "https://doi.org/10.1103/5d6p-8d1b"
 year: 2025
 authors: ["Xhek Turkeshi", "Pasquale Calabrese", "Andrea De Luca"]
 tags: [many-body-physics, random-circuit, entanglement, qudit]
-features: [u1-circuit, qudit-circuit, jit, vmap, scan]
+features: [u1-circuit, jit, vmap, scan]
 components: [tencirlab.brickwork_mps, tencirlab.entanglement, tencirlab.random_circuits, tencirlab.scaling]
 contributors: ["QingyunQian"]
 status: reproduced

@@ -234,14 +234,9 @@ def evolve_qubits(states, pair):
     return brickwork_layer(state.reshape(states.shape), pair[1], 0, batched=True)
 
 
-def evolve_colors(state, pair):
-    n = 2 * pair.shape[1]
-    for gates, start in zip(pair, (1, 0)):
-        circuit = tc.QuditCircuit(n, dim=4, inputs=state)
-        for j, i in enumerate(range(start, n - 1, 2)):
-            circuit.any(i, i + 1, unitary=gates[j])
-        state = circuit.state().reshape(-1)
-    return state
+def evolve_colors(states, pair):
+    states = brickwork_layer(states, pair[0], 1, batched=True)
+    return brickwork_layer(states, pair[1], 0, batched=True)
 
 
 @partial(jax.jit, static_argnames=("n", "colors", "steps", "batch"))
@@ -253,7 +248,7 @@ def sample(keys, initial, mask, n, colors, steps, batch):
             if colors == 1:
                 states = evolve_qubits(states, pair)
             else:
-                states = jax.vmap(evolve_colors, in_axes=(0, None))(states, pair)
+                states = evolve_colors(states, pair)
             return states, purities(states, mask)
 
         return jax.lax.scan(step, initial, gates)[1]

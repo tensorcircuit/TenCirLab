@@ -117,9 +117,10 @@ across 199 extracted vertices is below $2\times10^{-7}$ in $\log_{10}$ units.
 
 ![Physical circuits and orbit-averaged antiflatness](outputs/antiflatness.png)
 
-The extra plot tests Eqs. (39) and (46). TensorCircuit-NG `QuditCircuit` evolves
-8,192 independent two-site and 128 six-site brickwork circuits. Each injection
-applies two T gates together on the central pair, so the points use the physical
+The extra plot tests Eqs. (39) and (46). We evolve 8,192
+independent two-site and 128 six-site brickwork circuits, with the Clifford layers
+applied by `brickwork_layer`. Each injection applies two T gates together on the
+central pair through TensorCircuit-NG's `QuditCircuit`, so the points use the physical
 count $N_T=2s$. The dashed curves describe a circuit with an independent global
 Clifford between successive single T gates, as in Eq. (12). Error bars show one
 standard error from 256 bootstrap draws, resampling whole circuits jointly

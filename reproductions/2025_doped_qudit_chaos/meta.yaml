@@ -9,6 +9,7 @@ features: [qudit-circuit, jit, vmap, scan]
 components:
   - tencirlab.brickwork_mps
   - tencirlab.qudit_clifford
+  - tencirlab.random_circuits
   - tencirlab.scaling
 status: reproduced
 scales:
@@ -21,8 +22,9 @@ setup: >-
   Contract the qutrit Clifford average with a moving-center MPS using eight
   diagonal SVD blocks, a fixed central T pair in brickwork and a moving pair
   in staircase sweeps. Use the gate order and time coordinates of the authors'
-  Zenodo calculation. Independently evolve qudit state vectors with TensorCircuit-NG,
-  measure both Pauli moments and bootstrap whole trajectories.
+  Zenodo calculation. Independently evolve qutrit state vectors with
+  dense Clifford brickwork layers and TensorCircuit-NG T gates, measure both
+  Pauli moments and bootstrap whole trajectories.
 description: >-
   Reproduces all four panels on the published size grids. Leave-one-size-out
   collapse of the global magic densities gives critical ratios 2.7096, 1.7564

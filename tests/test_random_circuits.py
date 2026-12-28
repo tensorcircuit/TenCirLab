@@ -50,6 +50,24 @@ def test_brickwork_spectators_and_odd_bonds():
     np.testing.assert_allclose(actual, expected.T.reshape(rows.shape), atol=2e-6)
 
 
+def test_qudit_brickwork():
+    rng = np.random.default_rng(7)
+    for dim, n in ((3, 5), (4, 4)):
+        size = dim**n
+        rows = rng.normal(size=(2, 3, size)) + 1j * rng.normal(size=(2, 3, size))
+        gates = haar_gates(jax.random.key(dim), (2,), jnp.complex64, dim=dim**2)
+        for parity in (0, 1):
+            dense = np.eye(dim**parity)
+            for gate in np.asarray(gates)[: (n - parity) // 2]:
+                dense = np.kron(dense, gate)
+            dense = np.kron(dense, np.eye(size // len(dense)))
+            actual = brickwork_layer(jnp.asarray(rows), gates, parity, batched=True)
+            expected = np.einsum("ij,abj->abi", dense, rows)
+            np.testing.assert_allclose(actual, expected, atol=5e-6)
+            flat = brickwork_layer(jnp.asarray(rows[0, 0]), gates, parity)
+            np.testing.assert_allclose(flat, expected[0, 0], atol=5e-6)
+
+
 def test_haar_gates():
     for dim, shape in ((4, (4, 3)), (2, (5,))):
         gates = np.asarray(haar_gates(jax.random.key(3), shape, jnp.complex64, dim=dim))

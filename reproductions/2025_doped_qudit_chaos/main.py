@@ -25,6 +25,7 @@ from tencirlab.qudit_clifford import (
     sample_two_qudit_cliffords,
     third_moment_overlaps,
 )
+from tencirlab.random_circuits import brickwork_layer
 from tencirlab.scaling import bootstrap_resample, spline_collapse
 
 tc.set_backend("jax")
@@ -184,10 +185,8 @@ def trajectory(key, sites, steps):
     per_layer = sites // 2
     first_key, rest_key = jax.random.split(key)
     first = sample_two_qudit_cliffords(first_key, 3, (per_layer,))
-    initial = tc.QuditCircuit(sites, dim=3)
-    for pair in range(per_layer):
-        initial.any(2 * pair, 2 * pair + 1, unitary=first[pair])
-    state = initial.state()
+    zero = jnp.zeros(3**sites, dtype=first.dtype).at[0].set(1)
+    state = brickwork_layer(zero, first, 0)
     gates = sample_two_qudit_cliffords(rest_key, 3, (steps, sites - 1))
     middle = per_layer - 1
     t_gate = reference_gate(3)
@@ -196,11 +195,8 @@ def trajectory(key, sites, steps):
         circuit = tc.QuditCircuit(sites, dim=3, inputs=psi)
         circuit.any(middle, unitary=t_gate)
         circuit.any(middle + 1, unitary=t_gate)
-        for index, bond in enumerate(range(0, sites - 1, 2)):
-            circuit.any(bond, bond + 1, unitary=layer[index])
-        for index, bond in enumerate(range(1, sites - 1, 2), per_layer):
-            circuit.any(bond, bond + 1, unitary=layer[index])
-        psi = circuit.state()
+        psi = brickwork_layer(circuit.state(), layer[:per_layer], 0)
+        psi = brickwork_layer(psi, layer[per_layer:], 1)
         moments = qutrit_stabilizer_purities(psi.reshape((3,) * sites))
         # Direct measurements are orbit averages only for the full two-site twirl.
         p = jnp.abs(psi) ** 2

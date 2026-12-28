@@ -77,8 +77,8 @@ calculations on the same open chains within 2.2 bootstrap standard errors.
 
 `charge_haar_gates` draws Haar blocks of dimensions $q^2,2q^2,q^2$ for
 the charge of two spins, with local basis index $q\,s+c$ for spin $s$
-and color $c$. The $q=2$ calculation uses `tc.QuditCircuit(dim=4)`.
-For $q=1$, `brickwork_layer` evolves all sectors together. A separate
+and color $c$. `brickwork_layer` applies them to all three tilts at once,
+with local dimension $2q$. For $q=1$ it evolves all sectors together. A separate
 six-site check decomposes each gate into two diagonal gates and an iSWAP,
 runs all seven `tc.U1Circuit` sectors and adds their amplitudes coherently.
 The largest error against direct tensor multiplication is $2.3\times10^{-16}$
