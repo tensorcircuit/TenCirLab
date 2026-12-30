@@ -75,7 +75,8 @@ def circuit(size):
 
 
 def _keep(sites, log_norm):
-    return tuple(np.asarray(site, dtype=np.float32) for site in sites), float(log_norm)
+    host_sites, host_log = jax.device_get((sites, log_norm))
+    return tuple(site.astype(np.float32) for site in host_sites), float(host_log)
 
 
 def _read(message, dtype):

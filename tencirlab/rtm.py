@@ -12,6 +12,7 @@ import jax
 import jax.numpy as jnp
 
 Sites = tuple[jax.Array, ...]
+_SITES_PER_BLOCK = 6
 
 
 def _unit(dtype):
@@ -24,7 +25,6 @@ def _scaled(tensor):
     return tensor / norm, jnp.log(norm)
 
 
-@jax.jit
 def _advance(env, guide, mpo, source):
     # Environment axes are (guide, source, operator).
     new_env = jnp.einsum(
@@ -82,7 +82,6 @@ def _guided_basis(matrix, transition, dimension):
     return fill()
 
 
-@partial(jax.jit, static_argnames=("bond_dim",))
 def _zip_site(source, mpo, right, env, bond_dim):
     b, w, d, r = source.shape[0], mpo.shape[0], mpo.shape[1], right.shape[-1]
     matrix = _local(source, mpo, right).reshape(b * w, d * r)
@@ -104,6 +103,26 @@ def _finish(source, mpo, right):
     return _scaled(site)
 
 
+@jax.jit
+def _left_block(env, log_norm, sites, mpo, guide):
+    envs = []
+    for source, operator, target in zip(sites, mpo, guide):
+        envs.append(env)
+        env, increment = _advance(env, target, operator, source)
+        log_norm += increment
+    return env, log_norm, tuple(envs)
+
+
+@partial(jax.jit, static_argnames=("bond_dim",))
+def _right_block(right, log_norm, sites, mpo, envs, bond_dim):
+    compressed = []
+    for source, operator, env in zip(sites, mpo, envs):
+        right, site, increment = _zip_site(source, operator, right, env, bond_dim)
+        log_norm += increment
+        compressed.append(site)
+    return right, log_norm, tuple(compressed)
+
+
 def _mirror(sites):
     return tuple(site.swapaxes(0, -1) for site in reversed(sites))
 
@@ -123,19 +142,25 @@ def apply_guided(
     if reverse:
         sites, mpo, guide = _mirror(sites), _mirror(mpo), _mirror(guide)
     unit = _unit(sites[0].dtype)
-    envs, log_overlap = [unit], jnp.zeros((), unit.real.dtype)
-    for source, operator, target in zip(sites, mpo, guide):
-        env, log_norm = _advance(envs[-1], target, operator, source)
-        envs.append(env)
-        log_overlap += log_norm
-    overlap = envs[-1].reshape(()) * jnp.exp(log_overlap)
+    # Short blocks preserve site shapes and share compiled kernels across layers.
+    env, log_overlap = unit, jnp.zeros((), unit.real.dtype)
+    envs = []
+    for start in range(0, len(sites), _SITES_PER_BLOCK):
+        block = slice(start, start + _SITES_PER_BLOCK)
+        env, log_overlap, left = _left_block(
+            env, log_overlap, sites[block], mpo[block], guide[block]
+        )
+        envs.extend(left)
+    overlap = env.reshape(()) * jnp.exp(log_overlap)
 
     right, log_norm = unit, jnp.zeros((), unit.real.dtype)
     compressed = []
-    for source, operator, env in zip(sites[:0:-1], mpo[:0:-1], envs[-2:0:-1]):
-        right, site, increment = _zip_site(source, operator, right, env, bond_dim)
-        log_norm += increment
-        compressed.append(site)
+    for stop in range(len(sites) - 1, 0, -_SITES_PER_BLOCK):
+        block = slice(stop, max(0, stop - _SITES_PER_BLOCK), -1)
+        right, log_norm, out = _right_block(
+            right, log_norm, sites[block], mpo[block], tuple(envs[block]), bond_dim
+        )
+        compressed.extend(out)
     center, increment = _finish(sites[0], mpo[0], right)
     output = (center, *reversed(compressed))
     return (_mirror(output) if reverse else output), log_norm + increment, overlap
