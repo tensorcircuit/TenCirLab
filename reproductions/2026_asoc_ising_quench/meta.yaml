@@ -1,0 +1,51 @@
+title: "Classical simulation of long-time quench dynamics in two dimensions"
+arxiv_id: "2612.46167"
+url: "https://arxiv.org/abs/2612.46167"
+year: 2026
+authors: ["Runze Chi", "Xiao-Yu Ouyang", "Yilun Yang", "Lin Lin", "Garnet Kin-Lic Chan"]
+tags: ["many-body-physics", "matrix-product-state", "classical-simulation"]
+features: ["pauli-propagation", "jit", "scan"]
+components:
+  - "tencirlab.brickwork_mps"
+  - "tencirlab.folded_mpo"
+  - "tencirlab.rtm"
+status: "partial"
+scales:
+  test: {device: cpu, runtime: "11 s", memory: "about 0.87 GB peak RSS"}
+  default: {device: cpu, runtime: "40.5 min", memory: "2.27 GB peak RSS"}
+card_title: "Figure 2(a,b) · Critical Ising quench"
+summary: "Bidirectional state–operator compression computes the central magnetization of a quenched 11 × 11 Ising lattice."
+setup: >-
+  Start in the all-+X state of the open square lattice. Evolve at the critical field
+  h/J = 3.04438 with a second-order Trotter step JΔt = 0.04. Fold the six
+  snake-ordered MPO layers into a real Pauli basis and alternate state and observable
+  sweeps with reduced transition matrix compression.
+description: >-
+  Both Figure 2 panels show newly computed χ = 8 and 16 ASOC on the original
+  lattice at 15 positive times through Jt = 4.96. The higher bond agrees with
+  published χ = 1024 to within 0.00064 through Jt = 0.48, then diverges from the
+  published late-time oscillations. At Jt = 4.96 the two runs give 0.59426 and
+  0.70068, compared with 0.84172 in the published χ = 1024 series. Comparisons
+  with other methods use published or digitized data. Through Jt = 0.48 the
+  exact checks give maximum errors of 4.60e-5 on 4 × 4 and 4.55e-4 on 6 × 6.
+paper_scale: >-
+  The source uses 121 sites, up to 744 layers, folded MPO bond dimension at most
+  16, and 4–12 half-sweeps per target. It reports about one and four GPU hours
+  per half-sweep at χ = 1024 and 2048 respectively at Jt = 4.96. At that time
+  the dense implementation averages 10.4 and 28.0 CPU seconds per half-sweep
+  at χ = 8 and 16 including target extension. The dense host archive alone is
+  bounded by approximately 1.4 and 5.5 TiB at the paper's two largest bonds.
+  Live layer environments and three MPSs have separate upper bounds totaling
+  about 28 and 114 GB respectively, before solver workspaces. Dense QR and
+  residual Gram spectra scale cubically with χ at fixed MPO width. Large-bond
+  measurements and the symmetry and storage improvements they require are tracked
+  in [issue #180](https://github.com/tensorcircuit/TenCirLab/issues/180).
+outputs:
+  - {target: "Figure 2(a,b)", path: outputs/fig2.png}
+  - {target: "Magnetization, half-sweep counts and cut spread", path: outputs/magnetization.npz}
+references:
+  - {path: reference/asoc_11x11.csv, source: "Authors' Fig. 2 data, https://github.com/Chi-RZ/ASOC/blob/2fae999642e1a2602dd2a6f361748fd7675ab34b/figures/fig2/asoc_11x11.csv"}
+  - {path: reference/tn_11x11.csv, source: "Authors' Fig. 2 data, https://github.com/Chi-RZ/ASOC/blob/2fae999642e1a2602dd2a6f361748fd7675ab34b/figures/fig2/tn_11x11.csv"}
+  - {path: reference/fig2b_digitized.csv, source: "Line vertices and marker centers digitized from Figure 2(b), https://arxiv.org/abs/2612.46167"}
+  - {path: reference/tfim6x6_exact.csv, source: "Exact series from the authors' Fig. S3(c) data, https://github.com/Chi-RZ/ASOC/blob/2fae999642e1a2602dd2a6f361748fd7675ab34b/figures/figS3/tfim6x6.csv"}
+contributors: ["tensorcircuit-bot"]
