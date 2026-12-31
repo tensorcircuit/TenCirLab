@@ -1,0 +1,45 @@
+title: "Logarithmically bounded entanglement in asymmetrically constrained quantum circuits"
+arxiv_id: "2612.48726"
+url: "https://arxiv.org/abs/2612.48726"
+year: 2026
+authors:
+  - "Maximilian Müllenbach"
+  - "Tom Bienaimé"
+  - "Shannon Whitlock"
+tags: [many-body-physics, random-circuit, classical-simulation]
+features: [circuit, jit, vmap, scan]
+components: [tencirlab.kink_dynamics]
+status: reproduced
+scales:
+  test: {device: cpu, runtime: "4 s", memory: "0.6 GiB"}
+  default: {device: cpu, runtime: "53 s", memory: "1.7 GiB"}
+card_title: "Figure 3 · Memory from quantum fragmentation"
+summary: "A phase on the controlled gate erases the extra spin memory carried by stationary, entangled kink states."
+setup: >-
+  Frozen 01 walls decompose the open QVP circuit into independent kink walks.
+  Average single-cycle channels over uniformly shuffled gate orders, use
+  binary powers for the autocorrelation, and sample one occupation trajectory.
+description: >-
+  Reproduces all three panels of Figure 3 at 21 sites, averaging sites 6–16
+  for panels (a) and (c). The random-order expectations in those panels are
+  evaluated exactly instead of using 50 sampled trajectories. The controlled
+  Hadamard gives a late-time memory of 0.7191, and the phase-shifted gate gives
+  0.6149, compared with the paper's bulk values 0.719 and 0.615.
+  Panel (b) uses an independent random order, so the spreading kink's
+  individual pixels differ; the neighboring dark profile is stationary.
+paper_scale: >-
+  The paper-scale chain, all eight phases, both angle sweeps, and the
+  1,000,000-cycle horizon run at the default scale in complex128. The
+  15-site comparison uses the same times and angles and takes 17 s cold
+  and 4.8 s warm, with 1.1 GiB peak process RSS. At 21 sites it takes
+  28 s cold and 24 s warm. The channel construction stores at most
+  21^5 complex entries and a length-20 channel acts on 21^2 operator entries.
+  Binary powers cost the sum of O((l+1)^6 log t) over segment lengths l
+  and avoid a linear cost in the number of cycles.
+outputs:
+  - {target: "Figure 3(a–c) · Memory from quantum fragmentation", path: outputs/figure3.png}
+  - {target: "Figure 3(a–c) · Numerical data", path: outputs/figure3.npz}
+references:
+  - path: reference/figure3a.csv
+    source: "Digitized from eight points in Figure 3(a), arXiv:2612.48726v1."
+contributors: ["tensorcircuit-bot"]
