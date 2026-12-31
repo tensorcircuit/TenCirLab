@@ -55,10 +55,21 @@ class MPSArchive:
             host = _Spooled(host, self._directory)
         return host, float(log_norm)
 
+    def _storage(self, dtype):
+        # Reduce a complex dtype to the complex counterpart of the storage type.
+        if np.issubdtype(dtype, np.complexfloating) and not np.issubdtype(
+            self._dtype, np.complexfloating
+        ):
+            return np.dtype(
+                np.complex64 if self._dtype.itemsize <= 4 else np.complex128
+            )
+        return self._dtype
+
     def _cut(self, sites, log_norm):
         if self._last is not None:
             self._last.result()
-        reduced = [site.astype(self._dtype) for site in sites]
+        storage = self._storage(sites[0].dtype)
+        reduced = [site.astype(storage) for site in sites]
         self._last = self._writer.submit(self._write, reduced, log_norm)
         return self._last, sites[0].dtype
 

@@ -1,6 +1,7 @@
 """Archived cuts survive replacement, shared tails and file-backed storage."""
 
 import jax
+import jax.numpy as jnp
 import numpy as np
 import pytest
 
@@ -31,3 +32,12 @@ def test_archive_round_trip(on_disk, tmp_path):
             assert site.dtype == target.dtype
             np.testing.assert_allclose(site, target, atol=2e-3)
     assert archive[1][1] == 7.0
+
+
+def test_archive_keeps_complex_sites(tmp_path):
+    sites = (jnp.array([1 + 2j, 3 - 4j], dtype=jnp.complex64),)
+    archive = MPSArchive(np.float32, tmp_path)
+    archive.append(sites, 0.0)
+    (loaded,), _ = archive[0]
+    assert loaded.dtype == sites[0].dtype
+    np.testing.assert_allclose(loaded, sites[0], atol=2e-3)

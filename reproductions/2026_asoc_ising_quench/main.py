@@ -8,6 +8,7 @@ This script reproduces the ASOC series of Fig. 2(a,b) using TenCirLab components
 
 import argparse
 import math
+import tempfile
 from pathlib import Path
 from time import perf_counter
 
@@ -171,7 +172,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scale", choices=SCALES, default="default")
     parser.add_argument(
-        "--archive-dir", help="keep the guide cuts in files here, not in host memory"
+        "--archive-dir",
+        help="keep the guide cuts in files here instead of a temporary directory",
     )
     add_output_argument(parser)
     args = parser.parse_args()
@@ -179,17 +181,21 @@ def main():
     configure()
     scale = SCALES[args.scale]
     out.mkdir(parents=True, exist_ok=True)
-    values, halves, spreads = map(
-        np.stack,
-        zip(
-            *(
-                magnetization(
-                    scale["size"], b, scale["steps"], directory=args.archive_dir
+    with tempfile.TemporaryDirectory() as scratch:
+        values, halves, spreads = map(
+            np.stack,
+            zip(
+                *(
+                    magnetization(
+                        scale["size"],
+                        b,
+                        scale["steps"],
+                        directory=args.archive_dir or scratch,
+                    )
+                    for b in scale["bonds"]
                 )
-                for b in scale["bonds"]
-            )
-        ),
-    )
+            ),
+        )
     np.savez_compressed(
         out / "magnetization.npz",
         size=scale["size"],
