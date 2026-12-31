@@ -110,6 +110,14 @@ paper_scale: >-
   the 44/31-field split implies about 216 A800 hours for d = 128 alone
   (764 hours at batch 8), excluding sampling, bond generation,
   reduction, fits and other sizes.
+  With both QR guards, the earlier untraced rates project to 242.6 A800
+  hours for transfers at d = 64 (batch 64, Figure 2, focused and wide
+  Figure 3 and Nishimori) and d = 128 (batch 32, Figure 2) combined.
+  This excludes smaller widths, sampling, bond generation, reductions
+  and fits. In a separate shared A800 trace at d = 128, QR accounted
+  for 77.6–94.5% of batch time and exposed launches for 2.2–2.4%.
+  The median geqr2_batch_kernel duration was about 47 ms at both batch
+  sizes (8 and 32).
   The dominant bottleneck is dense O(d^3) QR orthogonalization
   (FGSSimulator.orthogonal) and boundary solves across O(d) columns at
   d = 128 (with window = 1 at gamma >= 0.68 or
