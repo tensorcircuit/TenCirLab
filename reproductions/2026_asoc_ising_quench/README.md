@@ -2,41 +2,46 @@
 
 The calculation uses the open 11 × 11 lattice, the all-`+X` product state, $h/J=3.04438$, and symmetric Trotter steps of $J\Delta t=0.04$. The column snake and the six groups of commuting $ZZ$ gates follow Fig. S3(a,b). Each folded group has bond dimension at most 16. The local real Pauli transfer matrices come from TensorCircuit-NG. [Paper](https://arxiv.org/abs/2612.46167)
 
-The first target starts from a state-only successive deterministic compression (SDC) pass. Thereafter the calculation extends the preceding target and alternates the backward observable and forward density-matrix sweeps. Each reduced transition matrix (RTM) projection retains the row space visible to the guide, using QR for a full-rank guide and filling any vacant directions from the residual Gram matrix. Each target runs 4 to 12 half-sweeps, stopping when the mean cut overlap changes by less than $10^{-3}$ between forward sweeps. The reported magnetization is a separate contraction of the final compressed state with $X_c$. The convergence diagnostic uses the overlaps entering the projections, which the projections preserve to the rank threshold.
+The first target starts from a state-only successive deterministic compression (SDC) pass. Thereafter the calculation extends the preceding target and alternates the backward observable and forward density-matrix sweeps. Sites are stored in two spin-flip parity blocks of equal size $\chi/2$. The folded layers, the product state and the probe conserve the charge that counts $Y$ and $Z$ as odd and $I$ and $X$ as even, so every tensor carries explicit charge indices and only parity-conserving blocks are contracted. Each reduced transition matrix (RTM) projection retains the row space visible to the guide: a Gaussian sketch of the transition supplies orthonormal rows and their weights, rows whose weight falls below $8\sqrt{\varepsilon}$ of the largest are dropped, and any vacant directions are filled from the residual by two steps of randomized subspace iteration. A full-rank live guide skips the fill. Each target runs 4 to 12 half-sweeps, stopping when the mean cut overlap changes by less than $10^{-3}$ between forward sweeps. The reported magnetization is a separate contraction of the final compressed state with $X_c$.
+
+The guide cuts live in a host archive in float32 while the computation runs in float64. By default they stay in host memory; `--archive-dir DIR` spools each cut to a file in `DIR`, which bounds resident host memory to the cuts in use. Each half-sweep prefetches the cut it will use next.
 
 ```sh
 python main.py
+python main.py --archive-dir /path/to/dir
 python main.py --scale test --out /tmp/asoc-test
 python verify.py
 ```
 
 ## Figure and checks
 
-Panel (a) overlays the computed $\chi=8,16$ series on the four published ASOC series and the PEPS, PEPO and hybrid comparisons. It retains the late-time inset and uses a sparser time grid than the paper. Panel (b) shows the same new series in the early-time comparison. PEPS and PEPO are published values. SPD, NTU, NQS, Cluster IF-BP and TTN+Pauli were read from the vector PDF using the printed axes. The authors' ASOC and tensor-network data are used only for plotting and verification. [Companion data and license](https://github.com/Chi-RZ/ASOC/tree/2fae999642e1a2602dd2a6f361748fd7675ab34b/figures)
+Panel (a) overlays the computed $\chi=256$ series on the four published ASOC series and the PEPS, PEPO and hybrid comparisons. It retains the late-time inset and uses a sparser time grid than the paper. Panel (b) shows the same new series in the early-time comparison. PEPS and PEPO are published values. SPD, NTU, NQS, Cluster IF-BP and TTN+Pauli were read from the vector PDF using the printed axes. The authors' ASOC and tensor-network data are used only for plotting and verification. [Companion data and license](https://github.com/Chi-RZ/ASOC/tree/2fae999642e1a2602dd2a6f361748fd7675ab34b/figures)
 
-The verifier checks the same Trotter circuit on 4 × 4 against an independently implemented bit-basis statevector and checks 6 × 6 against the published exact values of Fig. S3(c). Both checks cover $Jt=0.16,0.32,0.48$. The unit tests check the folded operator on intersecting edges and the preservation of a complex overlap under genuine truncation in both spatial sweep directions.
+The verifier checks the same Trotter circuit on 3 × 3 against an independently implemented bit-basis statevector in both the dense (one sector) and parity-block (two sectors) layouts; bond 256 is exact on nine sites, so the two layouts must agree with each other and with the statevector (maximum errors $2.6\times10^{-8}$ and $1.1\times10^{-8}$). It checks 4 × 4 against the statevector at $\chi=32$ (maximum error $4.9\times10^{-6}$) and 6 × 6 against the published exact values of Fig. S3(c) at $\chi=16$ (maximum error $7.2\times10^{-4}$). Dense and parity-block runs at $\chi=16$ differ by at most $1.6\times10^{-4}$ on 4 × 4 and $1.2\times10^{-4}$ on 6 × 6. The unit tests check the folded operator on intersecting edges, the parity-block layout against a dense folded layer, the guided truncation's preservation of a complex overlap under genuine truncation in both spatial sweep directions, and the archive's round trip and file-backed mode.
 
-At the 15 positive times shared with the authors' $\chi=1024$ data, the RMS discrepancy is 0.12424 for $\chi=8$ and 0.06567 for $\chi=16$. Through $Jt=0.48$ the maximum discrepancies are 0.00467 and 0.00064 respectively. At $Jt=4.96$ both series have drifted below the published oscillations: the runs give 0.59426 and 0.70068, and the published value is 0.84172. The sweeps hit the 12-half-sweep cap at nine and five target times respectively. At the last target the ranges of cut overlaps are 0.0335 and 0.0124.
+## Results at $\chi=256$
 
-The independently computed 4 × 4 reference gives a maximum absolute error of $4.25\times10^{-5}$ at $\chi=32$. On 6 × 6, the maximum absolute error against the authors' exact data is $4.55\times10^{-4}$ at $\chi=16$.
+At the 15 positive times shared with the authors' $\chi=1024$ data, the RMS discrepancy is 0.00399 and the maximum is 0.01203; through $Jt=0.48$ the maximum discrepancy is $1.7\times10^{-5}$. Against each published series at the times it provides:
 
-## Paper-scale limit
-
-The implementation uses dense bonds and stores each current cut on the host in float32 while computing in float64. It overwrites the old guide after use and keeps the short tail needed for time extension. The paper additionally uses spin-flip symmetry blocks, randomized fill and CholeskyQR2 at large bond dimension. The dense host cache has an upper bound of $4(K+1)Nd\chi^2$ bytes, with $d=4$ and $K=744$ at the largest sampled time. This is about 1.4 TiB at $\chi=1024$ and 5.5 TiB at $\chi=2048$, before the short tail and working tensors. The paper reports one and four hours per half-sweep respectively on one H200 at those two bond dimensions. For the archived runs, the final target took 54.5 seconds for six half-sweeps at $\chi=8$ and 307.2 seconds for twelve at $\chi=16$, including time extension. The total default is 37.1 CPU minutes with 4.73 GB peak process RSS, including compilation. At the paper's two largest bonds, the bound for live layer environments and three MPSs rises to about 28 and 114 GB before temporary solver workspaces. Dense per-layer work is $O(N[D_W\chi^3+D_W^2\chi^2])$ for fixed physical dimension, with a full residual Gram spectrum in the fill. Follow-up tracks spin-flip blocking, bounded-memory guide storage and large-bond benchmarks. [Issue #180](https://github.com/tensorcircuit/TenCirLab/issues/180)
-
-### Warm half-sweep benchmark
-
-The benchmark starts on 11 × 11 at $Jt=0.16$ and extends to $Jt=0.32$ with 48 layers. The timings average the last backward and forward sweep at the second target after compilation. Both versions use the same bounds and host archive. RSS is the peak of the full benchmark process, including compilation.
-
-| Bond dimension | Per-site dispatch | Six-site kernel blocks | Peak RSS before → after |
+| Published series | Common times | Max difference | RMS |
 | --- | ---: | ---: | ---: |
-| 8 | 0.69 s | 0.68 s | 0.92 → 1.63 GB |
-| 16 | 2.46 s | 2.10 s | 1.02 → 1.63 GB |
+| $\chi=256$ | 13 | 0.00268 | 0.00096 |
+| $\chi=512$ | 13 | 0.00429 | 0.00208 |
+| $\chi=1024$ | 15 | 0.01203 | 0.00399 |
+| $\chi=2048$ | 5 | 0.01674 | 0.00982 |
 
-Each block preserves the site's actual MPO and MPS widths and carries the log scale through its site updates. Reads of the completed cut use one PyTree device-get. On a warmed synthetic wide site with $D_W=16$, QR versus rank-deficient fill takes 25 versus 103 µs at $\chi=8$ and 34 versus 424 µs at $\chi=16$. The half-sweep timings mix both paths. With rank-deficient guides the residual path also builds and diagonalizes a $(4\chi)\times(4\chi)$ Gram matrix.
+At $Jt=4.96$ the run gives 0.83378; the published $\chi=256$, 512, 1024 and 2048 values are 0.83318, 0.83807, 0.84172 and 0.84709. The run takes 4 to 12 half-sweeps per target, 80 in total, with cut-overlap ranges from $6.1\times10^{-7}$ at $Jt=0.16$ to $4.7\times10^{-3}$ at $Jt=3.04$. The $\chi=256$ run lies closest to the published $\chi=256$ series, and the late-time differences between the published series themselves grow with bond dimension.
 
-### Dense extrapolation
+## Cost and paper-scale estimate
 
-Fitting $a\chi^3+b$ to the two warm blocked measurements and scaling from 48 to 744 layers gives approximately 76 and 611 CPU days per half-sweep at $\chi=1024$ and 2048. This is an order-of-magnitude dense CPU extrapolation at the measured layer and solver mix. Guide rank, BLAS efficiency and accelerator throughput change with bond dimension. The sampled schedule with 4–12 half-sweeps per point has 17,376–52,128 layer updates before extension and SDC, or roughly 23–70 half-sweeps of depth 744.
+The default run (11 × 11, 15 targets through $Jt=4.96$, 744 layers at the last target, $\chi=256$) takes 2 h 44 min on one H200 with the file-backed archive: 80 half-sweeps and 28,320 layer updates, about 0.35 s per layer update including extension and the initial SDC pass. Peak device allocation is 1.68 GB and peak host RSS is 5.1 GB. The half-sweep time grows from 33 s at $Jt=0.16$ to 236 s at $Jt=4.96$ as the depth grows. The archive holds 841 cuts of 0.060 GB each, 50 GB in total.
 
-A saturated 96-cut extension tail raises the host-archive budget to about 1.55 and 6.21 TiB. At the final depth, a saturated sweep reads and writes up to 6.0 and 24.2 TB over an accelerator link when each cut transfer uses float64. At 10 GB/s, those transfer volumes alone take about 10 and 40 minutes. In addition to the live arrays above, a dense wide-site residual solve with explicit projection, Gram and eigenvector buffers needs an estimated 1.8 and 7.3 GB of scratch when including a LAPACK-size eigensolver workspace. Device allocations depend on compiler reuse and the GPU solver workspace. The host archives exceed an H200's 141 GB device memory at both bonds. GPU timings and peak memory for the parity-blocked implementation remain measurements for the follow-up. [Issue #180](https://github.com/tensorcircuit/TenCirLab/issues/180)
+Warm benchmarks on one H200 with the real 11 × 11 circuit layers, saturated random guides and the file-backed archive:
+
+| Bond dimension | Forward s/layer | Backward s/layer | Peak device GB | Peak host RSS GB | Cut GB | 841 cuts |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 256 | 0.28 | 0.28 | 1.5 | 1.9 | 0.060 | 50 GB |
+| 512 | 0.48 | 0.48 | 5.8 | 2.6 | 0.238 | 200 GB |
+| 1024 | 1.64 | 2.27 | 22.5 | 5.5 | 0.941 | 791 GB |
+
+A cut holds the current guide and the short extension tail in float32. With the in-memory archive the peak host RSS at $\chi=1024$ is 20.3 GB instead of 5.5 GB. At $\chi=1024$ a 744-layer half-sweep projects to 20–28 minutes, inside the paper's reported one hour; the paper reports four hours at $\chi=2048$. Scaling the measured $\chi=256$ schedule by the per-layer time gives about 15 h for the same 15 targets at $\chi=1024$. $\chi=2048$ is not measured: scaling gives about 3.2 TB for the 841-cut archive, roughly 90 GB of device memory, and about 1.5–2 hours per 744-layer half-sweep. [Issue #180](https://github.com/tensorcircuit/TenCirLab/issues/180) tracks the remaining large-bond runs.

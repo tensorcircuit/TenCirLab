@@ -79,6 +79,12 @@ def main():
     out = output_directory(parser, __file__, args.out)
     configure()
     steps = (4, 8, 12)
+    expected = exact(3, steps)
+    for sectors in (1, 2):
+        # Bond 256 is exact on nine sites, so both layouts must agree.
+        value, _, _ = magnetization(3, 256, steps, sectors)
+        print(f"3 × 3 exact, {sectors} sectors: {np.abs(value - expected)}")
+        np.testing.assert_allclose(value, expected, atol=1e-6, rtol=0)
     expected = exact(4, steps)
     value, halves, spread = magnetization(4, 32, steps)
     errors = np.abs(np.asarray(value) - expected)

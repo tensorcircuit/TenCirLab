@@ -19,6 +19,7 @@ import tensorcircuit as tc
 from figures import plot_figure
 from tencirlab import brickwork_mps, folded_mpo, rtm
 from tencirlab._reproduction_io import add_output_argument, output_directory
+from tencirlab.mps_archive import MPSArchive
 
 DT = 0.04
 FIELD = 3.04438
@@ -26,7 +27,7 @@ SCALES = {
     "test": {"size": 3, "bonds": (4, 8), "steps": (2, 4)},
     "default": {
         "size": 11,
-        "bonds": (8, 16),
+        "bonds": (256,),
         "steps": (4, 6, 8, 10, 12, 16, 24, 32, 48, 64, 76, 88, 100, 112, 124),
     },
 }
@@ -74,87 +75,87 @@ def circuit(size):
     )
 
 
-def _keep(sites, log_norm):
-    host_sites, host_log = jax.device_get((sites, log_norm))
-    return tuple(site.astype(np.float32) for site in host_sites), float(host_log)
-
-
-def _read(message, dtype):
-    sites, log_norm = message
-    return tuple(jnp.asarray(site, dtype=dtype) for site in sites), log_norm
-
-
-def magnetization(size, bond, steps):
+def magnetization(size, bond, steps, sectors=2, directory=None):
     layers, bottom, top = circuit(size)
-    n_layers = len(layers)
-    dtype = bottom[0].dtype
+    layers = [rtm.split_sectors(layer, sectors) for layer in layers]
+    adjoints = [tuple(w.swapaxes(1, 2).swapaxes(4, 5) for w in x) for x in layers]
+    bottom, top = (rtm.split_sectors(x, sectors, bond) for x in (bottom, top))
+    n_layers, key = len(layers), jax.random.key(0)
     log_top = size**2 * math.log(2) / 2
-    adjoints = tuple(tuple(w.swapaxes(1, 2) for w in layer) for layer in layers)
 
-    def evolve(current, guide_message, k, forward):
+    def evolve(current, archive, cut, k, forward):
         source, source_log = current
-        guide, guide_log = _read(guide_message, dtype)
+        guide, guide_log = archive[cut]
+        archive.prefetch(cut + 1 if forward else cut - 1)
         operator = (layers if forward else adjoints)[k % n_layers]
         output, log_norm, overlap = rtm.apply_guided(
-            source, operator, guide, bond, reverse=k % 2 == 1
+            source,
+            operator,
+            guide,
+            bond,
+            jax.random.fold_in(key, k),
+            reverse=k % 2 == 1,
         )
         return (output, source_log + log_norm), overlap * jnp.exp(
             source_log + guide_log
         )
 
     # Each half-sweep overwrites the previous guide once that cut has been used.
-    messages = [_keep(bottom, 0.0)]
-    tail = []
+    cuts = MPSArchive(np.float32, directory)
+    cuts.append(bottom, 0.0)
+    tail = None
     values, halves, spreads = [1.0], [0], [0.0]
     for target, step in enumerate(steps):
         start = perf_counter()
-        old, depth = len(messages) - 1, n_layers * step
-        current = _read(messages[-1], dtype) if old else (bottom, 0.0)
+        old, depth = len(cuts) - 1, n_layers * step
+        current = cuts[-1]
         for k in range(old, depth):
             if old:
-                current, _ = evolve(current, tail[k - old], k, True)
+                current, _ = evolve(current, tail, k - old, k, True)
             else:
-                output, log_norm = rtm.apply_sdc(current[0], layers[k % n_layers], bond)
+                output, log_norm = rtm.apply_sdc(
+                    current[0],
+                    layers[k % n_layers],
+                    bond,
+                    jax.random.fold_in(key, k),
+                )
                 current = output, current[1] + log_norm
-            messages.append(_keep(*current))
+            cuts.append(*current)
+        extended = perf_counter()
 
         previous_mean = math.inf
         for sweep in range(2, 13, 2):
             current = top, log_top
             for k in reversed(range(depth)):
-                current, _ = evolve(current, messages[k], k, False)
-                messages[k] = _keep(*current)
-            messages[depth] = _keep(top, log_top)
+                current, _ = evolve(current, cuts, k, k, False)
+                cuts[k] = current
+            cuts[depth] = top, log_top
 
             if target + 1 < len(steps):
-                growth = n_layers * (steps[target + 1] - step)
-                tail = messages[depth - growth + 1 : depth + 1]
+                tail = cuts.tail(depth + 1 - n_layers * (steps[target + 1] - step))
             current = bottom, 0.0
-            cuts = [
-                brickwork_mps.mps_overlap(current[0], _read(messages[0], dtype)[0])
-                * math.exp(messages[0][1])
-            ]
-            messages[0] = _keep(*current)
+            first, first_log = cuts[0]
+            overlaps = [rtm.overlap(first, bottom) * math.exp(first_log)]
+            cuts[0] = current
             for k in range(depth):
-                current, value = evolve(current, messages[k + 1], k, True)
-                cuts.append(value)
-                messages[k + 1] = _keep(*current)
-            cuts = np.asarray(jnp.stack(cuts))
-            cut_mean = float(np.mean(cuts))
+                current, value = evolve(current, cuts, k + 1, k, True)
+                overlaps.append(value)
+                cuts[k + 1] = current
+            overlaps = np.asarray(jnp.stack(overlaps))
+            cut_mean = float(np.mean(overlaps))
             if sweep >= 4 and abs(cut_mean - previous_mean) < 1e-3:
                 break
             previous_mean = cut_mean
 
-        final = float(
-            brickwork_mps.mps_overlap(top, current[0]) * jnp.exp(log_top + current[1])
-        )
-        elapsed = perf_counter() - start
+        final = float(rtm.overlap(top, current[0]) * jnp.exp(log_top + current[1]))
+        half_sweep = (perf_counter() - extended) / sweep
         values.append(final)
         halves.append(sweep)
-        spreads.append(float(np.ptp(cuts)))
+        spreads.append(float(np.ptp(overlaps)))
         print(
             f"L={size} chi={bond} Jt={step * DT:.2f} X={final:.8f} "
-            f"half-sweeps={sweep} cut range={spreads[-1]:.2e} seconds={elapsed:.2f}",
+            f"half-sweeps={sweep} cut range={spreads[-1]:.2e} "
+            f"extension={extended - start:.2f} s, half-sweep={half_sweep:.2f} s",
             flush=True,
         )
     return np.asarray(values), np.asarray(halves), np.asarray(spreads)
@@ -169,6 +170,9 @@ def configure():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scale", choices=SCALES, default="default")
+    parser.add_argument(
+        "--archive-dir", help="keep the guide cuts in files here, not in host memory"
+    )
     add_output_argument(parser)
     args = parser.parse_args()
     out = output_directory(parser, __file__, args.out, scale=args.scale)
@@ -177,7 +181,14 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     values, halves, spreads = map(
         np.stack,
-        zip(*(magnetization(scale["size"], b, scale["steps"]) for b in scale["bonds"])),
+        zip(
+            *(
+                magnetization(
+                    scale["size"], b, scale["steps"], directory=args.archive_dir
+                )
+                for b in scale["bonds"]
+            )
+        ),
     )
     np.savez_compressed(
         out / "magnetization.npz",

@@ -46,7 +46,7 @@ A module or subpackage whose name starts with an underscore is internal, not a c
 - Components are plain functions and small classes or dataclasses that work as JAX pytrees where they carry arrays. Randomness is passed explicitly as `jax.random` keys.
 - Library code does not change global state such as `tc.set_backend`, `tc.set_dtype`, or JAX's x64 flag. Reproductions set these at the top of the script.
 - Public functions have a docstring stating the conventions that are not obvious (shapes, ordering, normalization) and the reference for the method.
-- Open-boundary MPS components exchange a tuple of JAX site tensors ordered from left to right. Each site has shape `(left_bond, physical_dimension, right_bond)`, with boundary bonds of size one. Sequential measurement expects a normalized state with its canonical center at site zero. A component may pack sites internally for a fixed-shape scan or batched truncation. See [decision 0018](records/decisions/0018-mps-site-tensors.md).
+- Open-boundary MPS components exchange a tuple of JAX site tensors ordered from left to right. Each site has shape `(left_bond, physical_dimension, right_bond)`, with boundary bonds of size one. Sequential measurement expects a normalized state with its canonical center at site zero. A component may pack sites internally for a fixed-shape scan or batched truncation. See [decision 0018](records/decisions/0018-mps-site-tensors.md). `tencirlab.rtm` keeps charge blocks between layers and converts with `split_sectors`; see [decision 0026](records/decisions/0026-charge-block-mps.md).
 - No input validation or defensive branches beyond what the main path needs. Let wrong input fail naturally.
 
 ### Performance
