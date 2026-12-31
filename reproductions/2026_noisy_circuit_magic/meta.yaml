@@ -24,8 +24,9 @@ setup: >-
 description: >-
   Figures 1(B), 2(A,B), 3(B,C) and 4 use the paper's sizes or closed forms.
   Figure 1(C) and the competing-noise cut in 2(C) use exact logical robustness
-  through N=8 with 320, 256 and 16 encoders at N=4,6,8. The N=10,12 robustness
-  ensembles remain open. The source artwork for 2(C) scales its inset by the
+  through N=8 with 320, 256 and 16 encoders at N=4,6,8. A separate competing-noise
+  pilot certifies 20 strengths for three encoders each at N=10 and N=12.
+  Production ensembles and larger pure-damping sweeps remain open. The source artwork for 2(C) scales its inset by the
   logical count k=N/2. Figure 3(A) displays the mean squared distance. Its RMS
   differences from the printed curves are 0.00045–0.00316, compared with
   0.125–0.164 for the literal mean distance retained in the numerical archive.
@@ -44,25 +45,20 @@ paper_scale: >-
   encoders at the same rate. The larger ensembles exceed the routine CPU budget.
   At k=4,5,6 a full warm pricing pass took 0.0024, 0.087 and 14.1 s on four
   cores. At k=6 it covered 315,057,600 states with 456 MiB peak process RSS.
-  Four simultaneous six-qubit pricing workers on four cores used 1.72 GiB
-  summed RSS. At N=10 seed 0 certified R=1.063178 at (p,alpha)=(0.5,0)
-  and R=3.163217 at (0,1.3). At N=12 seed 2 splits into four four-qubit
-  sectors. At p=0.5 its complete solves took 5.63 and 11.54 s at alpha=0
-  and 1.3, yielding R=1.061122 and 1.047808. Independent full primal LPs
-  reproduced both values with primal-dual gaps below 1.2e-9. Complete sweeps of 21 strengths
-  on both cuts took 43.94 s at N=10 for seed 0 and 87.16 s at N=12 for
-  seed 2 (467 and 497 MiB peak process RSS). If all 500 or 300 encoders
-  cost the same as those examples, their respective totals would be 6.1
-  and 7.3 four-core wall hours. At p=0.5 on both cuts, 52 of the 300 N=12
-  encoders reduced to blocks of at most four logical qubits, 103 reached
-  five and 145 had no conserved Pauli. The N=12 seed-0 trials at (0.5,0)
-  and (0,1.3) exceeded 240 and 180 s without certificates,
-  peaking at 502 MiB within those limits. These cutoffs bound their own
-  runtimes only. At N=12, 300 encoders times 39 strengths times 14.1 s
-  gives 46 four-core wall hours for exactly one unsplit pricing pass per
-  encoder and strength. Symmetry can avoid a pass and a solve can need many.
-  The total ensemble time and GPU cost are unmeasured. The missing
-  ensembles and solver work are tracked in
+  The competing-noise pilot certified all 20 strengths for each of three
+  seeded encoders at each size. Four-core solves from saved moments
+  with single-threaded BLAS took
+  22.73, 184.13 and 157.17 s at N=10 (620.5 MiB maximum peak RSS).
+  At N=12 they took 2,156.13, 466.74 and 50.72 s (1,438.0 MiB maximum
+  peak RSS), reaching six, five and four logical qubits respectively.
+  Using the N=10 mean for 500 encoders projects to 16.9 four-core wall
+  hours. For N=12, assigning those three timings to 145 unsplit encoders,
+  103 reaching five qubits and 52 reaching at most four at p=0.5 gives
+  about 101 four-core wall hours for 300 encoders. These conditional
+  projections assume the Figure 1(C) counts for Figure 2(C) and exclude
+  moment generation and independent verification. One N=12 timing per
+  symmetry class cannot establish the runtime distribution. The pure
+  damping sweeps and production ensembles remain open in
   https://github.com/tensorcircuit/TenCirLab/issues/99.
 references:
   - path: reference/published.npz

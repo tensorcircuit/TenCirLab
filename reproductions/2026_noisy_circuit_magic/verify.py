@@ -3,9 +3,12 @@
 import argparse
 from pathlib import Path
 
+import jax
 import numpy as np
 import tensorcircuit as tc
 
+from tencirlab._stabilizer_check import sector_bounds, signed_bound
+from tencirlab.magic import RobustnessSolver
 from tencirlab._reproduction_io import add_output_argument, output_directory
 
 
@@ -140,12 +143,133 @@ def verify(data, ref):
             compare(f"Fig. 3C N={n}", entropy, ref["sre"][i - 1], 0.08)
 
 
+def load_arrays(path):
+    with np.load(path) as archive:
+        return dict(archive)
+
+
+# (size, encoder) -> (damping grid index, Z masks) for independent primal checks.
+CHECKS = {
+    (10, 0): [(10, (18,))],
+    (10, 1): [(1, (4,))],
+    (10, 2): [(1, (11,))],
+    (12, 0): [(2, (7, 35))],
+    (12, 1): [(1, (11, 17)), (2, (11, 17))],
+    (12, 2): [(10, (2, 60))],
+}
+
+
+def check_mixed(solver, record, seed, valid, upper):
+    """Check dual feasibility independently of the LP's frame and active set."""
+    for j in np.flatnonzero(valid):
+        peak = solver.check_witness(record["witnesses"][j])
+        print("Full pricing", seed, j, peak, flush=True)
+        if solver.dimension == 64 and seed == 0 and j in (1, 2):
+            # The first unrestricted solve and its adjacent warm restart.
+            assert f"weights_{j}" in record, "Missing six-qubit decomposition"
+            assert bool(record[f"restarted_{j}"]) == (j == 2)
+        if f"weights_{j}" in record:
+            row = record["moments"][j]
+            cost = signed_bound(
+                row / row[0],
+                record[f"labels_{j}"],
+                record[f"signs_{j}"],
+                record[f"weights_{j}"],
+            )
+            np.testing.assert_allclose(cost, upper[j], atol=1e-10, rtol=0)
+            print("Signed bound", seed, j, cost, flush=True)
+
+
+def verify_ensemble(out, n, source, selected, full):
+    solver = RobustnessSolver(n // 2) if full else None
+    for cut, index in (("rom", n // 2 - 3), ("mixed", n // 2 - 2)):
+        if selected not in ("both", cut):
+            continue
+        reference = source[cut][index]
+        data = load_arrays(out / f"{cut}_{n}.npz")
+        lower, upper = data["lower"], data["upper"]
+        valid = np.isfinite(lower)
+        np.testing.assert_array_equal(valid, np.isfinite(upper))
+        assert np.all(upper[valid] - lower[valid] <= 2e-6)
+        assert np.all(upper[valid] >= lower[valid] - 1e-12)
+        unknown = data.get("unknown", np.zeros_like(valid))
+        assert not np.any(valid & (data["censored"] | unknown))
+        assert not np.any(data["censored"] & unknown)
+        for seed in data["seeds"]:
+            record = load_arrays(out / f"{cut}_{n}_seed{seed}.npz")
+            rows = record["moments"]
+            probability = data["success"][seed]
+            np.testing.assert_allclose(rows[:, 0] / (1 << (n // 2)), probability)
+            assert np.all((probability >= -1e-12) & (probability <= 1 + 1e-12))
+            if cut == "rom":
+                np.testing.assert_allclose(probability[0], 1.0, rtol=0, atol=1e-12)
+            objective = (rows * record["witnesses"]).sum(axis=1)
+            expected = rows[:, 0] * lower[seed]
+            np.testing.assert_allclose(objective, expected, atol=1e-10, rtol=1e-10)
+            if cut == "mixed" and solver is not None:
+                check_mixed(solver, record, seed, valid[seed], upper[seed])
+            # At p=1/2 the masks are conserved. At smaller p only the
+            # witness is block diagonal. The primal pays for cross terms.
+            if cut == "rom":
+                for j, flags in CHECKS.get((n, seed), ()):
+                    if not valid[seed, j]:
+                        continue
+                    lo, hi = sector_bounds(
+                        rows[j] / rows[j, 0], record["witnesses"][j], flags
+                    )
+                    np.testing.assert_allclose(lo, lower[seed, j], atol=1e-9, rtol=0)
+                    assert lo - 1e-9 <= hi <= lo + 2e-6
+                    assert lo <= upper[seed, j] + 1e-9
+                    print("Sector bounds", n, seed, data["p"][j], lo, hi)
+        np.testing.assert_array_equal(data["kept"], valid.sum(axis=0))
+        eligible = data["success"] > 1e-12
+        complete = (eligible == valid).all(axis=0) & valid.any(axis=0)
+        np.testing.assert_array_equal(np.isfinite(data["mean"]), complete)
+        np.testing.assert_array_equal(
+            np.isfinite(data["sem"]), complete & (valid.sum(axis=0) > 1)
+        )
+        for j in np.flatnonzero(complete):
+            values = lower[valid[:, j], j]
+            np.testing.assert_allclose(data["mean"][j], np.mean(values))
+            if len(values) > 1:
+                sem = np.std(values, ddof=1) / np.sqrt(len(values))
+                np.testing.assert_allclose(data["sem"][j], sem)
+        print(
+            cut,
+            n,
+            "retained",
+            data["kept"],
+            "timed out",
+            data["censored"].sum(),
+            "unknown",
+            unknown.sum(),
+        )
+        if complete.any():
+            delta = data["mean"][complete] - reference[complete]
+            print("RMS on complete strengths", rms(delta), "points", complete.sum())
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--ensemble", type=int, choices=(10, 12))
+    parser.add_argument("--cut", choices=("rom", "mixed", "both"), default="both")
+    parser.add_argument(
+        "--full",
+        action="store_true",
+        help="Reprice every competing-noise witness and check signed decompositions.",
+    )
     add_output_argument(parser)
     args = parser.parse_args()
-    out = output_directory(parser, __file__, args.out)
+    if args.full and (not args.ensemble or args.cut == "rom"):
+        parser.error("--full requires a competing-noise ensemble")
+    scale = "ensemble" if args.ensemble else "default"
+    out = output_directory(parser, __file__, args.out, scale=scale)
     reference = Path(__file__).resolve().parent / "reference" / "published.npz"
+    if args.ensemble:
+        jax.config.update("jax_enable_x64", True)
+        with np.load(reference) as source:
+            verify_ensemble(out, args.ensemble, source, args.cut, args.full)
+        return
     with np.load(out / "observables.npz") as data, np.load(reference) as source:
         verify(data, source)
     check_depolarizing()
