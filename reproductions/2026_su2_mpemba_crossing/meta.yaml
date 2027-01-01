@@ -1,0 +1,47 @@
+title: "Power law of SU(2) symmetry restoration set by the initial state"
+arxiv_id: "2612.49408"
+url: "https://arxiv.org/abs/2612.49408"
+year: 2026
+authors: ["Miraç Kerem Maden", "Fatih Ozaydin", "Özgür E. Müstecaplıoğlu"]
+tags: ["random-circuit", "many-body-physics", "entanglement"]
+features: ["jit", "vmap", "scan"]
+components: ["tencirlab.entanglement", "tencirlab.measurement_instruments", "tencirlab.random_circuits"]
+status: partial
+scales:
+  test: {device: cpu, runtime: "14 s", memory: "0.74 GiB"}
+  default: {device: cpu, runtime: "47 s", memory: "1.63 GiB"}
+card_title: "Figure S1 · SU(2) Mpemba crossing"
+summary: "The tetrahedral chain begins more asymmetric and becomes less asymmetric than the Dicke chain after two exchange layers."
+setup: >-
+  Evolve identical four-qubit clusters of either Dicke or tetrahedral states on a
+  periodic chain of random exchange gates. Measure the six-site Rényi-2 asymmetry
+  with an exact collective SU(2) twirl. Sample the circuit-averaged density
+  matrix separately using the equivalent stochastic-swap channel.
+description: >-
+  Figure S1 uses the original 20-site ring, six-site subsystem, and 12 layers.
+  The median and central 80% bands use 200 independently seeded exact
+  statevector evolutions per initial state. The averaged curves use 1,048,576
+  swap histories. The separate randomized-measurement simulation at layer 4
+  remains unreproduced. The figure shows the paper’s projected error bars as
+  references. The test scale reduces the ring, depth and samples while
+  retaining the six-site block.
+paper_scale: >-
+  The default run uses the paper's geometry, depth and single-circuit count.
+  Statevectors use complex64 and are processed in batches of four. Each
+  statevector is 8 MiB at 20 sites. Swap histories are reduced to partition
+  counts in batches of 16,384 before forming any density matrices. The paper
+  gives neither its simulation wall time nor its trajectory seeds for this figure.
+  CPU timings and peak process RSS include JAX compilation and plotting.
+references:
+  - path: reference/figure_s1.csv
+    source: "Vector coordinates of Supplemental Fig. S1 in arXiv:2612.49408v1, source figure fig3.pdf"
+  - path: reference/table_s2.csv
+    source: "Rényi-2 columns of Supplemental Table S2 in arXiv:2612.49408v1"
+  - path: reference/projected_errors.csv
+    source: "Centers from Supplemental Fig. S1 and standard errors from Supplemental Sec. VI of arXiv:2612.49408v1"
+outputs:
+  - target: "Figure S1"
+    path: outputs/crossing.png
+  - target: "Figure S1 data"
+    path: outputs/asymmetry.npz
+contributors: ["tensorcircuit-bot"]

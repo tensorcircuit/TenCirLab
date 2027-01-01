@@ -3,7 +3,7 @@
 import numpy as np
 import tensorcircuit as tc
 
-from tencirlab.entanglement import sector_renyi_entropies
+from tencirlab.entanglement import collective_su2_twirl, sector_renyi_entropies
 
 
 def test_sector_columns_and_cuts():
@@ -38,3 +38,25 @@ def test_von_neumann_entropy_with_alternating_cut():
             vectors, basis, 3, [(0, 2), (0, 1)], order=1, batch_size=None
         )
     np.testing.assert_allclose(values, [[0, 0], [entropy, 0]], atol=2e-10, rtol=0)
+
+
+def test_collective_su2_twirl_against_euler_integral():
+    rng = np.random.default_rng(17)
+    state = rng.normal(size=8) + 1j * rng.normal(size=8)
+    state /= np.linalg.norm(state)
+    rho = np.outer(state, state.conj())
+
+    charges = np.array([i.bit_count() for i in range(len(state))])
+    same_charge = charges[:, None] == charges[None, :]
+    nodes, weights = np.polynomial.legendre.leggauss(4)
+    expected = np.zeros_like(rho)
+    for node, weight in zip(nodes, weights):
+        theta = np.arccos(node) / 2
+        c, s = np.cos(theta), np.sin(theta)
+        single = np.array([[c, -s], [s, c]])
+        rotation = np.kron(np.kron(single, single), single)
+        expected += (weight / 2) * (rotation @ (rho * same_charge) @ rotation.T)
+    expected *= same_charge
+    with tc.runtime_backend("jax"), tc.runtime_dtype("complex128"):
+        actual = collective_su2_twirl(rho)
+    np.testing.assert_allclose(actual, expected, atol=1e-12)

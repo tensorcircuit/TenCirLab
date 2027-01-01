@@ -10,6 +10,7 @@ from tencirlab.random_circuits import (
     charge_haar_gates,
     charge_haar_twirl,
     haar_gates,
+    swap_brickwork,
 )
 
 
@@ -102,3 +103,26 @@ def test_two_copy_haar_purity():
             # gives 4q³ / (D(D+1)) after tracing out one site.
             purity = np.kron(swap.sum(0), trace) @ state
             np.testing.assert_allclose(purity, 2 * q / (2 * q**2 + 1), atol=1e-12)
+
+
+def test_periodic_swap_brickwork():
+    gates = jnp.array([[1, 0, 1], [0, 1, 1], [0, 1, 0]], dtype=bool)
+    expected = [
+        [0, 1, 2, 3, 4, 5],
+        [5, 2, 1, 3, 4, 0],
+        [5, 2, 3, 1, 0, 4],
+        [5, 2, 3, 0, 1, 4],
+    ]
+    np.testing.assert_array_equal(swap_brickwork(jnp.arange(6), gates), expected)
+
+
+def test_periodic_brickwork_gate_order():
+    rng = np.random.default_rng(36)
+    rows = rng.normal(size=(2, 16)) + 1j * rng.normal(size=(2, 16))
+    gates = haar_gates(jax.random.key(37), (2,), jnp.complex64)
+    # Independent dense application on site order (1, 2, 3, 0).
+    reordered = rows.reshape(2, 2, 2, 2, 2).transpose(0, 2, 3, 4, 1)
+    evolved = reordered.reshape(2, 16) @ np.kron(*np.asarray(gates)).T
+    expected = evolved.reshape(2, 2, 2, 2, 2).transpose(0, 4, 1, 2, 3)
+    actual = brickwork_layer(jnp.asarray(rows), gates, 1, batched=True, periodic=True)
+    np.testing.assert_allclose(actual, expected.reshape(2, 16), atol=2e-6)

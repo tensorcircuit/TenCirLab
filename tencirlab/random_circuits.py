@@ -1,4 +1,4 @@
-"""Haar gates and open-chain brickwork evolution."""
+"""Haar gates and brickwork evolution."""
 
 from functools import partial
 import math
@@ -82,9 +82,14 @@ def charge_haar_twirl(colors: int = 1) -> tuple[jax.Array, jax.Array, jax.Array]
     return basis @ basis.T, direct, swap
 
 
-@partial(jax.jit, static_argnames=("parity", "batched"))
+@partial(jax.jit, static_argnames=("parity", "batched", "periodic"))
 def brickwork_layer(
-    state: jax.Array, gates: jax.Array, parity: int, *, batched: bool = False
+    state: jax.Array,
+    gates: jax.Array,
+    parity: int,
+    *,
+    batched: bool = False,
+    periodic: bool = False,
 ) -> jax.Array:
     """
     Apply disjoint two-site gates to bonds starting at parity, parity+2, ... .
@@ -92,14 +97,19 @@ def brickwork_layer(
     Gates have shape (bonds, d*d, d*d), which sets the local dimension d.
     By default the chain occupies the flattened state. With batched=True the
     last axis holds the chain and all leading dimensions are preserved.
-    Site 0 is the most significant digit. For qubits and qutrits, neighbouring
+    With periodic=True the chain is an even ring and the odd layer ends
+    with the gate on (n_sites - 1, 0). Site 0 is the most significant digit.
+    For qubits and qutrits, neighbouring
     gates are fused in pairs, which is faster on long chains than one contraction
     per gate. From d=4 the larger blocks cost more than the saved passes.
     """
     shape = state.shape if batched else (state.size,)
     dim = math.isqrt(gates.shape[-1])
     n_sites = round(math.log(shape[-1], dim))
-    sites = range(parity, n_sites - 1, 2)
+    wrap = periodic and parity == 1
+    if wrap:
+        state = state.reshape(-1, dim, shape[-1] // dim).swapaxes(-1, -2)
+    sites = range(0 if wrap else parity, n_sites - 1, 2)
     fuse = dim < 4
     for k in range(0, len(sites), 1 + fuse):
         block = gates[k]
@@ -110,4 +120,29 @@ def brickwork_layer(
             block,
             state.reshape(-1, len(block), shape[-1] // (dim ** sites[k] * len(block))),
         )
+    if wrap:
+        state = state.reshape(-1, shape[-1] // dim, dim).swapaxes(-1, -2)
     return state.reshape(shape)
+
+
+@jax.jit
+def swap_brickwork(labels: jax.Array, swaps: jax.Array) -> jax.Array:
+    """
+    Apply Boolean swaps to labels on an even periodic chain and record all layers.
+
+    Swaps have shape (layers, sites // 2). The first layer acts on (1, 2),
+    (3, 4), ..., (sites - 1, 0); the second starts at site 0. The result
+    includes the initial row. Batch independent histories with vmap.
+    """
+    sites = jnp.arange(labels.size)
+
+    def step(current, layer):
+        depth, active = layer
+        parity = 1 - depth % 2
+        shifted = (sites - parity) % labels.size
+        partner = ((shifted ^ 1) + parity) % labels.size
+        updated = jnp.where(active[shifted // 2], current[partner], current)
+        return updated, updated
+
+    _, history = jax.lax.scan(step, labels, (jnp.arange(len(swaps)), swaps))
+    return jnp.concatenate((labels[None], history))
