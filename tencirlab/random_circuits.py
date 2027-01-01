@@ -111,3 +111,26 @@ def brickwork_layer(
             state.reshape(-1, len(block), shape[-1] // (dim ** sites[k] * len(block))),
         )
     return state.reshape(shape)
+
+
+@jax.jit
+def swap_brickwork(labels: jax.Array, swaps: jax.Array) -> jax.Array:
+    """
+    Apply Boolean swaps to labels on an even periodic chain and record all layers.
+
+    Swaps have shape (layers, sites // 2). The first layer acts on (1, 2),
+    (3, 4), ..., (sites - 1, 0); the second starts at site 0. The result
+    includes the initial row. Batch independent histories with vmap.
+    """
+    sites = jnp.arange(labels.size)
+
+    def step(current, layer):
+        depth, active = layer
+        parity = 1 - depth % 2
+        shifted = (sites - parity) % labels.size
+        partner = ((shifted ^ 1) + parity) % labels.size
+        updated = jnp.where(active[shifted // 2], current[partner], current)
+        return updated, updated
+
+    _, history = jax.lax.scan(step, labels, (jnp.arange(len(swaps)), swaps))
+    return jnp.concatenate((labels[None], history))

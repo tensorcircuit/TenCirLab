@@ -10,6 +10,7 @@ from tencirlab.random_circuits import (
     charge_haar_gates,
     charge_haar_twirl,
     haar_gates,
+    swap_brickwork,
 )
 
 
@@ -102,3 +103,14 @@ def test_two_copy_haar_purity():
             # gives 4q³ / (D(D+1)) after tracing out one site.
             purity = np.kron(swap.sum(0), trace) @ state
             np.testing.assert_allclose(purity, 2 * q / (2 * q**2 + 1), atol=1e-12)
+
+
+def test_periodic_swap_brickwork():
+    gates = jnp.array([[1, 0, 1], [0, 1, 1], [0, 1, 0]], dtype=bool)
+    expected = [
+        [0, 1, 2, 3, 4, 5],
+        [5, 2, 1, 3, 4, 0],
+        [5, 2, 3, 1, 0, 4],
+        [5, 2, 3, 0, 1, 4],
+    ]
+    np.testing.assert_array_equal(swap_brickwork(jnp.arange(6), gates), expected)
