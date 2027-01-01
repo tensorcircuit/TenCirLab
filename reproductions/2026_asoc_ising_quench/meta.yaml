@@ -8,11 +8,12 @@ features: ["pauli-propagation", "jit", "scan"]
 components:
   - "tencirlab.brickwork_mps"
   - "tencirlab.folded_mpo"
+  - "tencirlab.mps_archive"
   - "tencirlab.rtm"
 status: "partial"
 scales:
-  test: {device: cpu, runtime: "10 s", memory: "0.98 GB peak RSS"}
-  default: {device: cpu, runtime: "37.1 min", memory: "4.73 GB peak RSS"}
+  test: {device: cpu, runtime: "13 s", memory: "0.88 GB peak RSS"}
+  default: {device: gpu, runtime: "3 h 10 min", memory: "1.68 GB peak GPU allocation, 3.6 GB peak RSS, 50 GB scratch"}
 card_title: "Figure 2(a,b) · Critical Ising quench"
 summary: "Bidirectional state–operator compression computes the central magnetization of a quenched 11 × 11 Ising lattice."
 setup: >-
@@ -21,27 +22,41 @@ setup: >-
   snake-ordered MPO layers into a real Pauli basis and alternate state and observable
   sweeps with reduced transition matrix compression.
 description: >-
-  Both Figure 2 panels show newly computed χ = 8 and 16 ASOC on the original
-  lattice at 15 positive times through Jt = 4.96. The higher bond agrees with
-  published χ = 1024 to within 0.00064 through Jt = 0.48, then diverges from the
-  published late-time oscillations. At Jt = 4.96 the two runs give 0.59426 and
-  0.70068, compared with 0.84172 in the published χ = 1024 series. Comparisons
-  with other methods use published or digitized data. Through Jt = 0.48 the
-  exact checks give maximum errors of 4.25e-5 on 4 × 4 and 4.55e-4 on 6 × 6.
+  Both Figure 2 panels show one newly computed χ = 256 ASOC series with spin-flip
+  parity blocks on the original 11 × 11 lattice at 15 positive times through
+  Jt = 4.96, compared with the four published ASOC series and the other published
+  methods. Against the authors' Fig. 2 data at the 13 common times of the
+  χ = 256 series, the maximum and RMS differences are 0.0038 and 0.0017; against
+  χ = 1024 at all 15 times they are 0.0117 and 0.0042, and 3.1e-6 through
+  Jt = 0.48. At Jt = 4.96 the run gives 0.83532 against 0.83318, 0.83807,
+  0.84172 and 0.84709 for the published χ = 256, 512, 1024 and 2048 series.
+  The run stores two spin-flip parity blocks of size χ/2 at every bond, whereas the paper uses blocks only at χ = 1024 for Jt > 2 and at χ = 2048, so its variational space differs from the published dense χ = 256 series. The verifier checks 3 × 3 against an exact statevector in both the dense and
+  parity-block layouts, 4 × 4 against the statevector, and 6 × 6 against published
+  exact values; 4 × 4 and 6 × 6 dense and parity-block runs at χ = 16 differ by
+  at most 1.6e-4.
 paper_scale: >-
   The paper uses 121 sites, up to 744 layers, folded width at most 16 and 4–12
-  half-sweeps per target. At Jt = 0.32 a warmed 48-layer half-sweep including
-  archive I/O takes 0.68 and 2.10 CPU seconds at χ = 8 and 16. A cubic fit with
-  a fixed overhead projects about 76 and 611 CPU days per 744-layer half-sweep
-  at χ = 1024 and 2048. The paper's symmetry-blocked GPU implementation reports
-  one and four hours. The dense archive including the largest extension tail
-  is bounded by 1.55 and 6.21 TiB for a saturated layout. Live arrays plus an
-  estimated wide-site dense residual workspace total about 30 and 121 GB,
-  subject to compiler buffer reuse and solver workspace. The accelerator
-  transfer volumes are up to 6.0 and 24.2 TB per half-sweep at float64.
-  The README gives the warm benchmark, residual-path timings and work counts.
-  [Issue #180](https://github.com/tensorcircuit/TenCirLab/issues/180) tracks
-  parity blocking, bounded storage and GPU measurements.
+  half-sweeps per target, and reports one and four hours per half-sweep at
+  χ = 1024 and 2048 on one H200. The default run at χ = 256 takes 3 h 10 min on
+  one H200 over 82 half-sweeps and 35,088 layer updates, with 1.68 GB peak device
+  allocation, 3.6 GB peak host RSS and 50 GB of scratch files for 841 cuts; the
+  guide cuts are spooled to a temporary directory by default. Warm benchmarks
+  with real circuit layers and a saturated random guide take 0.28, 0.48 and
+  1.64 (forward) / 2.27 (backward) seconds per layer at χ = 256, 512 and 1024,
+  with 1.5, 5.8 and 22.5 GB peak device memory and 0.060, 0.238 and 0.941 GB
+  per stored float32 cut; the 841-cut archive needs 50, 200, 791 GB and about
+  3.2 TB at χ = 2048 by scaling. The companion data through Jt = 4.96 have 57
+  positive targets at χ = 1024 (depths summing to 21,576 layers) and 15 at
+  χ = 2048 (8,676 layers). At 4–12 half-sweeps per target the measured per-layer
+  times give 47–141 h plus a 10 h extension at χ = 1024, and, scaling fourfold,
+  75–226 h plus 16 h at χ = 2048 (91–242 h, extrapolated). The warm benchmark
+  omits the extension and residual-fill work and uses short sweeps, so sustained
+  runs may cost more: the χ = 256 default averaged 0.32 s per layer update
+  against 0.28 s warm. Spin-flip blocks halve the bond dimension of each sector
+  here, while the paper uses them only at χ = 1024 for Jt > 2 and at χ = 2048;
+  guided rows come from a Gaussian-sketch Householder QR and the fill from two
+  steps of randomized subspace iteration instead of CholeskyQR2 and a residual
+  randomized SVD.
 outputs:
   - {target: "Figure 2(a,b)", path: outputs/fig2.png}
   - {target: "Magnetization, half-sweep counts and cut spread", path: outputs/magnetization.npz}
