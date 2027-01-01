@@ -33,9 +33,20 @@ paper_scale: >-
   Figure 2 of the paper evolves a 12×12 lattice at D=4 to t=12 with RK4 step 0.01
   (1,200 steps), 40,960 samples, about 28k parameters, and boundary-MPS contraction
   at D'=16; the paper reports 399 s per step on one 141 GB GPU, about 5.5 GPU-days.
-  The optional boundary MPS path compresses each row by one pair of variational
+  On four fixed CPU cores with 16 configurations at the paper shape,
+  complex128 scores and local energy took 47.43 s per batch before band
+  streaming and 45.79 s after (warm medians of three synchronized calls,
+  4.53 and 0.95 GiB peak process RSS). At unchanged throughput the streamed
+  estimators alone project to 156,300 four-core wall hours for 1,200 x 4 x
+  2,560 batches. This excludes preparation, compilation, sampling, SR
+  reduction and solves. GPU time and device memory for the streamed
+  estimator have not been measured. The following GPU estimates are
+  historical and do not apply to the dynamic per-band loop.
+  The optional boundary MPS path fuses rows exactly while their product
+  fits the cutoff. For subsequent rows it uses one pair of variational
   sweeps on the separate boundary-MPS and row-MPO factors, starting from the
-  previous boundary MPS. It uses cached boundaries for hopping ratios and
+  previous boundary MPS. The timings below predate exact initialization.
+  The sampler uses cached boundaries for hopping ratios and
   fixed-environment log derivatives, and a sequential exchange sweep that reuses
   the boundary MPS above each band and the in-band left and right environments.
   Hopping ratios contract two columns between in-band left and right column
@@ -43,7 +54,7 @@ paper_scale: >-
   come from the same environments. On one H200 in complex128 at 12×12, D=4,
   χ=16 and 40,960 samples, one RK stage (sweep, streamed SR moments over
   blocks of 256 samples, and the dense 28,224-parameter Cholesky solve) took
-  102.4 s with a 26.1 GiB device peak. One RK4 step therefore takes about
+  102.4 s with a 26.1 GiB device peak. One RK4 step then took about
   410 s, 1.03 times the paper's 399 s, and the 1,200 steps of Figure 2 about
   5.7 single-GPU days. With blocks of 512 and a sweep batch of 2,048 the
   stage took 88.3 s at a 42.5 GiB peak, about 353 s per step and 4.9 days.

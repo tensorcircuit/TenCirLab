@@ -485,3 +485,63 @@ def lightcone_magnetization(
     dressed = _incoming(root, incoming)
     prob = (root.conj() * dressed).real.reshape(-1, 2).sum(0)
     return (prob[0] - prob[1]) / prob.sum()
+
+
+@partial(jax.jit, static_argnames=("chi", "batch_size"))
+def square_peps(
+    spinors: jax.Array,
+    gates: jax.Array,
+    chi: int,
+    batch_size: int | None = None,
+) -> jax.Array:
+    """
+    Apply simple updates to a product state on an open rectangular spin lattice.
+
+    Each (out, out, in, in) gate in the schedule acts first on even and odd
+    horizontal bonds and then on even and odd vertical bonds. Return padded
+    (row, column, spin, left, right, down, up) sites with the bond spectrum
+    shared equally between endpoints, ready for BoundaryMPS. See the simple
+    update initialization in arXiv:1908.09359.
+    """
+    rows, cols, _ = spinors.shape
+    dtype = jnp.result_type(spinors, gates)
+    shape = (rows * cols, 2) + (chi,) * 4
+    sites = jnp.zeros(shape, dtype).at[:, :, 0, 0, 0, 0].set(spinors.reshape(-1, 2))
+    spectra = jnp.zeros((rows * cols, 4, chi), sites.real.dtype).at[:, :, 0].set(1)
+    grid = jnp.arange(rows * cols).reshape(rows, cols)
+
+    def layer(sites, spectra, gate, axis, left, right):
+        def update(pair):
+            i, j = pair
+            a = jnp.moveaxis(sites[i], (0, axis + 2), (-2, -1))
+            b = jnp.moveaxis(sites[j], (0, axis + 1), (-2, -1))
+            a, b, weight = _pair(a, b, spectra[i, axis + 1], gate)
+            return (
+                jnp.moveaxis(a, (-2, -1), (0, axis + 2)),
+                jnp.moveaxis(b, (-2, -1), (0, axis + 1)),
+                weight,
+            )
+
+        a, b, weight = jax.lax.map(update, (left, right), batch_size=batch_size)
+        sites = sites.at[left].set(a).at[right].set(b)
+        spectra = spectra.at[left, axis + 1].set(weight)
+        spectra = spectra.at[right, axis].set(weight)
+        return sites, spectra
+
+    def sweep(carry, gate):
+        sites, spectra = carry
+        for axis, stride, indices in ((0, 1, grid), (2, cols, grid.T)):
+            for parity in (0, 1):
+                left = indices[:, parity:-1:2].ravel()
+                if not left.size:
+                    continue
+                sites, spectra = layer(sites, spectra, gate, axis, left, left + stride)
+        return (sites, spectra), None
+
+    (sites, spectra), _ = jax.lax.scan(sweep, (sites, spectra), gates)
+    # _pair stores one full spectrum in each endpoint. Remove half from each.
+    inv = jnp.where(spectra > 1e-12, jax.lax.rsqrt(spectra), 0)
+    for axis in range(4):
+        factors = inv[:, axis, :, None, None, None, None]
+        sites = sites * jnp.moveaxis(factors, 1, axis + 2)
+    return sites.reshape(rows, cols, *shape[1:])

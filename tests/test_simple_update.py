@@ -9,6 +9,7 @@ from tencirlab.simple_update import (
     _regauge,
     graph_magnetization,
     lightcone_magnetization,
+    square_peps,
 )
 
 
@@ -128,3 +129,23 @@ def test_diagonal_cone_on_tree():
         exact = circuit.expectation_ps(z=[2])
         value = lightcone_magnetization(start, layers, singles, diagonals, 8, 2)
         np.testing.assert_allclose(value, exact, atol=1e-11, rtol=0)
+
+
+def test_square_peps_against_untruncated_plaquette():
+    start = jnp.array([[[1.0, 0.0], [0.0, 1.0]], [[0.0, 1.0], [1.0, 0.0]]])
+    identity = jnp.eye(4).reshape(2, 2, 2, 2)
+    gate = identity - 0.2 * identity.swapaxes(0, 1)
+    sites = square_peps(start, gate[None], chi=4, batch_size=1)
+    a, b, c, d = sites.reshape(4, 2, 4, 4, 4, 4)
+    state = jnp.einsum(
+        "ixy,jxz,kwy,lwz->ijkl",
+        a[:, 0, :, 0, :],
+        b[:, :, 0, 0, :],
+        c[:, 0, :, :, 0],
+        d[:, :, 0, :, 0],
+    )
+    first = jnp.einsum("ij,kl->ijkl", gate[:, :, 0, 1], gate[:, :, 1, 0])
+    exact = jnp.einsum("ikab,jlcd,acbd->ijkl", gate, gate, first)
+    np.testing.assert_allclose(
+        state / state[0, 1, 1, 0], exact / exact[0, 1, 1, 0], atol=2e-6
+    )
