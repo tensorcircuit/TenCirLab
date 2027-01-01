@@ -23,20 +23,20 @@ The verifier checks the same Trotter circuit on 3 × 3 against an independently 
 
 ## Results at $\chi=256$
 
-At the 15 positive times shared with the authors' $\chi=1024$ data, the RMS discrepancy is 0.00399 and the maximum is 0.01203; through $Jt=0.48$ the maximum discrepancy is $1.7\times10^{-5}$. Against each published series at the times it provides:
+At the 15 positive times shared with the authors' $\chi=1024$ data, the RMS discrepancy is 0.00421 and the maximum is 0.01175; through $Jt=0.48$ the maximum discrepancy is $3.1\times10^{-6}$. Against each published series at the times it provides:
 
 | Published series | Common times | Max difference | RMS |
 | --- | ---: | ---: | ---: |
-| $\chi=256$ | 13 | 0.00268 | 0.00096 |
-| $\chi=512$ | 13 | 0.00429 | 0.00208 |
-| $\chi=1024$ | 15 | 0.01203 | 0.00399 |
-| $\chi=2048$ | 5 | 0.01674 | 0.00982 |
+| $\chi=256$ | 13 | 0.00379 | 0.00168 |
+| $\chi=512$ | 13 | 0.00459 | 0.00206 |
+| $\chi=1024$ | 15 | 0.01175 | 0.00421 |
+| $\chi=2048$ | 5 | 0.01646 | 0.00989 |
 
-At $Jt=4.96$ the run gives 0.83378; the published $\chi=256$, 512, 1024 and 2048 values are 0.83318, 0.83807, 0.84172 and 0.84709. The run takes 4 to 12 half-sweeps per target, 80 in total, with cut-overlap ranges from $6.1\times10^{-7}$ at $Jt=0.16$ to $4.7\times10^{-3}$ at $Jt=3.04$. The $\chi=256$ run lies closest to the published $\chi=256$ series, and the late-time differences between the published series themselves grow with bond dimension.
+At $Jt=4.96$ the run gives 0.83532; the published $\chi=256$, 512, 1024 and 2048 values are 0.83318, 0.83807, 0.84172 and 0.84709. The run takes 4 to 12 half-sweeps per target, 82 in total, with cut-overlap ranges from $8.3\times10^{-7}$ at $Jt=0.16$ to $2.2\times10^{-3}$ at $Jt=4.0$. The $\chi=256$ run lies closest to the published $\chi=256$ series, and the late-time differences between the published series themselves grow with bond dimension.
 
 ## Cost and paper-scale estimate
 
-The default run (11 × 11, 15 targets through $Jt=4.96$, 744 layers at the last target, $\chi=256$, file-backed archive in a temporary directory) takes 2 h 44 min on one H200: 80 half-sweeps and 28,320 layer updates, about 0.35 s per layer update including extension and the initial SDC pass. Peak device allocation is 1.68 GB, peak host RSS is 5.1 GB and the scratch files hold 841 cuts of 0.060 GB each, 50 GB in total. The half-sweep time grows from 33 s at $Jt=0.16$ to 236 s at $Jt=4.96$ as the depth grows.
+The default run (11 × 11, 15 targets through $Jt=4.96$, 744 layers at the last target, $\chi=256$, file-backed archive in a temporary directory) takes 3 h 10 min on one H200: 82 half-sweeps and 35,088 layer updates, about 0.32 s per layer update including extension and the initial SDC pass. Peak device allocation is 1.68 GB, peak host RSS is 3.6 GB and the scratch files hold 841 cuts of 0.060 GB each, 50 GB in total. The half-sweep time grows from 35 s at $Jt=0.16$ to 253 s at $Jt=4.96$ as the depth grows.
 
 Warm benchmarks on one H200 with the real 11 × 11 circuit layers, saturated random guides and the file-backed archive:
 
@@ -48,4 +48,4 @@ Warm benchmarks on one H200 with the real 11 × 11 circuit layers, saturated ran
 
 With the in-memory archive the peak host RSS at $\chi=1024$ is 20.3 GB instead of 5.5 GB. At $\chi=1024$ a 744-layer half-sweep projects to 20–28 minutes, inside the paper's reported one hour; the paper reports four hours at $\chi=2048$.
 
-**Complete Fig. 2 schedule.** The companion data through $Jt=4.96$ have 57 positive targets at $\chi=1024$ and 15 at $\chi=2048$ (starting at $Jt=2.88$). Their circuit depths sum to 21,576 and 8,676 layers. At $\chi=1024$, 4 to 12 half-sweeps per target at the measured 1.64 and 2.27 s per forward and backward layer give 47 to 141 h, plus a 10 h extension pass (one forward pass over the same layers), or 57 to 150 h (2.4 to 6.3 days) on one H200. At $\chi=2048$, scaling the per-layer times fourfold (6.6 and 9.1 s, consistent with 1.5–2 h per 744-layer half-sweep) gives 75 to 226 h plus a 16 h extension, or 91 to 242 h (3.8 to 10 days); this is an extrapolation, not a measurement, as is the roughly 90 GB of device memory. These estimates use the warm benchmark with saturated random guides and a file-backed archive over short sweeps. The measured $\chi=256$ default averaged 0.35 s per layer update against 0.28 s warm, a factor 1.25; rank-deficient guides add residual-fill work, and sustained archive I/O on long sweeps may not stay in the page cache. [Issue #180](https://github.com/tensorcircuit/TenCirLab/issues/180) tracks the remaining large-bond runs.
+**Complete Fig. 2 schedule.** The companion data through $Jt=4.96$ have 57 positive targets at $\chi=1024$ and 15 at $\chi=2048$ (starting at $Jt=2.88$). Their circuit depths sum to 21,576 and 8,676 layers. At $\chi=1024$, 4 to 12 half-sweeps per target at the measured 1.64 and 2.27 s per forward and backward layer give 47 to 141 h, plus a 10 h extension pass (one forward pass over the same layers), or 57 to 150 h (2.4 to 6.3 days) on one H200. At $\chi=2048$, scaling the per-layer times fourfold (6.6 and 9.1 s, consistent with 1.5–2 h per 744-layer half-sweep) gives 75 to 226 h plus a 16 h extension, or 91 to 242 h (3.8 to 10 days); this is an extrapolation, not a measurement, as is the roughly 90 GB of device memory. These estimates use the warm benchmark with saturated random guides and a file-backed archive over short sweeps. The measured $\chi=256$ default averaged 0.32 s per layer update against 0.28 s warm, a factor 1.16; rank-deficient guides add residual-fill work, and sustained archive I/O on long sweeps may not stay in the page cache. [Issue #180](https://github.com/tensorcircuit/TenCirLab/issues/180) tracks the remaining large-bond runs.
