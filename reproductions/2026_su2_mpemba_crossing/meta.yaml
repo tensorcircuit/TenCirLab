@@ -4,12 +4,12 @@ url: "https://arxiv.org/abs/2612.49408"
 year: 2026
 authors: ["Miraç Kerem Maden", "Fatih Ozaydin", "Özgür E. Müstecaplıoğlu"]
 tags: ["random-circuit", "many-body-physics", "entanglement"]
-features: ["circuit", "jit", "vmap", "scan"]
-components: ["tencirlab.entanglement", "tencirlab.random_circuits"]
-status: reproduced
+features: ["jit", "vmap", "scan"]
+components: ["tencirlab.entanglement", "tencirlab.measurement_instruments", "tencirlab.random_circuits"]
+status: partial
 scales:
-  test: {device: cpu, runtime: "11 s", memory: "0.73 GiB"}
-  default: {device: cpu, runtime: "83 s", memory: "1.15 GiB"}
+  test: {device: cpu, runtime: "14 s", memory: "0.74 GiB"}
+  default: {device: cpu, runtime: "47 s", memory: "1.63 GiB"}
 card_title: "Figure S1 · SU(2) Mpemba crossing"
 summary: "The tetrahedral chain begins more asymmetric and becomes less asymmetric than the Dicke chain after two exchange layers."
 setup: >-
@@ -21,9 +21,10 @@ description: >-
   Figure S1 uses the original 20-site ring, six-site subsystem, and 12 layers.
   The median and central 80% bands use 200 independently seeded exact
   statevector evolutions per initial state. The averaged curves use 1,048,576
-  swap histories. The two projected error bars at layer 4 are shown as
-  published references. The test scale reduces the ring, depth and samples
-  while retaining the six-site block.
+  swap histories. The separate randomized-measurement simulation at layer 4
+  remains unreproduced. The figure shows the paper’s projected error bars as
+  references. The test scale reduces the ring, depth and samples while
+  retaining the six-site block.
 paper_scale: >-
   The default run uses the paper's geometry, depth and single-circuit count.
   Statevectors use complex64 and are processed in batches of four. Each

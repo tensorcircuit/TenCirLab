@@ -20,7 +20,8 @@ from figures import plot_crossing
 
 from tencirlab._reproduction_io import add_output_argument, output_directory
 from tencirlab.entanglement import collective_su2_twirl
-from tencirlab.random_circuits import swap_brickwork
+from tencirlab.measurement_instruments import dicke_basis
+from tencirlab.random_circuits import brickwork_layer, swap_brickwork
 
 SCALES = {
     "test": {
@@ -43,11 +44,9 @@ CLUSTER = 4
 
 
 def cluster_states():
-    weight = jax.lax.population_count(jnp.arange(1 << CLUSTER, dtype=jnp.uint32))
-    dicke = (weight == 2) / jnp.sqrt(6.0)
-    tetrahedral = (weight == 0) / jnp.sqrt(3.0)
-    tetrahedral += (weight == 3) / jnp.sqrt(6.0)
-    return jnp.stack([dicke, tetrahedral]).astype(jnp.complex64)
+    basis = dicke_basis(CLUSTER)
+    tetrahedral = (basis[:, 0] + jnp.sqrt(2.0) * basis[:, 3]) / jnp.sqrt(3.0)
+    return jnp.stack([basis[:, 2], tetrahedral]).astype(jnp.complex64)
 
 
 def block_rho(state):
@@ -62,24 +61,20 @@ def asymmetry(rho):
     ) - tc.quantum.renyi_entropy(rho)
 
 
-def exchange_layer(state, angles, start):
-    sites = 2 * len(angles)
-    circuit = tc.Circuit(sites, inputs=state)
+def exchange_gates(angles):
     swap = tc.gates.swap().tensor.reshape(4, 4)  # pylint: disable=no-member
-    for bond, angle in enumerate(angles):
-        left = 2 * bond + start
-        # pylint: disable-next=no-member
-        circuit.exp1(left, (left + 1) % sites, unitary=swap, theta=angle / 2)
-    return circuit.state()
+    half = angles[..., None, None] / 2
+    return jnp.cos(half) * jnp.eye(4) - 1j * jnp.sin(half) * swap
 
 
 def circuit_history(state, angles):
     def period(current, pair):
-        odd = exchange_layer(current, pair[0], 1)
-        even = exchange_layer(odd, pair[1], 0)
+        odd = brickwork_layer(current, pair[0], 1, periodic=True)
+        even = brickwork_layer(odd, pair[1], 0)
         return even, jnp.stack([asymmetry(block_rho(odd)), asymmetry(block_rho(even))])
 
-    _, values = jax.lax.scan(period, state, angles.reshape(-1, 2, angles.shape[-1]))
+    gates = exchange_gates(angles).reshape(-1, 2, angles.shape[-1], 4, 4)
+    _, values = jax.lax.scan(period, state, gates)
     return jnp.concatenate([asymmetry(block_rho(state))[None], values.ravel()])
 
 

@@ -53,6 +53,16 @@ def plot_crossing(depths, averaged, quantiles, path):
                 lw=1.8,
             )
 
+        handles = [
+            Line2D([], [], color="0.3", marker="o", lw=1.8),
+            Line2D([], [], color="0.3", ls="--", marker="o", mfc="white"),
+            Patch(facecolor="0.75", edgecolor="none"),
+        ]
+        labels = [
+            "circuit-averaged state",
+            "single circuits: median",
+            "single circuits: 10th–90th percentile",
+        ]
         if depths[-1] == 12:
             errors = np.genfromtxt(
                 Path(__file__).with_name("reference") / "projected_errors.csv",
@@ -62,7 +72,7 @@ def plot_crossing(depths, averaged, quantiles, path):
                 encoding="utf-8",
             )
             for i, row in enumerate(errors):
-                ax.errorbar(
+                bars = ax.errorbar(
                     row["layer"] + (i - 0.5) * 0.5,
                     row["asymmetry"],
                     yerr=row["standard_error"],
@@ -76,20 +86,15 @@ def plot_crossing(depths, averaged, quantiles, path):
                     zorder=5,
                 )
 
+            handles.append(bars)
+            labels.append("published measurement projection")
+
         ax.legend(
-            [
-                Line2D([], [], color="0.3", marker="o", lw=1.8),
-                Line2D([], [], color="0.3", ls="--", marker="o", mfc="white"),
-                Patch(facecolor="0.75", edgecolor="none"),
-            ],
-            [
-                "circuit-averaged state",
-                "single circuits: median",
-                "single circuits: 10th–90th percentile",
-            ],
+            handles,
+            labels,
             frameon=False,
             loc="upper right",
-            fontsize=8.5,
+            fontsize=8,
         )
         ax.text(
             0.95,

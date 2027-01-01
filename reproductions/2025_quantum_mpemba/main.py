@@ -226,16 +226,8 @@ def spin_mask(colors, cut):
     return jnp.array(charges[:, None] == charges[None, :])
 
 
-def evolve_qubits(states, pair):
-    # On the ring the shifted layer contains (N-1, 0).
-    shifted = states.reshape(len(states), 2, -1).transpose(0, 2, 1)
-    shifted = brickwork_layer(shifted.reshape(states.shape), pair[0], 0, batched=True)
-    state = shifted.reshape(len(states), -1, 2).transpose(0, 2, 1)
-    return brickwork_layer(state.reshape(states.shape), pair[1], 0, batched=True)
-
-
-def evolve_colors(states, pair):
-    states = brickwork_layer(states, pair[0], 1, batched=True)
+def evolve_period(states, pair, periodic):
+    states = brickwork_layer(states, pair[0], 1, batched=True, periodic=periodic)
     return brickwork_layer(states, pair[1], 0, batched=True)
 
 
@@ -245,10 +237,7 @@ def sample(keys, initial, mask, n, colors, steps, batch):
         gates = charge_haar_gates(key, (steps, 2, n // 2), initial.dtype, colors=colors)
 
         def step(states, pair):
-            if colors == 1:
-                states = evolve_qubits(states, pair)
-            else:
-                states = evolve_colors(states, pair)
+            states = evolve_period(states, pair, periodic=colors == 1)
             return states, purities(states, mask)
 
         return jax.lax.scan(step, initial, gates)[1]
@@ -310,7 +299,7 @@ def calibration(n):
         "sector_entropy": entropy,
         "gates": pair,
         "initial": initial,
-        "dense": evolve_qubits(initial[None], pair)[0],
+        "dense": evolve_period(initial[None], pair, periodic=True)[0],
     }
 
 
